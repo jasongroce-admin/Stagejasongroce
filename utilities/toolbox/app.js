@@ -1,6 +1,6 @@
-import {tools as textTools} from './text-tools.js?v=20261202.2';
-import {tools as fileTools} from './file-tools.js?v=20261202.2';
-import {tools as otherTools} from './other-tools.js?v=20261202.2';
+import {tools as textTools} from './text-tools.js?v=20261202.3';
+import {tools as fileTools} from './file-tools.js?v=20261202.3';
+import {tools as otherTools} from './other-tools.js?v=20261202.3';
 
 const categories = [
   ['all', 'All tools', '••'], ['images', 'Images', 'IMG'], ['pdf', 'PDF', 'PDF'],
@@ -69,7 +69,7 @@ function button(label, className, action) {
 function loadDirectory() {
   if (directoryRequest) return;
   directoryError = false;
-  directoryRequest = fetch('./directory.json?v=20261202.2')
+  directoryRequest = fetch('./directory.json?v=20261202.3')
     .then(response => {
       if (!response.ok) throw Error('Directory unavailable');
       return response.json();
@@ -475,6 +475,11 @@ function route() {
     workspace.replaceChildren();
     document.title = 'Browser Toolbox | Jason Groce';
     if (hash === '#catalogue') search.focus();
+    if (hash === '#about-toolbox') {
+      const about = $('#about-toolbox');
+      about.scrollIntoView();
+      about.querySelector('h2').focus({preventScroll:true});
+    }
   }
   enteringFiles = [];
 }
@@ -484,7 +489,7 @@ renderCatalogue();
 route();
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js?v=20261202.2').catch(() => {
+  navigator.serviceWorker.register('./sw.js?v=20261202.3').catch(() => {
     // The live toolbox also works in browser sessions where offline storage is unavailable.
   });
 }

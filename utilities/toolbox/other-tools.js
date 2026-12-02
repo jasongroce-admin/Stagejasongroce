@@ -1,4 +1,4 @@
-import {area, line, number, select, check, result, json, need, lines, utf8, hex, encodeBase64} from './fields.js?v=20261202.2';
+import {area, line, number, select, check, result, json, need, lines, utf8, hex, encodeBase64} from './fields.js?v=20261202.3';
 
 export const tools = [];
 const add = (group,id,title,desc,fields,run,action) => tools.push({group,id,title,desc,fields,run,action});
@@ -73,7 +73,7 @@ add('utilities','date-difference','Date Difference','Count calendar days between
 add('utilities','qr-generator','QR Code Generator','Turn a URL or text into downloadable QR artwork.',
   [area('text','URL or text',{required:true,maxLength:2000}), select('level','Error correction',[['M','Medium'],['L','Low'],['Q','Quartile'],['H','High']])],
   async ({text,level}) => {
-    const {qrcode,utf8Bytes} = await import('./vendor/qr.js?v=20261202.2');
+    const {qrcode,utf8Bytes} = await import('./vendor/qr.js?v=20261202.3');
     qrcode.stringToBytes = utf8Bytes;
     const code = qrcode(0,level);
     try { code.addData(text,'Byte'); code.make(); }
@@ -279,7 +279,7 @@ async function businessDoc(kind,values) {
     need(Number.isFinite(quantity) && Number.isFinite(unit) && quantity>0 && quantity<=1000000 && unit>=0 && unit<=10000000,'Check the quantity and price on line '+(index+1)+'.');
     return [label,quantity,decimal(unit)];
   });
-  const {PDFDocument,StandardFonts,rgb} = await import('./vendor/pdf.js?v=20261202.2');
+  const {PDFDocument,StandardFonts,rgb} = await import('./vendor/pdf.js?v=20261202.3');
   const doc = await PDFDocument.create();
   const page = doc.addPage([612,792]);
   const regular = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);

@@ -7,8 +7,8 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Browser Toolbox | Jason Groce</title>
-  <link rel="stylesheet" href="style.css?v=20261202.2">
-  <script type="module" src="app.js?v=20261202.2"></script>
+  <link rel="stylesheet" href="style.css?v=20261202.3">
+  <script type="module" src="app.js?v=20261202.3"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -22,10 +22,13 @@
     <div id="home">
       <section class="hero" aria-labelledby="page-title">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="signal"></span> Files stay in your browser</p>
+          <p class="eyebrow"><span class="signal"></span> No install · Files stay on your device</p>
           <h1 id="page-title">Browser<br>Toolbox<span>.</span></h1>
           <p class="dek">Edit a photo, assemble a PDF, clean up a CSV, or pick a tool for the job at hand.</p>
-          <button class="button primary" id="browse" type="button">Find a tool <span aria-hidden="true">↓</span></button>
+          <div class="hero-actions">
+            <button class="button primary" id="browse" type="button">Find a tool <span aria-hidden="true">↓</span></button>
+            <a href="#about-toolbox">How it works</a>
+          </div>
         </div>
         <div class="drop-wrap">
           <section class="drop" id="drop" aria-labelledby="drop-title">
@@ -62,13 +65,30 @@
           </div>
         </div>
       </section>
+      <section class="about-toolbox" id="about-toolbox" aria-labelledby="about-toolbox-title">
+        <div class="about-lead">
+          <h2 id="about-toolbox-title" tabindex="-1">Your browser does the work</h2>
+          <p>The website sends the tools to your browser. When you choose a file, your browser reads it, makes the changes, and creates a new file you can download. That all happens on your device. No install, account, or upload needed.</p>
+        </div>
+        <div class="about-details">
+          <div>
+            <h3>What’s different here</h3>
+            <p>I built Browser Toolbox for jasongroce.com with 106 tools that run on your device. Image editing, PDF assembly, spreadsheet cleanup, and ZIP tools share a consistent layout for choosing inputs, reviewing results, and downloading files.</p>
+          </div>
+          <div>
+            <h3>Inspired by Jellykit</h3>
+            <p>Abhinav Jha’s Jellykit inspired this toolbox and its approach to keeping file processing in the browser. For more specialized tasks, the searchable directory links to all 546 tools in Jellykit’s catalog.</p>
+            <a href="https://jellykit.site/" rel="external noopener noreferrer">Visit Jellykit <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </section>
     </div>
     <section id="workspace" class="workspace" hidden aria-labelledby="tool-title"></section>
     <noscript><p>Enable JavaScript to use the tools in your browser.</p></noscript>
   </main>
   <footer class="frame footer">
     <span>Jason Groce · Browser Toolbox</span>
-    <span>Tool discovery inspired by <a href="https://jellykit.site/" rel="external noopener noreferrer">Jellykit ↗</a></span>
+    <a href="#about-toolbox">About this toolbox</a>
   </footer>
 </body>
 </html>

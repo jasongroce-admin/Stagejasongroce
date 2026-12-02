@@ -1,4 +1,4 @@
-import {area, line, number, select, check, file, result, json, need, boundedFiles, formatBytes, hex, encodeBase64, decodeBase64} from './fields.js?v=20261202.2';
+import {area, line, number, select, check, file, result, json, need, boundedFiles, formatBytes, hex, encodeBase64, decodeBase64} from './fields.js?v=20261202.3';
 
 export const tools = [];
 const add = (group, id, title, desc, fields, run, action) => tools.push({group,id,title,desc,fields,run,action});
@@ -7,8 +7,8 @@ const images = '.png,.jpg,.jpeg,.webp,.gif,.bmp,.avif,.ico,image/png,image/jpeg,
 const audio = 'audio/*,.wav,.m4a,.aac,.ogg,.mp3,.flac';
 const video = 'video/*,.mp4,.m4v,.mov,.webm,.ogv';
 const zip = '.zip,application/zip,application/x-zip-compressed';
-const pdfLib = () => import('./vendor/pdf.js?v=20261202.2');
-const zipLib = () => import('./vendor/archive.js?v=20261202.2');
+const pdfLib = () => import('./vendor/pdf.js?v=20261202.3');
+const zipLib = () => import('./vendor/archive.js?v=20261202.3');
 const stem = name => name.replace(/\.[^.]+$/, '') || 'file';
 const single = (files, maxMB = 60) => boundedFiles(files,1,maxMB,1)[0];
 const blobResult = (blob,name,options = {}) => ({blob,name,...options});

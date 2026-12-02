@@ -1,5 +1,5 @@
 const scope = self.registration.scope;
-const release = '20261202.2';
+const release = '20261202.3';
 const prefix = 'jg-toolbox:' + new URL(scope).pathname + ':';
 const current = prefix + release;
 const versioned = [

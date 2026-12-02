@@ -1,4 +1,4 @@
-import {area, line, number, select, check, file, result, json, need, textOrFile, lines, utf8, decodeUtf8, hex, fromHex, encodeBase64, decodeBase64} from './fields.js?v=20261202.2';
+import {area, line, number, select, check, file, result, json, need, textOrFile, lines, utf8, decodeUtf8, hex, fromHex, encodeBase64, decodeBase64} from './fields.js?v=20261202.3';
 
 export const tools = [];
 const add = (group, id, title, desc, fields, run, action) => tools.push({group,id,title,desc,fields,run,action});
@@ -44,7 +44,7 @@ const csvOptions = [
   check('header','First row contains column names',true)
 ];
 async function parseCsv(values) {
-  const {default:Papa} = await import('./vendor/data.js?v=20261202.2');
+  const {default:Papa} = await import('./vendor/data.js?v=20261202.3');
   const text = await textOrFile(values);
   need(text.trim(), 'Paste CSV or choose a file.');
   const data = Papa.parse(text,{delimiter: values.delimiter, skipEmptyLines:'greedy'});
@@ -100,7 +100,7 @@ add('data','csv-to-json','CSV to JSON','Convert tabular rows to JSON records.',[
   return json(csvRecords(rows,values.header),'table.json');
 }, 'Convert to JSON');
 add('data','json-to-csv','JSON to CSV','Turn an array of objects or rows into a spreadsheet.',jsonFields,async values => {
-  const {default:Papa} = await import('./vendor/data.js?v=20261202.2');
+  const {default:Papa} = await import('./vendor/data.js?v=20261202.3');
   const rows = await jsonInput(values);
   need(Array.isArray(rows) && rows.length, 'Enter a nonempty JSON array.');
   if (rows.every(Array.isArray)) return result(Papa.unparse(rows,{escapeFormulae:true}),'table.csv','text/csv');
@@ -115,7 +115,7 @@ add('data','json-to-csv','JSON to CSV','Turn an array of objects or rows into a 
 for (const [id,title,toJson] of [['yaml-to-json','YAML to JSON',true],['json-to-yaml','JSON to YAML',false]]) {
   add('data',id,title,'Convert between structured text formats.',
     toJson ? editors('YAML input','.yml,.yaml,text/yaml') : jsonFields, async values => {
-      const {YAML} = await import('./vendor/data.js?v=20261202.2');
+      const {YAML} = await import('./vendor/data.js?v=20261202.3');
       return toJson
         ? json(YAML.parse(await textOrFile(values), {maxAliasCount:50}), 'converted.json')
         : result(YAML.stringify(await jsonInput(values)),'converted.yaml','text/yaml');
@@ -169,7 +169,7 @@ for (const [id,title,pattern] of [
 ]) transform('text',id,title,'List distinct matches from pasted text.',text => [...new Set(text.match(pattern)||[])].join('\n'));
 add('text','markdown-editor','Markdown Preview','Preview Markdown and download sanitized HTML.',editors('Markdown','.md,.markdown'),
   async values => {
-    const {marked,DOMPurify} = await import('./vendor/markdown.js?v=20261202.2');
+    const {marked,DOMPurify} = await import('./vendor/markdown.js?v=20261202.3');
     const source = await textOrFile(values);
     const allowed = ['a','blockquote','br','code','del','em','h1','h2','h3','h4','h5','h6','hr','li','ol','p','pre','strong','table','tbody','td','th','thead','tr','ul'];
     const fragment = DOMPurify.sanitize(marked.parse(source), {ALLOWED_TAGS:allowed, ALLOWED_ATTR:['href','title','start'], RETURN_DOM_FRAGMENT:true});
@@ -213,7 +213,7 @@ transform('developer','unicode-codepoints','Unicode Code Points','List the Unico
 add('developer','regex-tester','Regex Tester','Find matches and capture groups in pasted text.',
   [line('pattern','Pattern',{required:true,placeholder:'\\b\\w+\\b',maxLength:1000}),line('flags','Flags',{value:'g',maxLength:8}),
     area('text','Test text',{maxLength:250000})], values => new Promise((resolve,reject) => {
-    const worker = new Worker('./regex-worker.js?v=20261202.2');
+    const worker = new Worker('./regex-worker.js?v=20261202.3');
     const stop = setTimeout(() => { worker.terminate(); reject(Error('The pattern took too long. Try a simpler expression or a shorter input.')); },1300);
     worker.onmessage = ({data}) => {
       clearTimeout(stop);
@@ -225,7 +225,7 @@ add('developer','regex-tester','Regex Tester','Find matches and capture groups i
   }), 'Find matches');
 add('developer','diff-checker','Diff Checker','Compare two texts line by line.',[area('before','Before'),area('after','After')],async ({before,after}) => {
   need(before.length + after.length <= 250000, 'Use less than 250,000 characters total.');
-  const {diffLines} = await import('./vendor/diff.js?v=20261202.2');
+  const {diffLines} = await import('./vendor/diff.js?v=20261202.3');
   const changes = diffLines(before,after,{timeout:900});
   need(changes, 'The texts are too different to compare within the time limit.');
   return result(changes.map(entry => entry.value.replace(/\n$/,'').split('\n').map(line =>
