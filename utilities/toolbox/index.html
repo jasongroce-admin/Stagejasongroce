@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Jason Groce’s browser tools for images, PDFs, data, text, files, and everyday conversions.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Browser Toolbox | Jason Groce</title>
+  <link rel="stylesheet" href="style.css?v=20261202.2">
+  <script type="module" src="app.js?v=20261202.2"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="frame top-inner">
+      <a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">jg.</span> Jason Groce</a>
+      <nav aria-label="Site"><a href="../index.html">Apps &amp; tools</a><a class="current" href="./">Browser Toolbox</a></nav>
+    </div>
+  </header>
+  <main class="frame" id="main">
+    <div id="home">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="signal"></span> Files stay in your browser</p>
+          <h1 id="page-title">Browser<br>Toolbox<span>.</span></h1>
+          <p class="dek">Edit a photo, assemble a PDF, clean up a CSV, or pick a tool for the job at hand.</p>
+          <button class="button primary" id="browse" type="button">Find a tool <span aria-hidden="true">↓</span></button>
+        </div>
+        <div class="drop-wrap">
+          <section class="drop" id="drop" aria-labelledby="drop-title">
+            <div class="drop-glyph" aria-hidden="true">↓</div>
+            <h2 id="drop-title">Start with a file</h2>
+            <p>Drop a file to see tools that can open it.</p>
+            <label class="button drop-button">Choose files<input id="quick-file" type="file" multiple></label>
+            <p class="formats">Images · PDFs · CSV · JSON · ZIP · Media</p>
+          </section>
+        </div>
+      </section>
+      <section id="file-panel" class="file-panel" hidden aria-labelledby="file-heading">
+        <div><h2 id="file-heading">Tools for your files</h2><p id="file-names"></p></div>
+        <button class="button secondary" id="dismiss-file" type="button">Clear files</button>
+        <div id="file-options" class="file-options"></div>
+      </section>
+      <section id="catalogue" class="catalogue" aria-labelledby="catalogue-title">
+        <div class="catalogue-head">
+          <h2 id="catalogue-title">Find a tool</h2>
+          <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" autocomplete="off" placeholder="Search tools…" aria-label="Search tools"><kbd aria-hidden="true">/</kbd></label>
+        </div>
+        <div class="catalogue-body">
+          <aside aria-label="Tool categories"><h3>Categories</h3><nav id="categories" aria-label="Filter by category"></nav></aside>
+          <div class="catalogue-content">
+            <div class="views" role="group" aria-label="Tool collection">
+              <button type="button" data-view="local" aria-pressed="true">On this site</button>
+              <button type="button" data-view="directory" aria-pressed="false">Jellykit directory</button>
+              <button type="button" data-view="pinned" aria-pressed="false">Pinned</button>
+              <button type="button" data-view="recent" aria-pressed="false">Recent</button>
+            </div>
+            <p id="results" class="results" aria-live="polite"></p>
+            <div id="tool-grid" class="tool-grid"></div>
+            <button type="button" class="button secondary more" id="more" hidden>Show more tools</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section id="workspace" class="workspace" hidden aria-labelledby="tool-title"></section>
+    <noscript><p>Enable JavaScript to use the tools in your browser.</p></noscript>
+  </main>
+  <footer class="frame footer">
+    <span>Jason Groce · Browser Toolbox</span>
+    <span>Tool discovery inspired by <a href="https://jellykit.site/" rel="external noopener noreferrer">Jellykit ↗</a></span>
+  </footer>
+</body>
+</html>
