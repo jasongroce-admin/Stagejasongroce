@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VFD V3 - 3D Prototype</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #000; font-family: Arial, sans-serif; color: #fff; }
+    #hud { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,0.65); padding: 12px; border-radius: 8px; max-width: 280px; z-index: 10; }
+    #info { position: absolute; bottom: 10px; left: 10px; background: rgba(0,0,0,0.65); padding: 8px 12px; border-radius: 8px; font-size: 13px; z-index: 10; }
+    #balance-bar { width: 200px; height: 16px; background: #333; border-radius: 8px; margin-top: 4px; overflow: hidden; }
+    #balance-fill { height: 100%; width: 0%; background: #4caf50; transition: width 0.05s; }
+    #crosshair { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: #fff; border-radius: 50%; transform: translate(-50%,-50%); pointer-events: none; z-index: 5; }
+    #start { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,0.85); padding: 24px 32px; border-radius: 10px; text-align: center; z-index: 20; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="start">Click to Start<br><small>Mouse locks · WASD to move</small></div>
+  <div id="hud">
+    <strong>Arrival Checklist</strong>
+    <ul style="margin:6px 0; padding-left:18px; font-size:14px;">
+      <li id="chk-scan">□ Approach house</li>
+      <li id="chk-brace">□ Brace while spraying</li>
+      <li id="chk-pattern">□ Try different patterns</li>
+    </ul>
+    <div>Balance: <span id="balance-text">Stable</span>
+      <div id="balance-bar"><div id="balance-fill"></div></div>
+    </div>
+    <div style="margin-top:8px; font-size:13px;">
+      Pattern: <span id="pattern">Straight</span><br>
+      Pressure: <span id="pressure">Medium</span>
+    </div>
+  </div>
+  <div id="info">WASD move | Mouse look | Hold LMB spray | Q/E pattern | R/F pressure | Ctrl brace | Esc unlock</div>
+  <div id="crosshair"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="main3d.js"></script>
+</body>
+</html>
