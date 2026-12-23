@@ -1,4 +1,4 @@
-// VFD V3 - 3D First-Person Prototype
+// VFD V3 - 3D First-Person Prototype (with visible water, hands, fire)
 let scene, camera, renderer;
 let keys = {};
 let mouseX = 0, mouseY = 0;
@@ -11,6 +11,7 @@ let balance = 0;
 const patterns = ["Straight", "Narrow Fog", "Wide Fog"];
 const pressures = ["Low", "Medium", "High"];
 const breakableWalls = [];
+let waterStream, hands, fireGroup;
 
 const startDiv = document.getElementById("start");
 
@@ -32,13 +33,11 @@ function init() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   document.body.insertBefore(renderer.domElement, document.body.firstChild);
 
-  // Lights
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.65));
   const sun = new THREE.DirectionalLight(0xffffff, 0.9);
   sun.position.set(10, 25, 15);
   scene.add(sun);
 
-  // Ground
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(100, 100),
     new THREE.MeshLambertMaterial({ color: 0x4a7c23 })
@@ -48,11 +47,11 @@ function init() {
   scene.add(new THREE.GridHelper(60, 30, 0x555555, 0x333333));
 
   buildHouse();
+  buildHands();
+  buildWaterStream();
+  buildFire();
 
-  // Events
-  startDiv.addEventListener("click", () => {
-    renderer.domElement.requestPointerLock();
-  });
+  startDiv.addEventListener("click", () => renderer.domElement.requestPointerLock());
   document.addEventListener("pointerlockchange", () => {
     isLocked = document.pointerLockElement === renderer.domElement;
     startDiv.style.display = isLocked ? "none" : "block";
@@ -69,6 +68,8 @@ function buildHouse() {
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
   const weakMat = new THREE.MeshLambertMaterial({ color: 0xcd853f });
   const roofMat = new THREE.MeshLambertMaterial({ color: 0x3d2b1f });
+  const doorMat = new THREE.MeshLambertMaterial({ color: 0x4a2c0a });
+  const windowMat = new THREE.MeshLambertMaterial({ color: 0x88ccee, transparent: true, opacity: 0.6 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 8), wallMat);
   body.position.set(0, 2.5, 0);
@@ -79,14 +80,68 @@ function buildHouse() {
   roof.rotation.y = Math.PI / 4;
   scene.add(roof);
 
-  // Weak front panels
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 0.15), doorMat);
+  door.position.set(0, 1.2, 4.08);
+  scene.add(door);
+
+  [-3.2, 3.2].forEach(x => {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 0.1), windowMat);
+    win.position.set(x, 3.2, 4.05);
+    scene.add(win);
+  });
+
   [-3, 3].forEach(x => {
     const panel = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 0.2), weakMat);
-    panel.position.set(x, 2.4, 4.1);
+    panel.position.set(x, 2.4, 4.15);
     panel.userData = { health: 100, broken: false };
     scene.add(panel);
     breakableWalls.push(panel);
   });
+}
+
+function buildHands() {
+  hands = new THREE.Group();
+  const gloveMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+  const hoseMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+
+  const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.6, 8), hoseMat);
+  nozzle.rotation.x = Math.PI / 2;
+  nozzle.position.set(0.25, -0.25, -0.6);
+  hands.add(nozzle);
+
+  const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.18), gloveMat);
+  leftHand.position.set(0.1, -0.22, -0.35);
+  hands.add(leftHand);
+  const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.18), gloveMat);
+  rightHand.position.set(0.4, -0.22, -0.35);
+  hands.add(rightHand);
+
+  camera.add(hands);
+  scene.add(camera);
+}
+
+function buildWaterStream() {
+  const geo = new THREE.BufferGeometry();
+  const count = 80;
+  const positions = new Float32Array(count * 3);
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  const mat = new THREE.PointsMaterial({ color: 0xaaddff, size: 0.12, transparent: true, opacity: 0.8 });
+  waterStream = new THREE.Points(geo, mat);
+  waterStream.visible = false;
+  scene.add(waterStream);
+}
+
+function buildFire() {
+  fireGroup = new THREE.Group();
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff4400 });
+  for (let i = 0; i < 6; i++) {
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.25 + Math.random()*0.2, 0.8 + Math.random()*0.6, 6), fireMat);
+    flame.position.set((Math.random()-0.5)*1.5, 0.4, (Math.random()-0.5)*1);
+    flame.userData.baseY = flame.position.y;
+    fireGroup.add(flame);
+  }
+  fireGroup.position.set(0, 5.2, 0);
+  scene.add(fireGroup);
 }
 
 function onKeyDown(e) {
@@ -110,11 +165,41 @@ function onMouseMove(e) {
 function cyclePattern(dir) {
   pattern = (pattern + dir + 3) % 3;
   document.getElementById("pattern").textContent = patterns[pattern];
-  document.getElementById("chk-pattern").textContent = "☑ Try different patterns";
+  document.getElementById("chk-pattern").textContent = "\u2611 Try different patterns";
 }
 function changePressure(dir) {
   pressure = Math.max(0, Math.min(2, pressure + dir));
   document.getElementById("pressure").textContent = pressures[pressure];
+}
+
+function updateWater() {
+  if (!waterStream) return;
+  waterStream.visible = spraying;
+  if (!spraying) return;
+
+  const pos = waterStream.geometry.attributes.position.array;
+  const origin = new THREE.Vector3(0.25, -0.25, -0.5).applyMatrix4(camera.matrixWorld);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const spread = pattern === 0 ? 0.02 : pattern === 1 ? 0.08 : 0.18;
+  const length = 4 + pressure * 2.5;
+
+  for (let i = 0; i < pos.length; i += 3) {
+    const t = (i / 3) / (pos.length / 3);
+    const off = (Math.random() - 0.5) * spread * t * 4;
+    const p = origin.clone().add(dir.clone().multiplyScalar(t * length));
+    p.x += off;
+    p.y += off * 0.5 - t * 0.3;
+    pos[i] = p.x; pos[i+1] = p.y; pos[i+2] = p.z;
+  }
+  waterStream.geometry.attributes.position.needsUpdate = true;
+}
+
+function updateFire(dt) {
+  if (!fireGroup) return;
+  fireGroup.children.forEach(f => {
+    f.position.y = f.userData.baseY + Math.sin(performance.now() * 0.01 + f.id) * 0.15;
+    f.scale.y = 0.8 + Math.sin(performance.now() * 0.008 + f.id) * 0.3;
+  });
 }
 
 function update(dt) {
@@ -137,16 +222,17 @@ function update(dt) {
   camera.rotation.y = mouseX;
   camera.rotation.x = mouseY;
 
-  // Spray logic
+  updateWater();
+  updateFire(dt);
+
   if (spraying) {
     let force = (pressure + 1) * 22;
     if (pattern === 0) force *= 1.45;
     if (pattern === 2) force *= 0.55;
     if (braced) force *= 0.4;
     balance = Math.min(100, balance + force * dt);
-    if (braced) document.getElementById("chk-brace").textContent = "☑ Brace while spraying";
+    if (braced) document.getElementById("chk-brace").textContent = "\u2611 Brace while spraying";
 
-    // Raycast for wall damage
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(0, 0), camera);
     const hits = ray.intersectObjects(breakableWalls);
@@ -160,7 +246,7 @@ function update(dt) {
         if (wall.userData.health <= 0) {
           wall.userData.broken = true;
           wall.material = new THREE.MeshLambertMaterial({ color: 0x222222, transparent: true, opacity: 0.35 });
-          document.getElementById("chk-scan").textContent = "☑ Weak wall breached";
+          document.getElementById("chk-scan").textContent = "\u2611 Weak wall breached";
         }
       }
     }
