@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VFD V3 - Babylon.js Prototype</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
+    #renderCanvas { width: 100%; height: 100%; display: block; outline: none; }
+    #hud { position: absolute; top: 12px; left: 12px; color: #fff; font-size: 13px; text-shadow: 0 1px 2px #000; z-index: 10; pointer-events: none; }
+    #checklist { position: absolute; top: 12px; right: 12px; background: rgba(0,0,0,0.65); padding: 10px 14px; border-radius: 6px; color: #fff; font-size: 13px; z-index: 10; }
+    #balance { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); width: 220px; background: #222; border-radius: 4px; overflow: hidden; z-index: 10; }
+    #balance-fill { height: 18px; width: 0%; background: #4caf50; transition: width 0.1s; }
+    #balance-text { position: absolute; width: 100%; text-align: center; color: #fff; font-size: 12px; line-height: 18px; }
+    #start { position: absolute; inset: 0; background: rgba(0,0,0,0.75); color: #fff; display: flex; align-items: center; justify-content: center; flex-direction: column; z-index: 20; cursor: pointer; }
+    #start h1 { margin: 0 0 8px; }
+    #dialogue { position: absolute; bottom: 70px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.88); color: #fff; padding: 12px 18px; border-radius: 8px; max-width: 480px; text-align: center; z-index: 30; display: none; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <canvas id="renderCanvas"></canvas>
+  <div id="start">
+    <h1>VFD V3 - Babylon.js</h1>
+    <p>Click to start (pointer lock)</p>
+    <p style="font-size:13px;opacity:0.8">WASD move · Mouse look · 1/2/3 tools · Q/E pattern · R/F pressure · Ctrl brace · Click spray</p>
+  </div>
+  <div id="hud">
+    Tool: <span id="tool-display">NOZZLE</span><br>
+    Pattern: <span id="pattern">Narrow Fog</span><br>
+    Pressure: <span id="pressure">Medium</span>
+  </div>
+  <div id="checklist">
+    <b>Arrival Checklist</b><br>
+    ☐ Size up<br>
+    ☐ Ladder stable<br>
+    ☐ Water supply<br>
+    ☐ PPE checked
+  </div>
+  <div id="balance">
+    <div id="balance-fill"></div>
+    <div id="balance-text">Stable</div>
+  </div>
+  <div id="dialogue"></div>
+
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/materialsLibrary/babylonjs.materials.min.js"></script>
+  <script>
+    const canvas = document.getElementById("renderCanvas");
+    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+    let scene, camera;
+    let keys = {};
+    let mouseX = 0, mouseY = 0;
+    let isLocked = false;
+    let spraying = false;
+    let braced = false;
+    let pattern = 1;
+    let pressure = 1;
+    let balance = 0;
+    let currentTool = "nozzle";
+    let onLadder = false;
+    let ladderProgress = 0;
+    let onRoof = false;
+    let fallen = false;
+
+    const patterns = ["Straight", "Narrow Fog", "Wide Fog"];
+    const pressures = ["Low", "Medium", "High"];
+    const tools = ["nozzle", "pike", "tic"];
+    let waterParticles, hands, fireMesh, ladder;
+    let dialogueBox = document.getElementById("dialogue");
+
+    function createScene() {
+      scene = new BABYLON.Scene(engine);
+      scene.clearColor = new BABYLON.Color4(0.53, 0.77, 1, 1);
+      scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
+      scene.fogDensity = 0.004;
+      scene.fogColor = new BABYLON.Color3(0.53, 0.77, 1);
+
+      camera = new BABYLON.UniversalCamera("cam", new BABYLON.Vector3(0, 1.6, 18), scene);
+      camera.attachControl(canvas, true);
+      camera.minZ = 0.1;
+      camera.speed = 0;
+
+      const hemi = new BABYLON.HemisphericLight("hemi", new BABYLON.Vector3(0, 1, 0), scene);
+      hemi.intensity = 0.45;
+      const sun = new BABYLON.DirectionalLight("sun", new BABYLON.Vector3(-0.6, -1, -0.4), scene);
+      sun.position = new BABYLON.Vector3(25, 40, 20);
+      sun.intensity = 1.1;
+
+      const shadowGen = new BABYLON.ShadowGenerator(2048, sun);
+      shadowGen.useBlurExponentialShadowMap = true;
+      shadowGen.blurKernel = 32;
+
+      const ground = BABYLON.MeshBuilder.CreateGround("ground", { width: 160, height: 160 }, scene);
+      const groundMat = new BABYLON.PBRMaterial("groundMat", scene);
+      groundMat.albedoColor = new BABYLON.Color3(0.29, 0.49, 0.16);
+      groundMat.roughness = 0.92;
+      ground.material = groundMat;
+      ground.receiveShadows = true;
+
+      const grassMat = new BABYLON.PBRMaterial("grass", scene);
+      grassMat.albedoColor = new BABYLON.Color3(0.24, 0.42, 0.1);
+      grassMat.roughness = 0.85;
+      for (let i = 0; i < 40; i++) {
+        const h = 0.2 + Math.random() * 0.3;
+        const tuft = BABYLON.MeshBuilder.CreateCylinder("tuft", { height: h, diameter: 0.15, tessellation: 4 }, scene);
+        tuft.position = new BABYLON.Vector3((Math.random()-0.5)*40, h/2, (Math.random()-0.5)*40);
+        tuft.material = grassMat;
+        shadowGen.addShadowCaster(tuft);
+      }
+
+      buildHouse(shadowGen);
+      buildLadder(shadowGen);
+      buildHands();
+      buildWater();
+      buildFire(shadowGen);
+
+      const pipeline = new BABYLON.DefaultRenderingPipeline("pipeline", true, scene, [camera]);
+      pipeline.bloomEnabled = true;
+      pipeline.bloomThreshold = 0.7;
+      pipeline.bloomWeight = 0.3;
+      pipeline.fxaaEnabled = true;
+
+      return scene;
+    }
+
+    function buildHouse(shadowGen) {
+      const siding = new BABYLON.PBRMaterial("siding", scene);
+      siding.albedoColor = new BABYLON.Color3(0.83, 0.72, 0.59);
+      siding.roughness = 0.75;
+      siding.metallic = 0.05;
+
+      const body = BABYLON.MeshBuilder.CreateBox("house", { width: 12, height: 6, depth: 10 }, scene);
+      body.position.y = 3;
+      body.material = siding;
+      body.receiveShadows = true;
+      shadowGen.addShadowCaster(body);
+
+      const roofMat = new BABYLON.PBRMaterial("roof", scene);
+      roofMat.albedoColor = new BABYLON.Color3(0.35, 0.25, 0.19);
+      roofMat.roughness = 0.8;
+      const roof = BABYLON.MeshBuilder.CreateBox("roof", { width: 11.5, height: 0.3, depth: 9.5 }, scene);
+      roof.position.y = 6.15;
+      roof.material = roofMat;
+      shadowGen.addShadowCaster(roof);
+
+      const doorMat = new BABYLON.PBRMaterial("door", scene);
+      doorMat.albedoColor = new BABYLON.Color3(0.23, 0.14, 0.09);
+      doorMat.roughness = 0.6;
+      const door = BABYLON.MeshBuilder.CreateBox("door", { width: 1.6, height: 2.8, depth: 0.1 }, scene);
+      door.position = new BABYLON.Vector3(0, 1.4, 5.05);
+      door.material = doorMat;
+
+      const winMat = new BABYLON.PBRMaterial("win", scene);
+      winMat.albedoColor = new BABYLON.Color3(0.63, 0.82, 0.93);
+      winMat.metallic = 0.3;
+      winMat.roughness = 0.1;
+      winMat.alpha = 0.65;
+      [-4, 4].forEach(x => {
+        const win = BABYLON.MeshBuilder.CreateBox("win", { width: 2, height: 1.6, depth: 0.08 }, scene);
+        win.position = new BABYLON.Vector3(x, 3.8, 5.02);
+        win.material = winMat;
+      });
+    }
+
+    function buildLadder(shadowGen) {
+      ladder = new BABYLON.TransformNode("ladder", scene);
+      const metal = new BABYLON.PBRMaterial("metal", scene);
+      metal.albedoColor = new BABYLON.Color3(0.69, 0.69, 0.69);
+      metal.metallic = 0.7;
+      metal.roughness = 0.4;
+
+      [-0.38, 0.38].forEach(x => {
+        const rail = BABYLON.MeshBuilder.CreateBox("rail", { width: 0.06, height: 7.2, depth: 0.06 }, scene);
+        rail.position = new BABYLON.Vector3(x, 3.6, 0);
+        rail.parent = ladder;
+        rail.material = metal;
+        shadowGen.addShadowCaster(rail);
+      });
+
+      for (let i = 0; i < 15; i++) {
+        const rung = BABYLON.MeshBuilder.CreateBox("rung", { width: 0.85, height: 0.045, depth: 0.045 }, scene);
+        rung.position = new BABYLON.Vector3(0, 0.35 + i * 0.46, 0);
+        rung.parent = ladder;
+        rung.material = metal;
+      }
+      ladder.position = new BABYLON.Vector3(5.8, 0, 4.2);
+    }
+
+    function buildHands() {
+      hands = new BABYLON.TransformNode("hands", scene);
+      const glove = new BABYLON.PBRMaterial("glove", scene);
+      glove.albedoColor = new BABYLON.Color3(0.11, 0.11, 0.11);
+      glove.roughness = 0.7;
+      const nozzleMat = new BABYLON.PBRMaterial("nozzle", scene);
+      nozzleMat.albedoColor = new BABYLON.Color3(0.16, 0.16, 0.16);
+      nozzleMat.metallic = 0.4;
+      nozzleMat.roughness = 0.35;
+
+      const nozzle = BABYLON.MeshBuilder.CreateCylinder("nozzle", { height: 0.48, diameterTop: 0.11, diameterBottom: 0.18 }, scene);
+      nozzle.rotation.x = Math.PI / 2;
+      nozzle.position = new BABYLON.Vector3(0.18, -0.24, -0.48);
+      nozzle.material = nozzleMat;
+      nozzle.parent = hands;
+
+      const h1 = BABYLON.MeshBuilder.CreateBox("h1", { width: 0.09, height: 0.07, depth: 0.13 }, scene);
+      h1.position = new BABYLON.Vector3(0.05, -0.2, -0.26);
+      h1.material = glove;
+      h1.parent = hands;
+      const h2 = BABYLON.MeshBuilder.CreateBox("h2", { width: 0.09, height: 0.07, depth: 0.13 }, scene);
+      h2.position = new BABYLON.Vector3(0.34, -0.2, -0.26);
+      h2.material = glove;
+      h2.parent = hands;
+
+      hands.parent = camera;
+    }
+
+    function buildWater() {
+      waterParticles = new BABYLON.ParticleSystem("water", 200, scene);
+      waterParticles.particleTexture = new BABYLON.Texture("https://assets.babylonjs.com/textures/flare.png", scene);
+      waterParticles.color1 = new BABYLON.Color4(0.78, 0.91, 1, 0.9);
+      waterParticles.color2 = new BABYLON.Color4(0.6, 0.8, 1, 0.7);
+      waterParticles.minSize = 0.04;
+      waterParticles.maxSize = 0.1;
+      waterParticles.minLifeTime = 0.3;
+      waterParticles.maxLifeTime = 0.6;
+      waterParticles.emitRate = 0;
+      waterParticles.direction1 = new BABYLON.Vector3(0, 0, -1);
+      waterParticles.direction2 = new BABYLON.Vector3(0, 0, -1);
+      waterParticles.minEmitPower = 4;
+      waterParticles.maxEmitPower = 8;
+      waterParticles.updateSpeed = 0.02;
+      waterParticles.start();
+    }
+
+    function buildFire(shadowGen) {
+      const flameMat = new BABYLON.StandardMaterial("flame", scene);
+      flameMat.emissiveColor = new BABYLON.Color3(1, 0.33, 0);
+      flameMat.disableLighting = true;
+      fireMesh = new BABYLON.TransformNode("fire", scene);
+      for (let i = 0; i < 6; i++) {
+        const f = BABYLON.MeshBuilder.CreateCylinder("f", { height: 0.5 + Math.random()*0.4, diameterTop: 0, diameterBottom: 0.25 }, scene);
+        f.position = new BABYLON.Vector3((Math.random()-0.5)*2, 0.2, (Math.random()-0.5)*1.4);
+        f.material = flameMat;
+        f.parent = fireMesh;
+      }
+      fireMesh.position = new BABYLON.Vector3(-1, 6.3, 0.8);
+    }
+
+    function showDialogue(text, duration = 4000) {
+      dialogueBox.innerHTML = text;
+      dialogueBox.style.display = "block";
+      setTimeout(() => dialogueBox.style.display = "none", duration);
+    }
+
+    function onKeyDown(e) {
+      keys[e.code] = true;
+      if (e.code === "KeyQ") cyclePattern(-1);
+      if (e.code === "KeyE") cyclePattern(1);
+      if (e.code === "KeyR") changePressure(1);
+      if (e.code === "KeyF") changePressure(-1);
+      if (e.code === "Digit1") switchTool(0);
+      if (e.code === "Digit2") switchTool(1);
+      if (e.code === "Digit3") switchTool(2);
+      if (e.code === "ControlLeft" || e.code === "ControlRight") braced = true;
+      if (e.code === "KeyW" || e.code === "Space") tryLadder(1);
+      if (e.code === "KeyS") tryLadder(-1);
+    }
+    function onKeyUp(e) {
+      keys[e.code] = false;
+      if (e.code === "ControlLeft" || e.code === "ControlRight") braced = false;
+    }
+
+    function switchTool(i) {
+      currentTool = tools[i];
+      hands.setEnabled(currentTool === "nozzle");
+      document.getElementById("tool-display").textContent = currentTool.toUpperCase();
+    }
+    function cyclePattern(d) {
+      if (currentTool !== "nozzle") return;
+      pattern = (pattern + d + 3) % 3;
+      document.getElementById("pattern").textContent = patterns[pattern];
+    }
+    function changePressure(d) {
+      if (currentTool !== "nozzle") return;
+      pressure = Math.max(0, Math.min(2, pressure + d));
+      document.getElementById("pressure").textContent = pressures[pressure];
+    }
+
+    function tryLadder(dir) {
+      if (fallen) return;
+      const base = new BABYLON.Vector3(5.8, 0.6, 4.2);
+      const top = new BABYLON.Vector3(5.8, 6.1, 4.2);
+      const dBase = BABYLON.Vector3.Distance(camera.position, base);
+      const dTop = BABYLON.Vector3.Distance(camera.position, top);
+
+      if (!onLadder && !onRoof && dBase < 2.6 && dir > 0) {
+        onLadder = true;
+        ladderProgress = 0.02;
+        showDialogue("On ladder. Hold W to climb, S to descend.", 2000);
+      } else if (!onLadder && onRoof && dTop < 2.3 && dir < 0) {
+        onLadder = true;
+        ladderProgress = 0.96;
+        onRoof = false;
+        showDialogue("Connected. S to descend, W to remount roof.", 2200);
+      } else if (onLadder) {
+        ladderProgress = Math.max(0, Math.min(1, ladderProgress + dir * 0.055));
+        if (ladderProgress < 0.025) {
+          onLadder = false;
+          camera.position = new BABYLON.Vector3(5.8, 1.6, 6.8);
+        }
+        if (ladderProgress > 0.975) {
+          onLadder = false;
+          onRoof = true;
+          camera.position = new BABYLON.Vector3(4.5, 6.4, 3.0);
+          showDialogue("On the roof. Stay near the ladder.", 2500);
+        }
+      }
+    }
+
+    function updateLadder() {
+      if (!onLadder) return;
+      const base = new BABYLON.Vector3(5.8, 0.9, 4.2);
+      const top = new BABYLON.Vector3(5.8, 6.2, 4.2);
+      camera.position = BABYLON.Vector3.Lerp(base, top, ladderProgress);
+      camera.setTarget(new BABYLON.Vector3(5.8, camera.position.y + 0.15, 2.8));
+    }
+
+    function checkFall() {
+      if (!onRoof || onLadder || fallen) return;
+      const p = camera.position;
+      if (Math.abs(p.x) > 5.9 || Math.abs(p.z) > 4.9 || p.y < 5.8) {
+        fallen = true;
+        onRoof = false;
+        camera.position.y = 0.9;
+        showDialogue("<b>Fell from the roof.</b><br>Injury. EMS responding.", 3000);
+        setTimeout(() => {
+          showDialogue("<b>Safety lesson:</b> Stay near the ladder. Keep three points of contact. Watch the edges.", 7000);
+          setTimeout(() => {
+            fallen = false;
+            camera.position = new BABYLON.Vector3(0, 1.6, 18);
+            mouseX = 0; mouseY = 0;
+          }, 7000);
+        }, 2000);
+      }
+    }
+
+    scene = createScene();
+
+    document.getElementById("start").addEventListener("click", () => {
+      canvas.requestPointerLock();
+    });
+    document.addEventListener("pointerlockchange", () => {
+      isLocked = document.pointerLockElement === canvas;
+      document.getElementById("start").style.display = isLocked ? "none" : "flex";
+    });
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keyup", onKeyUp);
+    document.addEventListener("mousedown", e => { if (e.button === 0 && isLocked && currentTool === "nozzle") spraying = true; });
+    document.addEventListener("mouseup", e => { if (e.button === 0) spraying = false; });
+    document.addEventListener("mousemove", e => {
+      if (!isLocked || onLadder) return;
+      mouseX -= e.movementX * 0.0016;
+      mouseY -= e.movementY * 0.0016;
+      mouseY = Math.max(-1.15, Math.min(1.15, mouseY));
+    });
+
+    engine.runRenderLoop(() => {
+      const dt = engine.getDeltaTime() / 1000;
+      if (isLocked && !fallen) {
+        if (onLadder) {
+          updateLadder();
+        } else {
+          const spd = braced ? 2.4 : 4.8;
+          const fwd = new BABYLON.Vector3(0, 0, -1);
+          const rgt = new BABYLON.Vector3(1, 0, 0);
+          const q = BABYLON.Quaternion.FromEulerAngles(0, mouseX, 0);
+          fwd.rotateByQuaternionToRef(q, fwd);
+          rgt.rotateByQuaternionToRef(q, rgt);
+          let mv = BABYLON.Vector3.Zero();
+          if (keys["KeyW"]) mv.addInPlace(fwd);
+          if (keys["KeyS"]) mv.subtractInPlace(fwd);
+          if (keys["KeyA"]) mv.subtractInPlace(rgt);
+          if (keys["KeyD"]) mv.addInPlace(rgt);
+          if (mv.lengthSquared() > 0) {
+            mv.normalize().scaleInPlace(spd * dt);
+            camera.position.addInPlace(mv);
+          }
+          if (onRoof) {
+            camera.position.y = 6.4;
+            checkFall();
+          } else {
+            camera.position.y = 1.6;
+          }
+          camera.rotation = new BABYLON.Vector3(mouseY, mouseX, 0);
+        }
+
+        if (waterParticles) {
+          waterParticles.emitRate = (spraying && currentTool === "nozzle") ? 120 : 0;
+          if (spraying && currentTool === "nozzle") {
+            const localOffset = new BABYLON.Vector3(0.18, -0.2, -0.4);
+            const worldOffset = localOffset.applyRotationQuaternion(camera.absoluteRotation);
+            waterParticles.emitter = camera.position.add(worldOffset);
+            const dir = new BABYLON.Vector3(0, 0, -1).applyRotationQuaternion(camera.absoluteRotation);
+            const spread = [0.01, 0.05, 0.12][pattern];
+            waterParticles.direction1 = dir.add(new BABYLON.Vector3(spread, spread * 0.5, 0));
+            waterParticles.direction2 = dir.add(new BABYLON.Vector3(-spread, -spread * 0.5, 0));
+            waterParticles.minEmitPower = 3 + pressure * 2;
+            waterParticles.maxEmitPower = 5 + pressure * 2.5;
+          }
+        }
+
+        if (spraying && currentTool === "nozzle") {
+          let force = (pressure + 1) * 16;
+          if (pattern === 0) force *= 1.3;
+          if (pattern === 2) force *= 0.4;
+          if (braced) force *= 0.28;
+          balance = Math.min(100, balance + force * dt);
+        } else {
+          balance = Math.max(0, balance - 20 * dt);
+        }
+        if (balance >= 100) {
+          const back = new BABYLON.Vector3(0, 0, 1).applyRotationQuaternion(camera.absoluteRotation);
+          camera.position.addInPlace(back.scale(0.7));
+          balance = 20;
+        }
+        const fill = document.getElementById("balance-fill");
+        const txt = document.getElementById("balance-text");
+        fill.style.width = balance + "%";
+        if (balance > 60) { fill.style.background = "#e53935"; txt.textContent = "UNSTABLE"; }
+        else if (balance > 30) { fill.style.background = "#fb8c00"; txt.textContent = "Struggling"; }
+        else { fill.style.background = "#4caf50"; txt.textContent = "Stable"; }
+      }
+      scene.render();
+    });
+
+    window.addEventListener("resize", () => engine.resize());
+  </script>
+</body>
+</html>
