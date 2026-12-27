@@ -16,7 +16,7 @@ const GREEN='#7dffb0',TEAL='#6fe3ff';
 const glass=new THREE.MeshStandardMaterial({color:0x0e1a20,roughness:.08,metalness:.4}),dark=new THREE.MeshStandardMaterial({color:0x22221f,roughness:.5,metalness:.7});
 const hot=new THREE.MeshBasicMaterial({color:new THREE.Color(0xff8a3a).multiplyScalar(3)});
 // A twin-engine bomber, built along +x like the tanks.
-function plane(friend){const g=new THREE.Group(),P=friend?V.paint(0x5e6a4f,0x39422f,.55,0x4a4a3a,.55):V.paint(0x4b5157,0x2a2e33,.5,0x333333,.5),add=(geo,m=P)=>{const o=new THREE.Mesh(geo,m);o.castShadow=true;g.add(o);return o;};
+export function plane(friend){const g=new THREE.Group(),P=friend?V.paint(0x5e6a4f,0x39422f,.55,0x4a4a3a,.55):V.paint(0x4b5157,0x2a2e33,.5,0x333333,.5),add=(geo,m=P)=>{const o=new THREE.Mesh(geo,m);o.castShadow=true;g.add(o);return o;};
   add(new THREE.CylinderGeometry(.62,.5,9.4,14).rotateZ(-PI/2));add(new THREE.ConeGeometry(.62,1.9,14).rotateZ(-PI/2).translate(5.6,0,0));add(new THREE.CylinderGeometry(.5,.14,2.6,12).rotateZ(-PI/2).translate(-6,.05,0));
   add(new THREE.SphereGeometry(.55,14,10).scale(1.9,.7,.75).translate(3.2,.42,0),glass);
   const wing=s=>{const sh=new THREE.Shape([[1.5,0],[-.9,0],[-1.9,6.3*s],[-.6,6.4*s]].map(p=>new THREE.Vector2(...p)));return new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false}).rotateX(PI/2).translate(.3,.0,0);};
@@ -86,7 +86,7 @@ export class Battle extends Chase{
   get cp(){return this.cps?.[this.cpI]||null;}
   // A checkpoint counts the moment you drive past it, near or wide, and stays marked off. Passing a later one marks the earlier ones too.
   passed(i){const c=this.cps[i],p=this.player,d=this.flat?Math.abs(p.x-c.x):Math.hypot(p.x-c.x,p.z-c.z);if(d<16)return true;if(this.flat||this.cps.length<2)return false;
-    const a=this.cps[i-1]||this.from,b=this.cps[i+1]||c;let dx=b.x-a.x,dz=b.z-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const s=(p.x-c.x)*dx+(p.z-c.z)*dz,w=Math.abs((p.z-c.z)*dx-(p.x-c.x)*dz);return s>-3&&s<70&&w<(this.map.span&&c.x>95&&c.x<165?30:52);}
+    const a=this.cps[i-1]||this.from,b=this.cps[i+1]||c;let dx=b.x-a.x,dz=b.z-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const s=(p.x-c.x)*dx+(p.z-c.z)*dz,w=Math.abs((p.z-c.z)*dx-(p.x-c.x)*dz);return s>-3&&s<70&&w<(this.map.span&&c.x>95&&c.x<165?30:36);}
   march(){let j=-1;for(let i=this.cpI;i<this.cps.length;i++)if(this.passed(i))j=i;while(this.cpI<=j){const c=this.cp;this.reach(c,this.cpI<j);}}
   reach(c,quick){const p=this.player,i=this.cpI;c.done=true;this.due=(this.due||0)+1;if(this.scoutDown&&!this.allies.some(a=>a.scout)&&!quick){this.scoutDown=false;this.scout(p.x-14,(p.z||0)+rand(-8,8));}this.cpI++;const last=this.cpI>=this.cps.length;
     const heal=Math.min(30,p.max-p.hp);p.hp+=heal;this.ammo=this.ammo.map((a,j)=>j>5?Math.min(a+1,99):j>0?a+2:a);this.earn(25);this.ui.rack();
@@ -99,7 +99,7 @@ export class Battle extends Chase{
     if(i>=1){this.helpT=Math.min(this.helpT,2.2);this.helpMsg='Allied bombers are hitting the road ahead';}
     if(last&&!this.map.goal&&this.W)this.waveI=Math.max(this.waveI,this.W.length-1);if(last&&!this.map.goal)this.ui.toast(`${c.name} taken. Finish off what is left.`);}
   // Enemies hide near a checkpoint, off to its sides and out of your sight, and come out when you get close.
-  lurk(c,i){const m=this.map;if(m.goal==='defend'||m.goal==='block'||m.goal==='bridge')return;const k=save.level+(m.goal==='through'?1:0)+(i?0:-1),types=['tank','buggy','tank','moto'].filter(t=>!m.them.none?.includes(t)&&this.kinds(t));for(let j=0;j<k;j++){const q=this.cover(c.x+rand(0,16),c.z,32,40),u=this.foe(types[(i+j)%types.length],q[0],99,q[1]);u.wait=rand(34,48);u.h=Math.atan2(c.z-u.z,c.x-u.x);}}
+  lurk(c,i){const m=this.map;const held=['defend','block','bridge'].includes(m.goal);if(held&&i>=(m.lead?.length||0))return;const k=held?1+save.level:save.level+(m.goal==='through'?1:0)+(i?0:-1),types=['tank','buggy','tank','moto'].filter(t=>!m.them.none?.includes(t)&&this.kinds(t));for(let j=0;j<k;j++){const q=this.cover(c.x+rand(0,16),c.z,32,40),u=this.foe(types[(i+j)%types.length],q[0],99,q[1]);u.wait=rand(34,48);u.h=Math.atan2(c.z-u.z,c.x-u.x);}}
   // ---- the director: what sets off the next fight ----
   // Nothing on screen tells you which of these is armed. Waves come by the clock, when you cross a hidden line, when a certain
   // building falls or when you pass a checkpoint, and the order and the make-up change every time you play.

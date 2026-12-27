@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {clamp,lerp,damp,smooth,rand,pick,save,store} from './core.js';
 import * as V from './vehicles.js';
+import {dense,horizon,hillsOf} from './vista.js';
 import {many} from './slim.js';
 import {build,ROSTER} from './fleet.js';
 import {LAND,rail,freeze,rockMesh} from './shells.js';
@@ -17,7 +18,7 @@ export const E={shell:{R:3.1,depth:1.5,dmg:13,v:1,g:1},heavy:{R:3.4,depth:1.7,dm
 export class Game{
   constructor(c){Object.assign(this,c);this.units=[];this.shots=[];this.wrecks=[];this.fires=[];this.crates=[];this.silos=[];this.marks=[];this.floats=[];this.tracers=[];this.bolts=[];this.rings=[];this.fields=[];this.flash=0;this.state='menu';this.viewW=90;this.flat=true;this.near=1;this.side=0;this.time=0;this.shake=0;this.cam={x:60,y:8,z:0,d:52};this.input={dir:0,aim:null};this.world.onCollapse=(s,n)=>{this.shake=Math.max(this.shake,clamp(n/260,.15,.8));if(this.state==='play'&&!s.relay){this.collapses++;if(this.bonus?.fall)this.tally(1);this.say({x:s.x+s.nx/2,y:s.y,z:this.flat?0:s.z+s.nz/2},6,n>140?'Total collapse':'Collapse','#fff');this.earn(n>140?12:5);}};}
   reset(){this.smokes=[];for(const m of this.scene.children.filter(c=>c.userData.fx))this.scene.remove(m);this.fields=[];this.bolts=[];this.rings=[];this.flash=0;for(const u of this.units)u.v.dispose();for(const w of this.wrecks)w.v?w.v.dispose():this.scene.remove(w.m);for(const s of this.shots)this.scene.remove(s.m);for(const c of this.crates)this.scene.remove(c.g);for(const s of this.silos)this.scene.remove(s.g);this.units=[];this.shots=[];this.wrecks=[];this.fires=[];this.crates=[];this.silos=[];this.marks=[];this.floats=[];this.tracers=[];this.player=null;}
-  load(m){this.reset();this.map=m;const t=this.ter,w=this.world;w.clear();w.map=m;t.build(m,this.flat);w.look(m.night||0,m.snow||0,m.war??.3,m.mud||0);m.build(t,s=>{if(!this.flat||s.z<3||s.relay)w.add(s);});for(const[x,z]of m.silos)t.pad(x-2.5,x+2.5,z-2.5,z+2.5,t.at(x,z),3);this.flora.props.barns=w.list.filter(s=>s.barn);this.flora.props.carve(m,w.list);t.finish();w.settleIn(m.start?.[0]??22,m.start?.[1]??5);
+  load(m){this.reset();this.map=m;const t=this.ter,w=this.world;w.clear();w.map=m;m.hills??=hillsOf(m);t.build(m,this.flat);w.look(m.night||0,m.snow||0,m.war??.3,m.mud||0);m.build(t,s=>{if(!this.flat||s.z<3||s.relay)w.add(s);});if(!this.flat)dense(m,t,w.list,s=>w.add(s));for(const[x,z]of m.silos)t.pad(x-2.5,x+2.5,z-2.5,z+2.5,t.at(x,z),3);this.flora.props.barns=w.list.filter(s=>s.barn);this.flora.props.carve(m,w.list);t.finish();if(this.vista){this.scene.remove(this.vista);this.vista.geometry.dispose();}this.vista=this.flat?null:horizon(m,t.land);if(this.vista)this.scene.add(this.vista);w.settleIn(m.start?.[0]??22,m.start?.[1]??5);
     for(const[x,z]of m.silos){const g=V.silo();g.position.set(x,t.at(x,z)-.1,z);this.scene.add(g);this.silos.push({g,x,z,y:t.at(x,z),hp:30});}
     V.WEATHER.wet.value=m.weather?.kind===1?1:0;V.WEATHER.snow.value=m.snow?1:0;this.sky.set(m);this.water.set(m.water);this.weather.set(m.weather);this.fx.setup(m,this.sky);this.flora.build(m,[...w.list.map(s=>[s.x-1,s.x+s.nx+1,s.z-1,s.z+s.nz+1]),...m.silos.map(([x,z])=>[x-3,x+3,z-3,z+3])],this.low,!this.flat);
     // Build this battle's vehicles now, so the first one to appear does not cause a stutter.
@@ -101,7 +102,7 @@ export class Game{
     u.v.burn();const w={v:u.v,x:u.x,y:u.y,z:u.z,h:u.h,roll:u.roll,vz:u.air?u.vz*.7:0,vy:u.air?1:0,vx:u.air?u.vx*.7:0,air:u.air,pitch:u.pitch,l:u.type==='boss'?999:rand(14,24),yaw:u.yaw,big:u.type==='boss'?3:1};this.wrecks.push(w);if(u.v.disc)u.v.disc.visible=false;
     // Turrets blow off.
     if(u.v.turret&&!u.air&&u.type!=='boss'&&Math.random()<.75){const t=u.v.turret;this.scene.attach(t);w.t={m:t,vx:rand(-4,4),vy:rand(9,15),vz:rand(-1,2),w:rand(-5,5)};}
-    if(this.wrecks.length>12){const q=this.wrecks.shift();q.v.dispose();if(q.t)this.scene.remove(q.t.m);}}
+    if(this.wrecks.length>40){const q=this.wrecks.shift();q.v.dispose();if(q.t)this.scene.remove(q.t.m);}}
   // ---- movement ----
   pose(u,dt){const g=u.v.g;g.position.set(u.x,u.y,0);const ty=u.face>0?0:PI;u.yaw=dt?damp(u.yaw,ty,u.air?3:5,dt):ty;g.rotation.set(0,u.yaw,u.pitch+(u.rk||0));
     if(u.v.turret&&!u.v.rackOnly){const af=u.ax>=0?0:PI;u.ty=u.ty===undefined?af:damp(u.ty,af,8,dt);u.v.turret.rotation.y=u.ty-u.yaw;const el=Math.asin(clamp(u.ay,-1,1)),hp=u.pitch*(u.ax>=0?1:-1);if(!(u.type==='boss'&&u.cannon<=0))u.v.barrel.rotation.z=dt?damp(u.v.barrel.rotation.z,el-hp,12,dt):el-hp;u.recoil=Math.max(0,u.recoil-dt*3);const b=u.v.barrel;b.userData.x??=b.position.x;b.position.x=b.userData.x-u.recoil*u.recoil*.5;}}
@@ -162,9 +163,11 @@ export class Game{
   progress(dt){let live=this.fighting,mob=live.filter(u=>u.speed),m=this.map,W=this.W||m.waves;this.waveT-=dt;
     if(m.goal==='bridge'&&!this.endless&&!this.cut){const b=this.bridge;for(let x=1;x<b.nx-1;x++)if(![2,3].some(z=>b.c[b.idx(x,b.ny-1,z)])){this.cut=true;this.earn(80);this.say({x:b.x+18,y:b.y+b.ny},4,'Bridge down','#ffd0c0',1.7);this.ui.toast('Bridge down. They are coming around behind you.');for(const[t,x]of[['tank',-14],['buggy',-28],['tank',-46]])this.foe(t,x);this.foe('heli',220);break;}}
     if(this.endless){if(mob.length===0&&this.t>3&&this.waveT>this.breath())this.waveT=this.breath();if(this.waveT<=0){if(mob.length>=this.cap())this.waveT=4;else{this.waveI++;this.spawnWave(this.endlessWave(this.waveI));this.waveT=48;this.ui.toast('Wave '+this.waveI);}}return;}
-    const can=!(m.goal==='bridge'&&this.cut),hold=this.holding;
+    // On the way to a place you have to hold, the big attack waits until you are there.
+    if(this.arrived===false)this.waveT=Math.max(this.waveT,3);else if(this.arrived&&!this.wasThere&&m.lead){this.wasThere=true;if(m.goal==='block'){this.due=0;this.waveT=6;}}
+    const can=!(m.goal==='bridge'&&this.cut)&&this.arrived!==false,hold=this.holding;
     // Take and hold: the clock starts once the last checkpoint is yours.
-    if(m.goal==='hold'&&this.heldAt===undefined&&this.routeDone()){this.heldAt=this.t;this.waveT=Math.min(this.waveT,5);this.sfx.radio();this.ui.toast(m.taken);}
+    if((m.goal==='hold'||m.goal==='defend'&&m.lead)&&this.heldAt===undefined&&this.routeDone()){this.heldAt=this.t;this.waveT=Math.min(this.waveT,5);this.due=0;this.sfx.radio();this.ui.toast(m.taken);}
     if(m.goal==='hold'&&hold&&!this.halfway&&this.t-this.heldAt>m.time*.5){this.halfway=true;this.sfx.radio();this.ui.toast('The first reinforcements are here');this.ally(this.player.x-14,(this.player.z||0)+4);}
     // Pace: a short breather once a wave is beaten, and never more than a handful of vehicles on the move at once.
     if(can&&this.waveI>0&&!hold&&mob.length<=1&&!this.hush){this.hush=true;this.waveT=Math.min(this.waveT,this.breath()*rand(.5,2.6));}
@@ -174,13 +177,13 @@ export class Game{
     if(can&&this.waveT<=0&&(mob.length>=this.cap()+(this.rushed?3:0)||this.waveI>0&&live.length>=most))this.waveT=3;
     else if(can&&this.waveT<=0&&this.waveI>0&&!this.warned&&(this.waveI<W.length||m.goal&&!['block','boss','defend'].includes(m.goal))){this.warned=true;this.waveT=4.5;this.sfx.radio();this.ui.toast(this.waveI===W.length-1&&!m.goal?'Everything they have left is on its way':pick(['Engines ahead. The next group is close.','Dust on the horizon. Get ready.','The scouts report more of them coming.']));}
     else if(can&&this.waveT<=0){if(this.waveI<W.length||m.goal==='launchers'||m.goal==='through'||hold||m.goal==='hold'||m.goal==='bridge'){this.spawnWave(this.waveI<W.length?W[this.waveI]:[[pick(['tank','mortar','heli'].filter(t=>!m.them.none?.includes(t))),1],['buggy',1]]);if(this.waveI>0&&!this.warned)this.ui.toast(pick(['Enemy reinforcements','Here they come','More tracks on the move','They have found us']));this.waveI++;this.hush=this.rushed=this.warned=false;const armed=this.arm?.()??62;this.waveT=hold?(m.pace||32)*rand(.7,1.3):m.goal==='through'?Math.min(armed,rand(22,40)):armed;}else if(this.rushed){this.rushed=false;this.waveT=62;this.surprise?.(this.player.x+44,this.player.z,1+save.level,'More of them, straight ahead!');}}
-    live=this.fighting;let won=false;if(!m.goal)won=this.waveI>=W.length&&live.length===0&&this.routeDone();else if(m.goal==='bridge')won=this.cut&&!live.some(u=>u.x<112||u.air);else if(m.goal==='launchers')won=!live.some(u=>u.goal)&&this.routeDone();else if(m.goal==='defend')won=this.t>=m.time;else if(m.goal==='hold')won=this.heldAt!==undefined&&this.t-this.heldAt>=m.time;else if(m.goal==='through')won=this.routeDone();else if(m.goal==='block')won=this.waveI>=W.length&&!live.some(u=>u.speed);else if(m.goal==='boss')won=this.waveI>=W.length&&!live.some(u=>u.type==='boss');
+    live=this.fighting;let won=false;if(!m.goal)won=this.waveI>=W.length&&live.length===0&&this.routeDone();else if(m.goal==='bridge')won=this.cut&&!live.some(u=>u.x<112||u.air);else if(m.goal==='launchers')won=!live.some(u=>u.goal)&&this.routeDone();else if(m.goal==='defend')won=m.lead?this.heldAt!==undefined&&this.t-this.heldAt>=m.time:this.t>=m.time;else if(m.goal==='hold')won=this.heldAt!==undefined&&this.t-this.heldAt>=m.time;else if(m.goal==='through')won=this.routeDone();else if(m.goal==='block')won=this.waveI>=W.length&&!live.some(u=>u.speed);else if(m.goal==='boss')won=this.waveI>=W.length&&!live.some(u=>u.type==='boss');
     if(won)this.finish(true);else if(hold&&this.guardK<=0){this.finish(false,m.guard?.lost||'The radio post fell.');if(m.guard?.blow)this.blow();}else if(m.goal==='through'&&this.t>m.time){this.finish(false,m.late);if(m.blow)this.blow();}else if(m.goal==='block'&&this.past>=m.let)this.finish(false,m.late);}
   // Enemies that count towards finishing a fight: not the ones still in hiding, nor trucks running away.
   get fighting(){return this.units.filter(u=>u.foe&&!u.wait&&!u.flee);}
   // ---- goals ----
   // True while there is something to protect.
-  get holding(){const g=this.map.goal;return!!this.relay&&!this.endless&&(g==='defend'||g==='hold'&&this.heldAt!==undefined);}
+  get holding(){const g=this.map.goal;return!!this.relay&&!this.endless&&(g==='defend'&&!this.map.lead||(g==='hold'||g==='defend')&&this.heldAt!==undefined);}
   // How much of it is left, 1 to 0: enemy hits wear it down, and so does losing its walls.
   get guardK(){const r=this.relay,f=this.map.guard?.low||.45;return Math.min(clamp((r.health-f)/((r.k0??=r.health)-f)),clamp(1-(r.worn||0)/(this.map.guard?.hp||600)));}
   wear(x,y,z,w,o){const r=this.relay;if(!o?.foe||!this.holding)return;const d=Math.hypot(Math.max(r.x-x,0,x-r.x-r.nx),Math.max(r.y-y,0,y-r.y-r.ny),this.flat?0:Math.max(r.z-z,0,z-r.z-r.nz));if(d<w.R)r.worn=(r.worn||0)+w.dmg*(1-d/w.R*.6);}
@@ -194,7 +197,7 @@ export class Game{
   objective(){const m=this.map,live=this.units.filter(u=>u.foe);if(this.endless)return['Endless, wave '+Math.max(1,this.waveI),null];if(m.goal==='bridge')return this.cut?['Clear your side: '+live.filter(u=>u.x<112||u.air).length+' left',1]:['Drop the bridge',1-this.bridge.health<.005?0:clamp((1-this.bridge.health)*4,0,.95)];if(m.goal==='launchers'){const n=live.filter(u=>u.goal).length;return[n?`Rocket batteries left: ${n}`:'Take the far slope',1-n/3];}
     const clock=s=>`${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
     if(this.holding){const h=this.guardK;return[`Hold ${clock(m.time-this.t+(this.heldAt||0))}, ${m.guard?.name||'radio post'} ${Math.round(h*100)}%`,h];}
-    if(m.goal==='hold')return[m.take,this.cpI/Math.max(1,this.cps.length)];if(m.goal==='through')return[`${m.through} ${clock(m.time-this.t)}`,clamp(1-this.t/m.time)];
+    if(m.goal==='hold'||this.arrived===false)return[m.take,this.cpI/Math.max(1,this.cps.length)];if(m.goal==='through')return[`${m.through} ${clock(m.time-this.t)}`,clamp(1-this.t/m.time)];
     if(m.goal==='block')return[`${m.block}: ${this.past||0} of ${m.let} got past`,1-(this.past||0)/m.let];
     const b=live.find(u=>u.type==='boss');if(m.goal==='boss')return b?['Stop the Maus',b.hp/b.max]:['Break the escort',this.waveI/(this.W||m.waves).length];return[`Wave ${Math.max(1,Math.min(this.waveI,(this.W||m.waves).length))} of ${(this.W||m.waves).length}, ${live.length} hostile`,(this.waveI-1+(live.length?0:1))/(this.W||m.waves).length];}
   finish(win,why=''){if(this.state!=='play')return;this.state='end';this.endT=win?2.6:2.2;const p=this.player,hp=p&&!p.dead?p.hp/p.max:0,st=win?1+(hp>.5)+(this.t<this.par()):0;const bonus=win?Math.round((60+st*30)*this.lv.pay):0;this.score+=bonus;save.salvage+=this.score;const xp0=save.xp;save.xp+=this.score;const id=this.map.id;
