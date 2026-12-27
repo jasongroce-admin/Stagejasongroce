@@ -43,7 +43,7 @@ export class Battle extends Chase{
   // ---- friendly tanks ----
   // A jeep that scouts beside you. No armor and only a machine gun, but it is quick.
   scout(x,z){const u=this.ally(x,z,'jeep');u.scout=true;u.name='Jeep';u.base=11.5;u.hp=u.max=95;u.crush=d=>this.hurt(u,d*.2,null,true);return u;}
-  ally(x,z,car){const i=this.allyN++,name=CALL[i%CALL.length];if(!this.flat)[x,z]=this.spot(clamp(x,8,240),clamp(z,this.zone[0]+5,this.zone[1]-4));
+  ally(x,z,car){const i=this.allyN++,name=CALL[i%CALL.length];if(!this.flat)[x,z]=this.spot(clamp(x,-145,240),clamp(z,this.zone[0]+5,this.zone[1]-4));
     const v=build(V.paint(...this.map.me.paint,.6,this.dirt()),car||this.map.me.wing||this.map.me.kind,car?this.map.jeep:this.map.me.mark),u=this.make('ally',x,v,{hp:save.level===2?150:180,speed:9.6,name,high:60},this.flat?0:z);
     u.ally=true;u.crush=d=>this.hurt(u,d*.2,null,true);u.slot=i;u.base=9.6;u.h=0;u.face=1;u.cool=rand(2,4);u.tt=0;u.mgT=0;this.pose(u,0);return u;}
   // Enemies go after you first, but a friendly tank close by is fair game.
@@ -59,7 +59,7 @@ export class Battle extends Chase{
     this.pose(u,dt);}
   ally3(u,dt,p,t,td){const c=Math.cos(p.h),s=Math.sin(p.h),sl=[[-10,7.5],[-10,-7.5],[-17,0]][u.slot%3];let gx=p.x+c*sl[0]-s*sl[1],gz=p.z+s*sl[0]+c*sl[1];const dp=Math.hypot(p.x-u.x,p.z-u.z);
     // Too far behind and out of sight: catch up off camera.
-    if(dp>(this.bridge&&(u.x<112)!==(p.x<112)&&p.x>150?46:115)){const[x,z]=this.spot(clamp(p.x-c*24,8,240),clamp(p.z-s*24,this.zone[0]+5,this.zone[1]-4));u.x=x;u.z=z;u.y=this.world.floor(x,60,z);u.vx=u.vz=0;}
+    if(dp>(this.bridge&&(u.x<112)!==(p.x<112)&&p.x>150?46:115)){const[x,z]=this.spot(clamp(p.x-c*24,-145,240),clamp(p.z-s*24,this.zone[0]+5,this.zone[1]-4));u.x=x;u.z=z;u.y=this.world.floor(x,60,z);u.vx=u.vz=0;}
     if(t&&td<48&&dp<38){if(td<15){gx=u.x-(t.x-u.x)/td*8;gz=u.z-(t.z-u.z)/td*8;}else{gx=(gx+u.x*2)/3;gz=(gz+u.z*2)/3;}}
     const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);let want=0,head;u.speed=u.base*(dp>30?1.4:1)*(1+.08*save.up.engine);
     if(d>3.5){head=this.steer(u,Math.atan2(dz,dx),dt);const off=Math.abs(wrap(head-u.h));want=clamp(d/10,.35,1)*(off>1.2?.2:1);
@@ -79,7 +79,7 @@ export class Battle extends Chase{
   kill(u,o){const ally=u.ally&&!u.dead,was=u.dead;super.kill(u,o);
     if(u.load&&!was&&this.state==='play'){if(u.load==='ammo'){this.fields.push({t:0,T:.35,end:()=>{this.explode(u.x,u.y+1.5,u.z,{R:7.5,depth:1.6,dmg:80},this.player);for(let i=0;i<14;i++)this.fx.debris(u.x,u.y+2,u.z,1);}});this.ammo=this.ammo.map((a,j)=>j&&a<99?a+2:a);this.ui.rack();this.say(u,8,'Ammunition captured','#ffe08a',1.3);}else{this.charge=Math.min(1,this.charge+.35);this.say(u,8,'Air raid +35%','#9fe0ff',1.3);}}if(ally&&this.state==='play'){this.ui.toast(u.name+' is down');this.sfx.radio();}}
   // ---- checkpoints ----
-  route(m){this.cps=[];this.cpI=0;if(this.endless)return;for(const[x,z0,name]of m.route||[]){let z=this.flat?0:z0;if(!this.flat)for(let k=0;k<8&&this.world.hit(x,this.ter.at(x,z)+1.5,z);k++)z+=2.5;
+  route(m){this.cps=[];this.cpI=0;if(this.endless)return;for(const[x,z0,name]of[...m.lead||[],...m.route||[]]){let z=this.flat?0:z0;if(!this.flat)for(let k=0;k<8&&this.world.hit(x,this.ter.at(x,z)+1.5,z);k++)z+=2.5;
       const y=Math.max(this.ter.at(x,z),this.map.water?.y??-99),b=beacon();b.position.set(x,y,z);this.scene.add(b);this.cps.push({x,z,y,name,b,done:false});}}
   routeDone(){return!this.cps?.length||this.cpI>=this.cps.length;}
   get cp(){return this.cps?.[this.cpI]||null;}
@@ -103,7 +103,7 @@ export class Battle extends Chase{
   kinds(t){return t!=='moto'&&t!=='truck'||this.map.them.mark!=='';}
   // ---- trucks that make a run for it ----
   // Ammunition or infantry breaks cover ahead of you and heads for the far end of the field. Stop it, or pay for it later.
-  convoy(){const p=this.player,m=this.map,x=p.x+rand(46,60);if(x>214)return;const load=pick(['blitz-ammo','blitz-troops']),n=save.level===2?2:1;for(let i=0;i<n;i++){const q=this.cover(x+i*4,p.z+rand(-14,14),18,38);if(m.span&&q[0]>92&&q[0]<166)return;const u=this.foe('truck',q[0],99,q[1],load);u.flee=true;u.exit=rand(-20,20);u.h=0;u.load=load==='blitz-ammo'?'ammo':'troops';u.seen=this.time+6;}
+  convoy(){const p=this.player,m=this.map,x=p.x+rand(46,60);if(x>214)return;const load=pick(['blitz-ammo','blitz-troops']),n=save.level===2?2:1;for(let i=0;i<n;i++){const q=this.cover(x+i*4,p.z+rand(-14,14),18,38);if(m.span&&(q[0]>92&&q[0]<166||m.clear?.(q[0],q[1])))return;const u=this.foe('truck',q[0],99,q[1],load);u.flee=true;u.exit=rand(-20,20);u.h=0;u.load=load==='blitz-ammo'?'ammo':'troops';u.seen=this.time+6;}
     this.sfx.radio();this.ui.toast(load==='blitz-ammo'?'Ammunition truck making a run for it. Stop it!':'Troop truck pulling out. Stop it before it digs in ahead!');}
   gone(u){if(u.x<250)return false;u.dead=true;this.units=this.units.filter(q=>q!==u);u.v.dispose();
     if(u.load==='troops'){const c=this.cps[this.cps.length-1]||{x:225,z:0},[x,z]=this.cover(Math.min(236,c.x+10),c.z,20,30);this.foe('turret',x,99,z);this.ui.toast('The troop truck got away. They have dug in a gun near '+(c.name||'the goal')+'.');}else{this.feed=1.18;this.ui.toast('The ammunition got through. Their guns will fire faster.');}return true;}

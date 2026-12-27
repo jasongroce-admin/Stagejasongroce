@@ -131,11 +131,13 @@ function brokenGeometry(kind){const G=[],add=(x0,x1,y0,y1,z0,z1,id,k,c,seg=1)=>{
 class Pool{
   constructor(scene,geo,mat,n,depth){geo=geo.clone();this.n=n;this.cell=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);this.info=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);geo.setAttribute('aCell',this.cell);geo.setAttribute('aInfo',this.info);
     const m=this.mesh=new THREE.InstancedMesh(geo,mat,n);if(depth)m.customDepthMaterial=depth;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);m.count=0;scene.add(m);this.reset();}
-  reset(){this.free=[];this.top=0;this.mesh.count=0;this.d=true;}
+  reset(){this.free=[];this.top=0;this.mesh.count=0;this.a=1e9;this.b=-1;}
+  mark(i){if(i<this.a)this.a=i;if(i>this.b)this.b=i;}
+  get room(){return this.n-this.top+this.free.length;}
   alloc(){let i=this.free.pop();if(i===undefined){if(this.top>=this.n)return -1;i=this.top++;this.mesh.count=this.top;}return i;}
-  kill(i){this.mesh.instanceMatrix.array.fill(0,i*16,i*16+16);this.free.push(i);this.d=true;}
-  put(i,mat,cell,info,col){this.mesh.instanceMatrix.array.set(mat.elements,i*16);this.cell.array.set(cell,i*3);this.info.array.set(info,i*4);this.mesh.instanceColor.array.set(col,i*3);this.d=true;}
-  flush(){if(!this.d)return;this.d=false;this.mesh.instanceMatrix.needsUpdate=this.cell.needsUpdate=this.info.needsUpdate=this.mesh.instanceColor.needsUpdate=true;}
+  kill(i){this.mesh.instanceMatrix.array.fill(0,i*16,i*16+16);this.free.push(i);this.mark(i);}
+  put(i,mat,cell,info,col){this.mesh.instanceMatrix.array.set(mat.elements,i*16);this.cell.array.set(cell,i*3);this.info.array.set(info,i*4);this.mesh.instanceColor.array.set(col,i*3);this.mark(i);}
+  flush(){if(this.b<0)return;const o=this.a,n=this.b-o+1;for(const t of[this.mesh.instanceMatrix,this.cell,this.info,this.mesh.instanceColor]){t.addUpdateRange(o*t.itemSize,n*t.itemSize);t.needsUpdate=true;}this.a=1e9;this.b=-1;}
 }
 const M2=new THREE.Matrix4(),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),V2=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1),AX=new THREE.Vector3(1,0,0),Q2=new THREE.Quaternion();
 // House trim: doors, shutters, sills, eaves, gutters, ridge caps, chimney stacks and a stone plinth.
@@ -145,28 +147,58 @@ class Trim{
   constructor(scene,n){this.n=n;const m=new THREE.MeshStandardMaterial({roughness:.78,metalness:.04});m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uSnowy=snowU;s.vertexShader='varying vec3 vTp;varying float vTu;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTp=(instanceMatrix*vec4(position,1.)).xyz;vTu=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz)))).y;');
       s.fragmentShader='varying vec3 vTp;varying float vTu;uniform sampler2D uN;uniform float uSnowy;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec4 tn=texture2D(uN,vTp.xy*.35+vTp.zx*.21);diffuseColor.rgb*=.78+.34*tn.g;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.5,.45),smoothstep(.6,.85,tn.b)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),uSnowy*smoothstep(.6,.9,vTu+(tn.r-.5)*.4));');};
     this.mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),m,n);this.mesh.castShadow=this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;this.mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);this.mesh.count=0;scene.add(this.mesh);this.reset();}
-  reset(){this.items=[];this.fall=[];this.mesh.count=0;this.d=true;}
-  add(s){if(!s.decor)return;s.trimMap=new Map();for(const d of s.decor){const k=s.idx(...d.c);if(this.items.length>=this.n)break;if(k<0||!s.c[k])continue;const k2=d.c2?s.idx(...d.c2):-1;if(k2>=0&&!s.c[k2])continue;const i=this.items.length,it={p:new THREE.Vector3(s.x+d.p[0],s.y+d.p[1],s.z+d.p[2]),q:new THREE.Quaternion().setFromEuler(EU.set(...(d.r||[0,0,0]))),s:new THREE.Vector3(...d.s),v:null};
-      this.items.push(it);this.write(i);TC.set(d.col).toArray(this.mesh.instanceColor.array,i*3);if(!s.trimMap.has(k))s.trimMap.set(k,[]);s.trimMap.get(k).push(i);if(k2>=0)s.trimMap.has(k2)?s.trimMap.get(k2).push(i):s.trimMap.set(k2,[i]);}
+  reset(){this.items=[];this.open=[];this.fall=[];this.mesh.count=0;this.d=true;}
+  add(s){if(!s.decor)return;s.trimMap=new Map();for(const d of s.decor){if(d.off)continue;const k=s.idx(...d.c);if(!this.open.length&&this.items.length>=this.n)break;if(k<0||!s.c[k])continue;const k2=d.c2?s.idx(...d.c2):-1;if(k2>=0&&!s.c[k2])continue;const i=this.open.length?this.open.pop():this.items.length,it={d,p:new THREE.Vector3(s.x+d.p[0],s.y+d.p[1],s.z+d.p[2]),q:new THREE.Quaternion().setFromEuler(EU.set(...(d.r||[0,0,0]))),s:new THREE.Vector3(...d.s),v:null};
+      this.items[i]=it;this.write(i);TC.set(d.col).toArray(this.mesh.instanceColor.array,i*3);if(!s.trimMap.has(k))s.trimMap.set(k,[]);s.trimMap.get(k).push(i);if(k2>=0)s.trimMap.has(k2)?s.trimMap.get(k2).push(i):s.trimMap.set(k2,[i]);}
     this.mesh.count=this.items.length;this.mesh.instanceColor.needsUpdate=true;}
+  hide(s){if(!s.trimMap)return;const z=this.mesh.instanceMatrix.array;for(const l of s.trimMap.values())for(const i of l){const it=this.items[i];if(!it||it.v||it.out)continue;it.out=true;z.fill(0,i*16,i*16+16);this.open.push(i);}s.trimMap=null;this.d=true;}
   write(i){const it=this.items[i];M.compose(it.p,it.q,it.s);this.mesh.instanceMatrix.array.set(M.elements,i*16);this.d=true;}
-  drop(s,k){const l=s.trimMap?.get(k);if(!l)return;s.trimMap.delete(k);for(const i of l){const it=this.items[i];if(it.v)continue;it.v=new THREE.Vector3(rand(-3.5,3.5),rand(1,5.5),rand(-3.5,3.5));it.w=new THREE.Vector3(rand(-7,7),rand(-7,7),rand(-7,7));it.rest=0;this.fall.push(i);}}
+  drop(s,k){const l=s.trimMap?.get(k);if(!l)return;s.trimMap.delete(k);for(const i of l){const it=this.items[i];if(it.v||it.out)continue;it.d.off=true;it.v=new THREE.Vector3(rand(-3.5,3.5),rand(1,5.5),rand(-3.5,3.5));it.w=new THREE.Vector3(rand(-7,7),rand(-7,7),rand(-7,7));it.rest=0;this.fall.push(i);}}
   update(dt,ter){if(this.fall.length){const keep=[];for(const i of this.fall){const it=this.items[i];it.v.y-=17*dt;it.p.addScaledVector(it.v,dt);const l=it.w.length();if(l>.01){Q2.setFromAxisAngle(V.copy(it.w).multiplyScalar(1/l),l*dt);it.q.premultiply(Q2).normalize();}
       const g=ter.at(it.p.x,it.p.z)+Math.min(it.s.x,it.s.y,it.s.z)*.5+.02;if(it.p.y<g){it.p.y=g;it.v.multiplyScalar(.35);it.v.y=Math.abs(it.v.y)*.3;it.w.multiplyScalar(.45);if(it.v.length()<.9)it.rest++;}this.write(i);if(it.rest<4)keep.push(i);}this.fall=keep;}
     if(this.d){this.mesh.instanceMatrix.needsUpdate=true;this.d=false;}}
 }
+const NONE=[];
+// A building seen from far away: the same walls and roof, but joined into a few large faces.
+function farShape(s){const P=[],N=[],U=[],A=[],C=[],X=[],F=s.c,nx=s.nx,ny=s.ny,nz=s.nz,wear=s.wear||0,sd=s.seed,at=(x,y,z)=>{const i=s.idx(x,y,z);return i>=0&&F[i]&&!s.shape.has(i)?F[i]:0;};
+  const quad=(p,n,uv,l,t)=>{const b=P.length/3;for(let k=0;k<4;k++){P.push(s.x+p[k][0],s.y+p[k][1],s.z+p[k][2]);N.push(...n);U.push(...uv[k]);A.push(l,p[k][1],wear,sd);C.push(...t);}X.push(b,b+1,b+2,b,b+2,b+3);};
+  // Joins equal blocks on one face of a layer into rectangles. (u,v) runs over the layer.
+  const face=(nu,nv,get,make)=>{const g=new Int16Array(nu*nv);for(let v=0;v<nv;v++)for(let u=0;u<nu;u++)g[v*nu+u]=get(u,v);for(let v=0;v<nv;v++)for(let u=0;u<nu;u++){const l=g[v*nu+u];if(!l)continue;let w=1,h=1;while(u+w<nu&&g[v*nu+u+w]===l)w++;o:while(v+h<nv){for(let k=0;k<w;k++)if(g[(v+h)*nu+u+k]!==l)break o;h++;}for(let b=0;b<h;b++)for(let a=0;a<w;a++)g[(v+b)*nu+u+a]=0;make(u,v,w,h,l-1);}};
+  const tint=(x,y,z)=>s.tc.get(s.idx(x,y,z))||s.tint;
+  for(const d of[-1,1]){for(let z=0;z<nz;z++)face(nx,ny,(x,y)=>at(x,y,z)&&!at(x,y,z+d)?at(x,y,z):0,(x,y,w,h,l)=>{const Z=d<0?z:z+1,p=[[x,y,Z],[x+w,y,Z],[x+w,y+h,Z],[x,y+h,Z]],q=d>0?p:[p[1],p[0],p[3],p[2]];quad(q,[0,0,d],q.map(v=>[v[0],v[1]]),l,tint(x,y,z));});
+    for(let x=0;x<nx;x++)face(nz,ny,(z,y)=>at(x,y,z)&&!at(x+d,y,z)?at(x,y,z):0,(z,y,w,h,l)=>{const Q=d<0?x:x+1,p=[[Q,y,z],[Q,y,z+w],[Q,y+h,z+w],[Q,y+h,z]],q=d<0?p:[p[1],p[0],p[3],p[2]];quad(q,[d,0,0],q.map(v=>[v[2],v[1]]),l,tint(x,y,z));});}
+  for(let y=0;y<ny;y++)face(nx,nz,(x,z)=>at(x,y,z)&&!at(x,y+1,z)?at(x,y,z):0,(x,z,w,h,l)=>quad([[x,y+1,z+h],[x+w,y+1,z+h],[x+w,y+1,z],[x,y+1,z]],[0,1,0],[[x,z+h],[x+w,z+h],[x+w,z],[x,z]],l,tint(x,y,z)));
+  // Sloped roof pieces and floors: one long slab for each unbroken run.
+  const v=new THREE.Vector3();for(let y=0;y<ny;y++)for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){const i=s.idx(x,y,z),h=s.shape.get(i);if(!F[i]||!h||h.az)continue;let w=1;const k=F[i];if(!h.a&&y<ny-3&&!s.cut)continue;while(x+w<nx&&F[i+w]===k&&s.shape.get(i+w)?.a===h.a)w++;const sx=w/2,sy=h.s[1]/2,sz=h.s[2]/2,cx=x+w/2,c=Math.cos(h.a),q=Math.sin(h.a),pt=(a,b,e)=>{v.set(a*sx,b*sy,e*sz);return[cx+v.x,y+.5+(h.o||0)+v.y*c-v.z*q,z+.5+v.y*q+v.z*c];};
+    for(const e of[1,-1]){const r=[pt(-1,e,e),pt(1,e,e),pt(1,e,-e),pt(-1,e,-e)];quad(r,[0,c*e,q*e],[[x,z+1],[x+w,z+1],[x+w,z],[x,z]],k-1,tint(x,y,z));}x+=w-1;}
+  if(!P.length){P.push(0,-99,0);N.push(0,1,0);U.push(0,0);A.push(0,0,0,0);C.push(0,0,0);X.push(0,0,0);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aFar',new THREE.Float32BufferAttribute(A,4));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(X);return g;}
+function farMaterial(T){const m=new THREE.MeshStandardMaterial({roughness:.92,metalness:0,vertexColors:true});m.defines={USE_UV:''};m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uSnowy:snowU,uWar:warU,uMud:mudU});s.vertexShader='attribute vec4 aFar;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvF=aFar;vQ=uv;vUp=normal.y;');
+  s.fragmentShader='precision highp sampler2DArray;uniform sampler2DArray uT;uniform sampler2D uN;uniform float uSnowy,uWar,uMud;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float lay=floor(vF.x+.5);bool wn=lay<2.||lay==10.||lay==12.||lay==14.||lay==17.;vec4 t=texture(uT,vec3(vQ/3.,vUp>.9&&wn?5.:lay)),n1=texture2D(uN,(vQ+vF.w*7.)*.06),n2=texture2D(uN,(vQ+vF.w*3.)*.33);vec3 bc=t.rgb;if(wn&&vUp<.9)bc=mix(bc,vec3(.05,.06,.07)+.05*n1.r,smoothstep(.75,.4,t.a));
+    bc*=.58+.42*n1.r+.32*n2.g;bc=mix(bc,bc*vec3(.52,.47,.42),smoothstep(.58,.85,n1.b*.55+n1.g*.5)*.75);bc*=mix(.55,1.,smoothstep(-.4,1.8,vF.y));bc*=1.-vF.z*.5*n1.g;if(uMud>.5&&lay>7.5&&lay<8.5)bc=vec3(.62,.47,.3)*(.45+1.1*dot(bc,vec3(.6,.3,.1)));
+    diffuseColor.rgb*=bc;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),uSnowy*smoothstep(.35,.7,vUp+(n1.r-.5)*.5));`);};return m;}
 export class World{
-  constructor(scene,ter,fx,low){this.scene=scene;this.ter=ter;this.fx=fx;const T=facadeTextures(),box=new THREE.BoxGeometry(1,1,1),br=[0,1,2].map(brokenGeometry),cm=blockMaterial(T,true),cd=chipDepth();this.mat=blockMaterial(T);
-    this.whole=new Pool(scene,box,this.mat,22000);this.chip=[5000,2600,2600].map((n,k)=>new Pool(scene,br[k],cm,n,cd));this.low=low;this.wedge=[new Pool(scene,wedge(-1),this.mat,900),new Pool(scene,wedge(1),this.mat,900)];this.MAXD=low?420:800;this.debris=br.map(g=>new Pool(scene,g,cm,this.MAXD,cd));this.trim=new Trim(scene,low?5200:9000);this.smoulder=[];this.glassN=0;this.list=[];this.bodies=[];this.next=0;this.active=0;}
-  clear(){this.whole.reset();this.chip.forEach(p=>p.reset());this.wedge.forEach(p=>p.reset());this.debris.forEach(p=>p.reset());this.trim.reset();this.smoulder=[];this.glassN=0;this.list=[];this.bodies=[];this.next=0;}
+  constructor(scene,ter,fx,low){this.scene=scene;this.ter=ter;this.fx=fx;const T=facadeTextures(),box=new THREE.BoxGeometry(1,1,1),br=[0,1,2].map(brokenGeometry),cm=blockMaterial(T,true),cd=chipDepth();this.mat=blockMaterial(T);this.T=T;this.grid=new Map();
+    this.whole=new Pool(scene,box,this.mat,low?17000:30000);this.chip=[5000,2600,2600].map((n,k)=>new Pool(scene,br[k],cm,n,cd));this.low=low;this.wedge=[new Pool(scene,wedge(-1),this.mat,900),new Pool(scene,wedge(1),this.mat,900)];this.MAXD=low?420:800;this.debris=br.map(g=>new Pool(scene,g,cm,this.MAXD,cd));this.trim=new Trim(scene,low?5200:9000);this.smoulder=[];this.glassN=0;this.list=[];this.bodies=[];this.next=0;this.active=0;}
+  clear(){this.grid=new Map();this.fc=0;if(this.far){this.scene.remove(this.far);this.far.dispose();this.far=null;}this.whole.reset();this.chip.forEach(p=>p.reset());this.wedge.forEach(p=>p.reset());this.debris.forEach(p=>p.reset());this.trim.reset();this.smoulder=[];this.glassN=0;this.list=[];this.bodies=[];this.next=0;}
   look(night,snow,war=0,mud=0){mudU.value=mud;nightU.value=night;snowU.value=snow;warU.value=war;}
-  add(s){this.list.push(s);s.world=this;s.init();this.trim.add(s);return s;}
+  add(s){this.list.push(s);s.world=this;s.init();for(let i=Math.floor((s.x-1)/16);i<=Math.floor((s.x+s.nx+1)/16);i++)for(let j=Math.floor((s.z-1)/16);j<=Math.floor((s.z+s.nz+1)/16);j++){const k=i*4096+j,l=this.grid.get(k);l?l.push(s):this.grid.set(k,[s]);}return s;}
+  // A building that was hit and then left behind gets a new far-off shape.
+  reshape(s){const g=farShape(s),b=this.far;try{b.setGeometryAt(s.farId,g);}catch{/* too broken up to fit: the old shape stays */}b.setVisibleAt(s.farId,true);g.dispose();}
+  near(x,z){return this.grid.get(Math.floor(x/16)*4096+Math.floor(z/16))||NONE;}
+  // Once every building of a battle stands, make the light far-off version of each, all in one batch.
+  settleIn(x,z){const G=[];let v=0,n=0;for(const s of this.list){const g=farShape(s);G.push(g);v+=g.rv=Math.ceil(g.attributes.position.count*1.7)+60;n+=g.ri=Math.ceil(g.index.count*1.7)+90;}if(!G.length)return;const b=this.far=new THREE.BatchedMesh(G.length,v,n,this.farMat??=farMaterial(this.T));b.castShadow=b.receiveShadow=true;b.sortObjects=false;const I=new THREE.Matrix4();G.forEach((g,i)=>{const id=b.addInstance(b.addGeometry(g,g.rv,g.ri));b.setMatrixAt(id,I);this.list[i].farId=id;g.dispose();});b.frustumCulled=false;this.scene.add(b);this.focus(x,z,1,0,true);}
+  // Show the buildings you are close to block by block, and the rest as plain shapes. (dx,dz) is where the camera looks.
+  focus(x,z,dx=1,dz=0,all){if(!all&&(this.fc=(this.fc+1)%4))return;const R=this.low?62:84,L=[];for(const s of this.list){const a=Math.max(s.x-x,x-s.x-s.nx,0),b=Math.max(s.z-z,z-s.z-s.nz,0),d=Math.hypot(a,b),cx=s.x+s.nx/2-x,cz=s.z+s.nz/2-z,l=Math.hypot(cx,cz)||1;s.near=d-(cx*dx+cz*dz)/l*22;if(d<16)s.near=-50;L.push(s);}
+    L.sort((a,b)=>a.near-b.near);let room=this.low?15000:26000,busy=all?1e9:2;const on=[];for(const s of L){const want=s.near<R+(s.shown?10:0)&&(room-=s.alive*1.15)>0;if(!want){if(s.shown)s.hide();}else if(!s.shown)on.push(s);}
+    for(const s of on){if(busy--<=0)break;s.show();}}
   spawn(m,cell,info,col,v,w,size=1){let b;const kd=KIND[info[0]];if(this.bodies.length<this.MAXD){b={k:kd,i:this.debris[kd].alloc(),p:new THREE.Vector3(),v:new THREE.Vector3(),q:new THREE.Quaternion(),w:new THREE.Vector3(),s:new THREE.Vector3()};this.bodies.push(b);}else {b=this.bodies[this.next=(this.next+1)%this.MAXD];if(b.k!==kd){this.debris[b.k].kill(b.i);b.k=kd;b.i=this.debris[kd].alloc();}}
     m.decompose(b.p,b.q,b.s);b.s.multiplyScalar(size);if(info[0]===3||info[0]===17){b.s.z*=rand(.22,.5);b.s.x*=rand(.4,.8);}b.v.copy(v);b.w.copy(w);b.cell=cell;b.info=info;b.col=col;b.sleep=0;b.hit=false;b.age=0;this.debris[kd].put(b.i,m,cell,info,col);return b;}
   // Solid test at a point. Returns [structure, index] or null.
-  hit(x,y,z){for(const s of this.list){if(x<s.x-.1||x>s.x+s.nx+.1||y<s.y-.1||y>s.top+.1||z<s.z||z>s.z+s.nz)continue;const i=s.idx(Math.floor(x-s.x),Math.floor(y-s.y),Math.floor(z-s.z));if(i>=0&&s.c[i])return{s,i};}return null;}
+  hit(x,y,z){for(const s of this.near(x,z)){if(x<s.x-.1||x>s.x+s.nx+.1||y<s.y-.1||y>s.top+.1||z<s.z||z>s.z+s.nz)continue;const i=s.idx(Math.floor(x-s.x),Math.floor(y-s.y),Math.floor(z-s.z));if(i>=0&&s.c[i])return{s,i};}return null;}
   // Highest thing to stand on at x that is no more than one step above y.
-  floor(x,y,z=0){let g=this.ter.at(x,z);for(const s of this.list){if(x<s.x||x>=s.x+s.nx||s.z>z||s.z+s.nz<=z)continue;const ix=Math.floor(x-s.x),iz=Math.floor(z-s.z);for(let iy=Math.min(s.ny-1,Math.floor(y+1.15-s.y)-1);iy>=0;iy--){if(s.c[s.idx(ix,iy,iz)]){g=Math.max(g,s.y+iy+1);break;}}}return g;}
+  floor(x,y,z=0){let g=this.ter.at(x,z);for(const s of this.near(x,z)){if(x<s.x||x>=s.x+s.nx||s.z>z||s.z+s.nz<=z)continue;const ix=Math.floor(x-s.x),iz=Math.floor(z-s.z);for(let iy=Math.min(s.ny-1,Math.floor(y+1.15-s.y)-1);iy>=0;iy--){if(s.c[s.idx(ix,iy,iz)]){g=Math.max(g,s.y+iy+1);break;}}}return g;}
   blast(x,y,z,R,power,kick=1){let n=0;for(const s of this.list)n+=s.blast(x,y,z,R,power,kick);return n;}
   update(dt,units,sfx){
     const ter=this.ter,pile=ter.pile;this.active=0;let ch=false,loud=0;
@@ -188,7 +220,7 @@ export class World{
     if(this.glassN>0){if(sfx.gate('glass',70))sfx.glass?.(Math.min(1,this.glassN*.25));this.glassN=0;}
     this.whole.flush();this.chip.forEach(p=>p.flush());this.wedge.forEach(p=>p.flush());this.debris.forEach(p=>p.flush());}
   // The ground moved: buildings near it must re-check their footing.
-  undermine(x,R){for(const s of this.list)if(x+R>s.x-1&&x-R<s.x+s.nx+1)s.recheck=s.recheck>0?s.recheck:.12;}
+  undermine(x,R,z){for(const s of this.list)if(x+R>s.x-1&&x-R<s.x+s.nx+1&&(z===undefined||z+R>s.z-1&&z-R<s.z+s.nz+1))s.recheck=s.recheck>0?s.recheck:.12;}
 }
 // The triangle left under a sloped roof piece at the end of a building. dir -1: roof climbs towards +z.
 function wedge(dir){const g=new THREE.BufferGeometry(),lo=-dir*.5,P=[[.5*dir,-.5],[lo,-.5],[lo,.5]],p=[],f=(...v)=>p.push(...v.flat());const at=(x,i)=>[x,P[i][1],P[i][0]];
@@ -213,16 +245,18 @@ export class Structure{
   col(i,x,y,z){const t=this.tc.get(i)||this.tint,k=.93+.14*((Math.sin(x*12.9+y*78.2+z*37.7+this.seed)*43758.5)%1+1)%1;return[t[0]*k,t[1]*k,t[2]*k];}
   init(){const n=this.c.length;this.full=this.c.slice();this.dm=new Float32Array(n);this.ch=new Float32Array(n);if(this.wear)this.dm.fill(this.wear);
     if(this.cut){for(const i of this.cut)if(i>=0)this.c[i]=0;this.orig=this.c;this.settle(true);}
-    this.orig=this.c.slice();this.alive=0;for(let i=0;i<n;i++)if(this.c[i]){this.alive++;this.hp[i]=HP[this.c[i]-1]*this.hpMul;const[x,y,z]=this.xyz(i);const p=this.world.whole,k=p.alloc();if(k<0)continue;this.inst[i]=k;p.put(k,this.matrix(i,x,y,z),[x+.5,y+.5,z+.5],this.info(i,x,y,z),this.col(i,x,y,z));}
-    this.total=this.alive;this.fills=new Map();for(const[x,z,e]of this.eaves||[]){const i=this.idx(x,this.roofY,z);if(!this.c[i])continue;const k=this.world.whole.alloc();if(k<0)break;V.set(this.x+x+.5,this.y+this.roofY-.33,this.z+(e<0?-.33:this.nz+.33));Q.setFromAxisAngle(AX,e*Math.PI/4);M.compose(V,Q,V2.set(1.02,.24,1));this.world.whole.put(k,M,[x+.5,this.roofY-.5,e<0?-.5:this.nz+.5],[this.roof??L.ROOF,63,this.seed,Math.floor((this.wear||0)*100)],this.col(-1,x,0,z));this.fills.set(i,[[this.world.whole,k]]);}
+    this.orig=this.c.slice();this.alive=0;for(let i=0;i<n;i++)if(this.c[i]){this.alive++;this.hp[i]=HP[this.c[i]-1]*this.hpMul;}this.total=this.alive;this.fills=new Map();}
+  hide(){if(!this.shown)return;this.shown=false;const w=this.world;for(let i=0;i<this.c.length;i++){const k=this.inst[i];if(k>=0){(this.pool[i]?w.chip[this.pool[i]-1]:w.whole).kill(k);this.inst[i]=-1;}}this.pool.fill(0);for(const q of this.fills.values())for(const[p,j]of q)p.kill(j);this.fills.clear();for(const[p,j]of this.rub||[])p.kill(j);this.rub=null;w.trim.hide(this);if(w.far&&!this.touched)w.far.setVisibleAt(this.farId,true);else if(w.far&&this.farId!==undefined)w.reshape(this);}
+  show(){if(this.shown)return;this.shown=true;const n=this.c.length;if(this.world.far)this.world.far.setVisibleAt(this.farId,false);for(let i=0;i<n;i++)if(this.c[i]){const[x,y,z]=this.xyz(i);const p=this.world.whole,k=p.alloc();if(k<0)continue;this.inst[i]=k;p.put(k,this.matrix(i,x,y,z),[x+.5,y+.5,z+.5],this.info(i,x,y,z),this.col(i,x,y,z));}
+    for(const[x,z,e]of this.eaves||[]){const i=this.idx(x,this.roofY,z);if(!this.c[i])continue;const k=this.world.whole.alloc();if(k<0)break;V.set(this.x+x+.5,this.y+this.roofY-.33,this.z+(e<0?-.33:this.nz+.33));Q.setFromAxisAngle(AX,e*Math.PI/4);M.compose(V,Q,V2.set(1.02,.24,1));this.world.whole.put(k,M,[x+.5,this.roofY-.5,e<0?-.5:this.nz+.5],[this.roof??L.ROOF,63,this.seed,Math.floor((this.wear||0)*100)],this.col(-1,x,0,z));this.fills.set(i,[[this.world.whole,k]]);}
     for(const[x,y,z,dir,l]of this.wedges||[]){const i=this.idx(x,y,z);if(!this.c[i])continue;const p=dir?this.world.wedge[dir<0?0:1]:this.world.whole,k=p.alloc();if(k<0)continue;const m=this.matrix(-1,x,y,z);if(!dir)m.multiply(M2.makeTranslation(0,-.3,0)).multiply(M2.makeScale(1,.44,1));p.put(k,m,[x+.5,y+.5,z+.5],[l,63,this.seed,Math.floor((this.wear||0)*100)],this.col(-1,x,y,z));const q=this.fills.get(i);q?q.push([p,k]):this.fills.set(i,[[p,k]]);}
-    if(this.cut){this.edges(0,0,0,99);this.heap();}}
+    if(this.cut||this.touched)this.edges(this.nx/2,0,0,99);if(this.cut)this.heap();this.world.trim.add(this);}
   // Old rubble round the foot of a ruin. It is only scenery, so tanks drive over it.
   heap(){const w=this.world,r=seeded(Math.round(this.x*7+this.z*3)),base=this.full.find(v=>v)-1,k0=KIND[base]===1?1:0,N=Math.round((this.nx+this.nz)*(w.low?.7:1.8));
-    for(let j=0;j<N;j++){const t=r(),kd=t<.72?k0:t<.86?1:2,ins=r()<.4,p=w.chip[kd],k=p.alloc();if(k<0)return;let x,z;if(ins){x=1+r()*(this.nx-2);z=1+r()*(this.nz-2);}else{const o=.2+r()*r()*2.4;if(r()<this.nx/(this.nx+this.nz)){x=r()*this.nx;z=r()<.5?-o:this.nz+o;}else{z=r()*this.nz;x=r()<.5?-o:this.nx+o;}}
+    for(let j=0;j<N;j++){const t=r(),kd=t<.72?k0:t<.86?1:2,ins=r()<.4,p=w.chip[kd],k=p.alloc();if(k<0)return;(this.rub??=[]).push([p,k]);let x,z;if(ins){x=1+r()*(this.nx-2);z=1+r()*(this.nz-2);}else{const o=.2+r()*r()*2.4;if(r()<this.nx/(this.nx+this.nz)){x=r()*this.nx;z=r()<.5?-o:this.nz+o;}else{z=r()*this.nz;x=r()<.5?-o:this.nx+o;}}
       const s=.22+r()*.5;V.set(this.x+x,w.ter.at(this.x+x,this.z+z)+s*.22+(ins?r()*.5:0),this.z+z);Q.setFromEuler(EU.set(r()*6,r()*6,r()*6));V2.set(s,s,s);if(kd===1)V2.set(.2,.9+r()*1.6,.16);M.compose(V,Q,V2);p.put(k,M,[Math.floor(r()*9)+.5,Math.floor(2+r()*5)+.5,Math.floor(r()*9)+.5],[kd===0?base:kd===1?L.WOOD:L.CONCRETE,64*63,this.seed,30+r()*.4],this.tint);}}
   get health(){return this.alive/this.total;}
-  free(i){if(this.trimMap)this.world.trim.drop(this,i);const q=this.fills.get(i);if(q){for(const[p,j]of q)p.kill(j);this.fills.delete(i);}const k=this.inst[i];if(k>=0)(this.pool[i]?this.world.chip[this.pool[i]-1]:this.world.whole).kill(k);this.inst[i]=-1;this.c[i]=0;this.alive--;}
+  free(i){this.touched=true;if(this.trimMap)this.world.trim.drop(this,i);const q=this.fills.get(i);if(q){for(const[p,j]of q)p.kill(j);this.fills.delete(i);}const k=this.inst[i];if(k>=0)(this.pool[i]?this.world.chip[this.pool[i]-1]:this.world.whole).kill(k);this.inst[i]=-1;this.c[i]=0;this.alive--;}
   // Bring one block's look up to date after damage; it swaps to a broken shape once a neighbour is gone.
   rough(i,x,y,z){if(this.inst[i]<0)return;const w=this.world,f=this.info(i,x,y,z);let p=this.pool[i]?w.chip[this.pool[i]-1]:w.whole;
     if(!this.pool[i]&&f[1]>>6&63){const kd=KIND[f[0]],q=w.chip[kd],k=q.alloc();if(k>=0){p.kill(this.inst[i]);this.pool[i]=kd+1;this.inst[i]=k;p=q;}}
@@ -232,7 +266,7 @@ export class Structure{
     const lx=px-this.x,ly=py-this.y,lz=pz-this.z;if(lx<-R||ly<-R||lz<-R||lx>this.nx+R||ly>this.ny+R||lz>this.nz+R)return 0;
     // The player's own shells barely scratch the relay they are guarding.
     if(this.relay&&!this.world.hostile)power*=.12;
-    let n=0;const v=new THREE.Vector3(),w=new THREE.Vector3();
+    let n=0;const v=new THREE.Vector3(),w=new THREE.Vector3();this.touched=true;if(!this.shown&&this.near<150)this.show();
     for(let y=Math.max(0,Math.floor(ly-R));y<=Math.min(this.ny-1,ly+R);y++)for(let z=Math.max(0,Math.floor(lz-R));z<=Math.min(this.nz-1,lz+R);z++)for(let x=Math.max(0,Math.floor(lx-R));x<=Math.min(this.nx-1,lx+R);x++){
       const i=this.idx(x,y,z);if(!this.c[i])continue;const dx=x+.5-lx,dy=y+.5-ly,dz=z+.5-lz,d=Math.sqrt(dx*dx+dy*dy+dz*dz);if(d>R)continue;
       this.hp[i]-=power*(1-d/R*.85)*rand(.75,1.25);

@@ -24,20 +24,20 @@ export const RANKS=['Recruit','Private','Corporal','Sergeant','Staff Sergeant','
 // Experience needed for each rank grows as you go.
 export const rankOf=xp=>{let r=0;while(r<RANKS.length-1&&xp>=need(r+1))r++;return{r,name:RANKS[r],k:r===RANKS.length-1?1:(xp-need(r))/(need(r+1)-need(r)),next:RANKS[r+1]};},need=r=>150*r*(r+1);
 export class Command extends Bomber{
-  load(m){super.load(m);this.tour=null;this.haze??=new Haze();this.haze.size(-70,310,112);}
+  load(m){super.load(m);this.tour=null;this.haze??=new Haze();this.haze.size(-210,310,160);}
   begin(m,endless){this.streak=0;this.streakT=0;super.begin(m,endless);const none=m.them.none||[],can=b=>b.f?b.t.includes('motor')?this.kinds('moto'):b.t.includes('truck')?this.kinds('truck')&&!['block','bridge'].includes(m.goal):(m.turrets||[]).length>1:true;this.bonus={...pick(BONUS.filter(can)),got:0};}
   // ---- the flight ----
   brief(){const m=this.map,P=PLAN[m.id],p=this.player,S=[];if(!P||this.endless)return false;const G=this.bridge&&['bridge','through','hold'].includes(m.goal)&&m.span?{x:this.bridge.x+this.bridge.nx/2,z:0}:this.relay?{x:this.relay.x+this.relay.nx/2,z:this.relay.z+this.relay.nz/2}:m.goal==='launchers'?{x:m.launchers[1][0],z:m.launchers[1][1]}:this.cps.at(-1)||p;
-    S.push({kind:'far',x:120,z:0,h:`${m.name}, ${m.date}`,t:m.brief,T:7.5});S.push({x:G.x,z:G.z,h:'Your objective',t:P.goal,T:6.5,mark:1});
-    this.cps.forEach((c,i)=>S.push({x:c.x,z:c.z,h:c.name,t:P.stops[i]||'',T:4.6,cp:i}));
+    S.push({kind:'far',x:p.x>0?110:60,z:0,h:`${m.name}, ${m.date}`,t:m.brief,T:7.5});S.push({x:G.x,z:G.z,h:'Your objective',t:P.goal,T:6.5,mark:1});
+    const L=m.lead?.length||0;this.cps.forEach((c,i)=>S.push({x:c.x,z:c.z,h:c.name,t:i<L?m.lead[i][3]:P.stops[i-L]||'',T:4.6,cp:i}));
     S.push({kind:'map',x:(p.x+Math.max(...this.cps.map(c=>c.x),G.x))/2,z:0,h:'The plan',t:P.watch+' Bonus task: '+this.bonus.t.toLowerCase()+'.',T:14});
     this.tour={S,i:0,t:0,e:null};this.goalAt=G;this.state='brief';this.ui.briefing(this.tour);return true;}
   next(d=1){const T=this.tour;if(!T||this.state!=='brief')return;if(T.i+d>=T.S.length)return this.deploy();T.i=clamp(T.i+d,0,T.S.length-1);T.t=0;this.ui.briefing(T);}
   deploy(){if(this.state!=='brief')return;this.state='play';this.tour=null;this.ctl.dist=null;this.ui.deployed();}
   frame(real){if(this.state==='brief'){const T=this.tour,s=T.S[T.i];if((T.t+=real)>s.T&&T.i<T.S.length-1)this.next();}super.frame(real);if(this.state==='brief'&&this.arrow)this.arrow.visible=false;}
   camera(cam,real,asp){if(this.state!=='brief')return super.camera(cam,real,asp);const T=this.tour,s=T.S[T.i],p=this.player,k=T.t;let e,l,u=[0,1,0];p.v.g.visible=true;if(p.v.crew)p.v.crew.visible=true;const tall=asp<1,far=tall?1.5:1;
-    if(s.kind==='map'){const X=130,Z=66,H=Math.max(tall?X:Z,(tall?Z:X)/asp)/Math.tan(.436)*(tall?1.42:1.16);e=[s.x+(tall?-H*.13:0),this.ter.at(s.x,0)+H,tall?0:H*.16];l=[s.x+(tall?-H*.13:0),this.ter.at(s.x,0),0];l[tall?0:2]+=tall?-H*.05:H*.1;u=tall?[1,0,0]:[0,0,-1];}
-    else if(s.kind==='far'){const a=-2.5+k*.05;e=[s.x+Math.cos(a)*125*far,58*far,s.z-Math.sin(a)*105*far];l=[s.x+10,0,s.z];}
+    if(s.kind==='map'){const X=p.x>0?135:205,Z=100,H=Math.max(tall?X:Z,(tall?Z:X)/asp)/Math.tan(.436)*(tall?1.42:1.16);e=[s.x+(tall?-H*.13:0),this.ter.at(s.x,0)+H,tall?0:H*.16];l=[s.x+(tall?-H*.13:0),this.ter.at(s.x,0),0];l[tall?0:2]+=tall?-H*.05:H*.1;u=tall?[1,0,0]:[0,0,-1];}
+    else if(s.kind==='far'){const a=-2.5+k*.05;e=[s.x+Math.cos(a)*165*far,82*far,s.z-Math.sin(a)*140*far];l=[s.x+10,0,s.z];}
     else{const a=-2.35+k*.07,R=(s.mark?42:36)*far;e=[s.x+Math.cos(a)*R,0,s.z-Math.sin(a)*R];l=[s.x,this.ter.at(s.x,s.z)+2,s.z];e[1]=Math.max(this.ter.at(e[0],e[2])+9,l[1]+R*.52);}
     const g=T.e?1-Math.exp(-real*(s.kind==='map'?2.2:1.7)):1;T.e=T.e?T.e.map((v,i)=>v+(e[i]-v)*g):e;T.l=T.l?T.l.map((v,i)=>v+(l[i]-v)*g):l;T.u=T.u?T.u.map((v,i)=>v+(u[i]-v)*g):u;
     if(cam.fov!==50||cam.lf!==-1){cam.fov=50;cam.near=.5;cam.asp=0;cam.lf=-1;cam.setViewOffset(asp*1000,1000,0,(tall?.12:.1)*1000,asp*1000,1000);}
