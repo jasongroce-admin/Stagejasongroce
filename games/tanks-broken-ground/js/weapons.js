@@ -23,6 +23,7 @@ export const WEAPONS=[
   {id:'nu',name:'The Big One',short:'BIG ONE',ammo:1,reload:4,R:13.5,depth:0,dmg:260,text:'Stand very far back.',v:1.05,g:1}];
 export const FOES={
   buggy:{hp:38,speed:12,pay:12,range:15,name:'Half-track'},
+  moto:{hp:15,speed:17,pay:14,range:14,name:'Sidecar motorcycle'},
   tank:{hp:92,speed:5.5,pay:28,range:56,name:'Panzer IV'},
   heavy:{hp:210,speed:3.6,pay:60,range:50,name:'Tiger'},
   truck:{hp:42,speed:8.6,pay:16,range:0,name:'Supply truck'},
