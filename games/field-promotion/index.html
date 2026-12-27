@@ -75,9 +75,10 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 <section id="hud">
 <div id="gl"></div>
 <div id="topbar">
-<span class="res" title="Food: farms make it, workers carry it to the HQ or a supply house"><i class="ic food"></i><b id="rFood">0</b></span>
-<span class="res" title="Munitions: mined at supply drop points"><i class="ic ammo"></i><b id="rAmmo">0</b></span>
-<span class="res" title="Fuel: mined at fuel drop points, needed for vehicles and planes"><i class="ic fuel"></i><b id="rFuel">0</b></span>
+<span class="res" title="Food: farms grow it, engineers carry it in. Feeds new troops"><i class="ic food"></i><b id="rFood">0</b></span>
+<span class="res" title="Lumber: engineers cut trees. Pays for buildings and camp upgrades"><i class="ic wood"></i><b id="rWood">0</b></span>
+<span class="res" title="Munitions: hauled from supply drop points"><i class="ic ammo"></i><b id="rAmmo">0</b></span>
+<span class="res" title="Fuel: engineers carry jerry cans from oil wells and fuel dumps. Needed for vehicles and planes"><i class="ic fuel"></i><b id="rFuel">0</b></span>
 <span class="res" title="Troops / room. Build supply houses for more room"><i class="ic pop"></i><b id="rPop">0/0</b></span>
 <span id="objective"></span>
 <span class="spacer"></span>
@@ -87,9 +88,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family
 <button id="btnMenu" class="tiny">Menu</button>
 </div>
 <div id="toasts"></div>
+<div id="sidebar">
 <canvas id="mini"></canvas>
+<div id="campLine"></div>
+<div id="tabs"><button data-tab="base">Base</button><button data-tab="def">Defense</button><button data-tab="inf">Infantry</button><button data-tab="veh">Vehicles</button><button data-tab="air">Air</button><button data-tab="up">Upgrades</button></div>
+<div id="tabGrid"></div>
+</div>
 <div id="panel">
 <div id="selInfo"></div>
+<div id="cards"></div>
 <div id="cmds"></div>
 </div>
 <div id="selbox"></div>
