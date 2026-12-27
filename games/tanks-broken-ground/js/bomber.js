@@ -50,7 +50,7 @@ export class Bomber extends Battle{
       for(let i=0;i<3;i++)this.fx.add({x:x+rand(-1,1),y,z:z+rand(-1,1),vx:rand(-1,1),vy:.4,vz:rand(-1,1),life:1.5,s0:1,s1:2.6,c:[.1,.095,.09],a:.6,drag:1,w:.4});this.fx.add({x,y,z,vx:0,vy:0,vz:0,life:.12,s0:1.6,s1:.4,c:[.3,.15,.05],a:1,heat:1.6});this.sfx.noise(1500,160,.3,.14,'lowpass',.7);b.jolt=rand(.4,1);}
     b.jolt=Math.max(0,(b.jolt||0)-dt*2.5);}
   frame(real){if(this.bs&&this.state!=='pause')this.sightRun(Math.min(real,.05));super.frame(real);if(this.bs&&this.arrow)this.arrow.visible=false;}
-  step(dt){super.step(dt);if(this.state!=='play'||this.flat)return;if(!this.bs)this.charge=Math.min(1,this.charge+dt/140);if(this.charge>=1&&!this.raidTold&&this.t>5&&!this.bs){this.raidTold=true;this.ui.hint('raid');}}
+  step(dt){super.step(dt);if(this.state!=='play'||this.flat)return;if(!this.bs)this.charge=Math.min(1,this.charge+dt/95);if(this.charge>=1&&!this.raidTold&&this.t>5&&!this.bs){this.raidTold=true;this.ui.hint('raid');}}
   camera(cam,real,asp){const b=this.bs;if(!b||!this.player){if(cam.up.y!==1)cam.up.set(0,1,0);return super.camera(cam,real,asp);}
     const t=performance.now()*.001,j=(b.jolt||0)*.35+(b.kick||0)*.12,sx=Math.sin(t*1.1)*.5+Math.sin(t*31)*j,sy=Math.sin(t*.83)*.4+Math.sin(t*37)*j,X=b.x+b.dx*b.S+b.px*(b.lat+sx),Z=b.z+b.dz*b.S+b.pz*(b.lat+sx),Y=b.y+ALT+sy,d=Math.tan(b.tilt),q=Math.tan(b.roll);
     if(cam.view?.enabled)cam.clearViewOffset();cam.lf=null;cam.near=1;cam.far=1500;cam.fov=asp<1?64:58;cam.aspect=asp;cam.position.set(X,Y,Z);cam.up.set(b.dx,0,b.dz);cam.lookAt(X+b.dx*d+b.px*q,Y-1,Z+b.dz*d+b.pz*q);cam.updateProjectionMatrix();

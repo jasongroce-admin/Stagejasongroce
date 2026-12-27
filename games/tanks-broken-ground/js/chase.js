@@ -1,5 +1,4 @@
-// The behind-the-tank game: free driving in every direction, a camera that follows the gun, and enemies that manoeuvre.
-// The side view lives in game.js; this class takes over whenever `flat` is off.
+// Free driving in every direction, four cameras that follow the gun, and enemies that manoeuvre.
 import * as THREE from 'three';
 import {clamp,damp,rand,pick,save} from './core.js';
 import {Game,E} from './game.js';
@@ -11,11 +10,14 @@ const dampAng=(a,b,k,dt)=>a+wrap(b-a)*(1-Math.exp(-k*dt));
 // How far the player may drive either side of the road, and where the bridge can be shot out.
 const ZONE=[-56,56];
 // Preferred fighting distance and longest shot, in metres.
-const FIGHT={truck:[0,0],buggy:[17,30],tank:[33,54],heavy:[30,52],mortar:[45,72],heli:[25,42],drone:[0,0],turret:[95,64],launcher:[200,80],boss:[36,74]};
+const FIGHT={truck:[0,0],buggy:[17,30],moto:[14,25],tank:[33,54],heavy:[30,52],mortar:[45,72],heli:[25,42],drone:[0,0],turret:[95,64],launcher:[200,80],boss:[36,74]};
 // Tank guns shoot flat and fast; this scales gravity for the player's shells.
 const FLAT=.6,ZOOMS=[1,2.5,5];
+// Each view: how far the line of sight passes above the tank, how far back the camera sits on it, how steeply it looks
+// when a battle starts, and how far it can tilt down. Top down works differently: see sight().
+export const VIEWS=[{name:'First',up:4.15,back:0,pitch:-.05,low:-.5},{name:'Third',up:4.5,back:19,pitch:-.13,low:-.75},{name:'High',up:7,back:30,pitch:-.33,low:-1.05},{name:'Top',top:76,pitch:-.05,low:-.5}];
 export class Chase extends Game{
-  load(m){this.flat=save.side;super.load(m);this.zone=m.zone||ZONE;this.ctl={cam:0,pitch:-.07,thr:0,str:0,brake:false,cruise:0,zoom:0,free:false,touch:this.ctl?.touch??false,lock:null,lost:0,dist:1,py:null,disp:.02,ar:40,gun:null,over:null};this.hitT=0;this.sol=null;}
+  load(m){this.flat=false;super.load(m);this.zone=m.zone||ZONE;this.ctl={cam:0,pitch:VIEWS[save.view].pitch,tx:34,tz:0,thr:0,str:0,brake:false,cruise:0,zoom:0,free:false,touch:this.ctl?.touch??false,lock:null,lost:0,dist:1,py:null,disp:.02,ar:40,gun:null,over:null};this.hitT=0;this.sol=null;}
   begin(m,endless){super.begin(m,endless);if(this.flat)return;const p=this.player;p.x=22;p.z=5.5;p.y=this.world.floor(p.x,60,p.z);p.h=0;for(const u of this.units)if(u.foe)u.h=PI;p.speed*=1.18;p.gy=0;p.ge=.02;p.om=p.lean=0;this.pose(p,0);
     if(this.bridge&&!endless)this.bridge.hp=this.bridge.hp.map(v=>v*2.3);
     this.piers=m.goal==='bridge'&&!endless?[.3,.68].map(k=>({x:this.bridge.x+Math.floor(this.bridge.nx*k)+1,y:this.bridge.top-4,z:0,ht:3,pier:true})):[];this.control(p,.001);}
@@ -25,7 +27,7 @@ export class Chase extends Game{
   get chasing(){return!this.flat&&this.state!=='menu'&&!!this.player;}
   // An open patch of ground near a line across the field.
   spot(x,z){const[a,b]=this.zone,L=this.world.list;for(let i=0;i<30;i++){const X=x+(i?rand(-5,5):0),pz=this.player?.z||0,Z=i||z===undefined?rand(Math.max(a+5,pz-38),Math.min(b-4,pz+38)):z;if(L.some(s=>X>s.x-4&&X<s.x+s.nx+4&&Z>s.z-3&&Z<s.z+s.nz+3))continue;const h=this.ter.at(X,Z);if(Math.abs(this.ter.at(X+3,Z)-h)+Math.abs(this.ter.at(X,Z+3)-h)>3||this.map.water&&h<this.map.water.y+.5)continue;return[X,Z];}return[x,z??2];}
-  foe(type,x,high,z){if(this.flat)return super.foe(type,x,high);const fixed=type==='turret'||type==='launcher';if(!fixed)[x,z]=this.spot(x,z);const u=super.foe(type,x,fixed?high:this.ter.at(x,z)+1,z||0);
+  foe(type,x,high,z,kind){const fixed=type==='turret'||type==='launcher';if(!fixed)[x,z]=this.spot(x,z);const u=super.foe(type,x,fixed?high:this.ter.at(x,z)+1,z||0,kind);
     u.h=PI;u.az=0;{const k=type==='boss'?1.3:1;u.hp*=k;u.max=u.hp;if(type==='boss'){u.cannon*=1.1;u.rackHp*=1.1;u.cMax=u.cannon;u.rMax=u.rackHp;}}u.range=FIGHT[type][0]*rand(.86,1.14);u.reach=FIGHT[type][1];u.sd=pick([-1,1]);u.shift=rand(2,6);if(u.air){u.z=(this.player?.z||0)+rand(-30,30);u.x+=Math.sign(x-(this.player?.x||0))*40;u.y=this.ter.at(x,z)+24;}this.pose(u,0);return u;}
   pose(u,dt){if(this.flat)return super.pose(u,dt);const g=u.v.g;g.position.set(u.x,u.y,u.z);g.rotation.set(u.roll+(u.rr||0),-u.h,u.pitch+(u.lean||0)+(u.rk||0));if(!u.v.turret||u.v.rackOnly)return;
     const want=Math.atan2(u.az,u.ax),el=Math.asin(clamp(u.ay,-1,1));u.ty=u.ty===undefined||!dt||u===this.player?want:u.ty+clamp(wrap(want-u.ty)*9,-4.2,4.2)*dt;if(u.v.fixed)u.ty=u.h+clamp(wrap(u.ty-u.h),-u.v.fixed,u.v.fixed);const d=u.ty-u.h,b=u.v.barrel,l=el-(u.pitch*Math.cos(d)-u.roll*Math.sin(d));u.v.turret.rotation.y=-d;
@@ -36,7 +38,7 @@ export class Chase extends Game{
   drive(u,want,dt,to){if(this.flat)return super.drive(u,want,dt);const W=this.world,me=u===this.player,w=this.map.water;
     // The player steers like a real tracked vehicle: throttle along the hull, tracks turn it on the spot.
     if(me){const c=this.ctl,r=1.12*(u.slow>0?.6:1);u.om=damp(u.om,c.str*r,c.str?6:10,dt);u.h=wrap(u.h+u.om*dt);if(!want)u.v.roll(Math.abs(u.om)*dt*1.2);}
-    if(to!==undefined&&u.speed){const r=me?2.7:u.type==='boss'?.4:u.type==='buggy'?2.8:1.5,s=clamp(wrap(to-u.h)*5,-r,r)*(u.slow>0?.6:1)*dt;u.h=wrap(u.h+s);if(!want)u.v.roll(Math.abs(s)*1.2);}
+    if(to!==undefined&&u.speed){const r=me?2.7:u.type==='boss'?.4:u.type==='buggy'?2.8:u.type==='moto'?3.4:1.5,s=clamp(wrap(to-u.h)*5,-r,r)*(u.slow>0?.6:1)*dt;u.h=wrap(u.h+s);if(!want)u.v.roll(Math.abs(s)*1.2);}
     const c=Math.cos(u.h),s=Math.sin(u.h),L=u.hl*.6,H=u.hw*.75,fl=(a,b)=>W.floor(u.x+c*a-s*b,u.y,u.z+s*a+c*b),f=fl(L,0),b=fl(-L,0),r=fl(0,H),l=fl(0,-H),m=fl(0,0),slope=(f-b)/(L*2);
     let sp=u.speed*want*(u.slow>0?.35:1)*clamp(1-slope*Math.sign(want)*.95,.32,1.2);u.slow-=dt;const ground=u.y<=m+.25;
     // Nobody drives off a cliff or into the sea on purpose.
@@ -69,23 +71,34 @@ export class Chase extends Game{
   // ---- the player's gun ----
   control(p,dt){if(this.flat)return super.control(p,dt);const c=this.ctl,thr=c.thr||[-.5,0,.35,.65,1][c.cruise+1];const s0=c.str;if(c.face){const d=wrap(c.cam-p.h);if(s0||Math.abs(d)<.03)c.face=false;else c.str=clamp(d*3.2,-1,1);}this.drive(p,thr,dt);c.str=s0;if(p.dead)return;c.py=c.py===null?p.y:damp(c.py,p.y,9,dt);this.track(p,dt);this.lay(p,dt);}
   // Things the gun can lock on to.
-  marksFor(){return[...this.units.filter(u=>u.foe&&!u.dead),...(this.cut?[]:this.piers||[])];}
+  marksFor(){return[...this.units.filter(u=>u.foe&&!u.dead&&u.seen),...(this.cut?[]:this.piers||[])];}
   // The line of sight through the middle of the reticle. The camera always sits somewhere on this line.
-  sight(){const p=this.player,c=this.ctl,f=Math.cos(c.pitch),dx=Math.cos(c.cam)*f,dy=Math.sin(c.pitch),dz=Math.sin(c.cam)*f,a=Math.cos(c.cam),b=Math.sin(c.cam),y=c.py??p.y;if(c.zoom)return[p.x+a*.4,y+3.05,p.z+b*.4,dx,dy,dz];if(save.cockpit)return[p.x-a*.35-b*.95,y+4.15,p.z-b*.35+a*.95,dx,dy,dz];return[p.x,y+4.7,p.z,dx,dy,dz];}
+  // In the top view the reticle is a point on the ground, (tx,tz) away from the tank, and the line runs down to it.
+  get top(){return save.view===3&&!this.ctl.zoom&&!this.player?.dead;}
+  // Which way is up on the screen.
+  get heading(){return this.top?0:this.ctl.cam;}
+  overhead(){const p=this.player,c=this.ctl,H=VIEWS[3].top*(this.tall?1.12:1)*(1+(this.zoomK||0)*.3);return[p.x+(c.sx??c.tx)*.24-H*.3,(c.py??p.y)+H,p.z+(c.sz??c.tz)*.24];}
+  // Turn the sight so that it rests on a point, whatever view is in use.
+  repoint(A){const p=this.player,c=this.ctl;if(!A||!p)return;c.tx=A.x-p.x;c.tz=A.z-p.z;c.sx=c.tx;c.sz=c.tz;if(this.top){this.rein();return;}for(let i=0;i<4;i++){const s=this.sight(),x=A.x-s[0],z=A.z-s[2];c.cam=Math.atan2(z,x);c.pitch=clamp(Math.atan2(A.y-s[1],Math.hypot(x,z)),VIEWS[c.zoom?0:save.view].low,.62);}}
+  // Keep the top view's reticle on the screen.
+  rein(){const c=this.ctl,H=VIEWS[3].top,X=H*(this.tall?.52:.44),Z=H*.5*Math.min(1.5,Math.max(.5,this.asp||1)),a=c.tx<0?X*.7:X,l=Math.hypot(c.tx/a,c.tz/Z);if(l>1){c.tx/=l;c.tz/=l;}}
+  setView(v){const A=this.sol?.A;save.view=v;const c=this.ctl;if(!this.player||this.state==='menu')return;c.zoom=0;if(A&&Math.hypot(A.x-this.player.x,A.z-this.player.z)<120)this.repoint(A);else c.pitch=VIEWS[v].pitch;c.dist=null;}
+  sight(){const p=this.player,c=this.ctl;if(this.top){const o=this.overhead(),X=p.x+c.tx,Z=p.z+c.tz,Y=Math.max(this.ter.at(X,Z),this.map.water?.y??-99)+1,l=Math.hypot(X-o[0],Y-o[1],Z-o[2]);return[...o,(X-o[0])/l,(Y-o[1])/l,(Z-o[2])/l];}
+    const f=Math.cos(c.pitch),dx=Math.cos(c.cam)*f,dy=Math.sin(c.pitch),dz=Math.sin(c.cam)*f,a=Math.cos(c.cam),b=Math.sin(c.cam),y=c.py??p.y;if(c.zoom)return[p.x+a*.4,y+3.05,p.z+b*.4,dx,dy,dz];if(save.cockpit)return[p.x-a*.35-b*.95,y+4.15,p.z-b*.35+a*.95,dx,dy,dz];return[p.x,y+VIEWS[save.view].up,p.z,dx,dy,dz];}
   // Follow a line, or a shell's path when given a speed, to the first thing it meets.
   cast(x,y,z,dx,dy,dz,V=0,g=0,max=170){const U=this.units.filter(u=>u.foe&&!u.dead),st=.7,wa=this.map.water,x0=x,y0=y,z0=z,T=st/(V||1);let vy=V*dy;for(let d=st;d<max;d+=st){x+=dx*st;z+=dz*st;if(V){vy-=g*T;y+=vy*T;}else y+=dy*st;
       for(const u of U){const e=u.type==='drone'?.8:.35;if(y>u.y-.3&&y<u.y+u.ht+e){const[a,b]=this.off(u,x,z);if(Math.abs(a)<u.hl+e&&Math.abs(b)<u.hw+e)return{x,y,z,u,d,hit:true};}}
       if(y<this.ter.at(x,z)||wa&&y<wa.y||this.world.hit(x,y,z))return{x,y,z,d,hit:true};}return{x,y,z,d:max};}
   // Angle between the reticle and a target, seen along the line of sight.
   gap(u,s=this.sight()){const x=u.x-s[0],y=u.y+u.ht*.5-s[1],z=u.z-s[2],l=Math.hypot(x,y,z)||1;return{a:Math.acos(clamp((x*s[3]+y*s[4]+z*s[5])/l,-1,1)),l,yaw:Math.atan2(z,x),el:Math.asin(y/l)};}
-  clear(u){const s=this.sight(),q=this.gap(u,s),f=Math.cos(q.el),h=this.cast(s[0],s[1],s[2],Math.cos(q.yaw)*f,Math.sin(q.el),Math.sin(q.yaw)*f,0,0,q.l);return!h.hit||h.u||q.l-h.d<5;}
+  clear(u){if(this.top)return true;const s=this.sight(),q=this.gap(u,s),f=Math.cos(q.el),h=this.cast(s[0],s[1],s[2],Math.cos(q.yaw)*f,Math.sin(q.el),Math.sin(q.yaw)*f,0,0,q.l);return!h.hit||h.u||q.l-h.d<5;}
   // Auto-aim. With a mouse it is switched on and off; on a touch screen it takes hold when the reticle passes over an enemy.
   auto(){const c=this.ctl;if(c.lock){c.lock=null;return;}let b=null,m=.2;for(const u of this.marksFor()){const q=this.gap(u);if(q.a<m&&q.l<130){m=q.a;b=u;}}if(b){c.lock=b;c.lost=0;this.sfx.click();}}
-  track(p,dt){const c=this.ctl,all=this.marksFor();if(c.lock&&!all.includes(c.lock))c.lock=null;
+  track(p,dt){const c=this.ctl;if(this.top)c.cam=Math.atan2(c.tz,c.tx);const all=this.marksFor();if(c.lock&&!all.includes(c.lock))c.lock=null;
     const hold=u=>Math.atan(((u.hl||2.5)+1.4)/Math.max(6,this.gap(u).l))+(c.zoom?.004:.02);
     if(c.lock){const q=this.gap(c.lock);if((c.seek=(c.seek||0)-dt)<=0){c.seek=.25;c.lost=this.clear(c.lock)?0:c.lost+.25;}if(c.lost>1.6||q.l>135||c.touch&&q.a>hold(c.lock)*1.7)c.lock=null;
-      else if(c.touch&&c.was===c.lock){c.cam=wrap(c.cam+wrap(q.yaw-c.wy));c.pitch=clamp(c.pitch+q.el-c.we,-.5,.62);}c.wy=q.yaw;c.we=q.el;}
-    if(c.touch&&!c.lock){let b=null,m=1;for(const u of all){const q=this.gap(u),k=q.a/hold(u)*(u.pier?1.6:1);if(q.l<115&&k<m){m=k;b=u;}}if(b&&this.clear(b)){const q=this.gap(b);c.lock=b;c.lost=0;c.wy=q.yaw;c.we=q.el;}}
+      else if(c.was===c.lock&&this.top){c.tx+=c.lock.x-p.x-c.lx;c.tz+=c.lock.z-p.z-c.lz;}else if(c.touch&&c.was===c.lock){c.cam=wrap(c.cam+wrap(q.yaw-c.wy));c.pitch=clamp(c.pitch+q.el-c.we,VIEWS[c.zoom?0:save.view].low,.62);}if(c.lock){c.wy=q.yaw;c.we=q.el;c.lx=c.lock.x-p.x;c.lz=c.lock.z-p.z;}}
+    if(c.touch&&!c.lock){let b=null,m=1;for(const u of all){const q=this.gap(u),k=q.a/hold(u)*(u.pier?1.6:1);if(q.l<115&&k<m){m=k;b=u;}}if(b&&this.clear(b)){const q=this.gap(b);c.lock=b;c.lost=0;c.wy=q.yaw;c.we=q.el;c.lx=b.x-p.x;c.lz=b.z-p.z;}}
     c.was=c.lock;this.target=c.lock;}
   speedOf(w){return w.ray?90:w.id==='wa'?52:95*w.v;}
   // Swing the turret and barrel towards the reticle at a real rate, and grow or settle the aiming circle.
@@ -111,16 +124,26 @@ export class Chase extends Game{
   // Swing the heading round buildings, drops and the edge of the field.
   steer(u,to,dt){u.nav=(u.nav||0)-dt;if(u.nav>0)return to+u.turn;u.nav=.3;u.turn=0;const[za,zb]=this.zone,y0=u.y;for(const o of[0,.45,-.45,.9,-.9,1.4,-1.4,2,-2]){let ok=true,y=y0;for(const d of[u.hl+2,u.hl+6,u.hl+11]){const x=u.x+Math.cos(to+o)*d,z=u.z+Math.sin(to+o)*d,g=this.ter.at(x,z);if(z<za-3||z>zb+1.5||y-g>4||g-y>6||this.world.hit(x,g+1.6,z)||this.silos.some(s=>!s.dead&&Math.hypot(s.x-x,s.z-z)<4.5)){ok=u.x>104&&u.x<156&&this.bridge&&!this.cut&&Math.abs(z)<2.4;if(!ok)break;}y=g;}if(ok){u.turn=o;break;}}return to+u.turn;}
   // Most attackers head for whatever you are guarding, and only turn on you when you get close to them.
-  prize(u){const r=this.relay,q=this.player;if(!this.holding||u.air||u.type==='buggy'||u.type==='drone'||u.ph<2.2||Math.hypot(q.x-u.x,q.z-u.z)<24)return null;return{x:r.x+r.nx*(.25+.5*((u.ph*5)%1)),y:r.y+Math.min(6,r.ny*.4),z:r.z+r.nz/2,vx:0,vz:0,ht:3};}
-  think(u,dt){if(this.flat)return super.think(u,dt);const p=this.prize(u)||this.aimAt(u),dx=p.x-u.x,dz=p.z-u.z,ad=Math.hypot(dx,dz)||1,to=Math.atan2(dz,dx);u.cool-=dt;this.blind(u,p);const lead=rand(.1,1);let A={x:p.x+p.vx*lead,y:p.y+1,z:p.z+p.vz*lead};
-    if(u.air)return this.stuka(u,dt,this.bombAt(u,p));if(u.run&&this.slipped(u))return;if(u.type==='drone')return this.creep(u,dt,p);
+  prize(u){const r=this.relay,q=this.player;if(!this.holding||u.air||u.type==='buggy'||u.type==='moto'||u.type==='drone'||u.ph<2.2||Math.hypot(q.x-u.x,q.z-u.z)<24)return null;return{x:r.x+r.nx*(.25+.5*((u.ph*5)%1)),y:r.y+Math.min(6,r.ny*.4),z:r.z+r.nz/2,vx:0,vz:0,ht:3};}
+  // Can one point see another past the ground and the buildings?
+  los(ax,ay,az,bx,by,bz){const d=Math.hypot(bx-ax,by-ay,bz-az),n=Math.ceil(d/2.1);for(let i=1;i<n;i++){const k=i/n,x=ax+(bx-ax)*k,y=ay+(by-ay)*k,z=az+(bz-az)*k;if(y<this.ter.at(x,z)||this.world.hit(x,y,z))return false;}return true;}
+  sees(q,x,z,h=2){return this.los(q.x,q.y+3.2,q.z,x,this.ter.at(x,z)+h,z);}
+  // Open ground near (x,z) that you cannot see from where you are, next to a building or behind a fold in the land.
+  cover(x,z,R=26,min=46){const p=this.player;let b=null,bs=-1e9;for(let i=0;i<22;i++){const a=rand(PI*2),r=R*Math.sqrt(rand(.15,1)),[X,Z]=this.spot(clamp(x+Math.cos(a)*r,-50,252),clamp(z+Math.sin(a)*r,this.zone[0]+4,this.zone[1]-3)),d=Math.hypot(X-p.x,Z-p.z);let s=rand(2)-(d<min?(min-d)*.4:0);if(!this.sees(p,X,Z))s+=6;for(const w of this.world.list)if(!w.bridge&&X>w.x-9&&X<w.x+w.nx+9&&Z>w.z-9&&Z<w.z+w.nz+9){s+=3;break;}for(const c of this.cps||[])if(!c.done&&Math.hypot(X-c.x,Z-c.z)<14)s-=5;for(const u of this.units)if(Math.hypot(u.x-X,u.z-Z)<9)s-=4;if(s>bs){bs=s;b=[X,Z];}}return b;}
+  // Which enemies your side can make out: in plain sight, close by, or giving themselves away by firing.
+  spotting(dt){if((this.spT=(this.spT||0)-dt)>0)return;this.spT=.3;const p=this.player,eyes=[p,...this.units.filter(u=>u.ally&&!u.dead)];
+    for(const u of this.units)if(u.foe&&!u.dead){let s=u.air||u.type==='boss'||u.recoil>.2||u.hp<u.max&&this.time-(u.hitAt||0)<6;if(!s)for(const q of eyes){const d=Math.hypot(q.x-u.x,q.z-u.z);if(d<26||d<(q===p?150:95)&&this.los(q.x,q.y+3.4,q.z,u.x,u.y+u.ht*.75,u.z)){s=true;break;}}
+      if(s){if(!u.seen&&u.wait===undefined&&u.type==='turret'&&this.t>3)this.sfx.click?.();u.seen=this.time;}else if(u.seen&&this.time-u.seen>4.5)u.seen=0;}}
+  think(u,dt){const p=this.prize(u)||this.aimAt(u),dx=p.x-u.x,dz=p.z-u.z,ad=Math.hypot(dx,dz)||1,to=Math.atan2(dz,dx);u.cool-=dt*(this.feed||1);this.blind(u,p);const lead=rand(.1,1);let A={x:p.x+p.vx*lead,y:p.y+1,z:p.z+p.vz*lead};
+    if(u.air)return this.stuka(u,dt,this.bombAt(u,p));if(u.run&&this.slipped(u))return;if(u.type==='drone')return this.creep(u,dt,p);if(u.flee&&this.gone(u))return;if(u.wait){const q=this.player,d=Math.hypot(q.x-u.x,q.z-u.z);if(d<u.wait||u.hp<u.max){u.wait=0;u.cool=Math.min(u.cool,1.2);if(d<70&&this.time>(this.ambT||0)){this.ambT=this.time+14;this.ui.toast('Ambush! '+u.name+' out of hiding.');this.sfx.radio();}}else{this.drive(u,0,dt);if(!u.dead)this.pose(u,dt);return;}}
     let want=0,head=u.h;const t=u.type;
     // Reverse without turning tail when too close.
     const back=()=>{want=-.8;head=to;};
     if(u.run){want=1;const r=this.map.runZ||0;head=this.steer(u,Math.atan2(clamp(r-u.z,-8,8),-14),dt);}
     else if(this.map.goal==='bridge'&&!this.cut&&!this.endless&&u.x>104&&u.speed){// Line up with the bridge and cross it.
       want=1;head=u.x>156?Math.atan2(-u.z,152-u.x):Math.atan2(-u.z*.7,-5);if(u.x>156)head=this.steer(u,head,dt);if(ad<20)want=0;}
-    else if(t==='buggy'){want=1;if(ad>u.range+6)head=this.steer(u,to,dt);else{if((u.st-=dt)<=0){u.st=rand(2,4.5);u.sd*=pick([1,1,-1]);}head=this.steer(u,to+u.sd*(HALF+clamp((u.range-ad)*.07,-.7,.7)),dt);}}
+    else if(u.flee){want=1;head=this.steer(u,Math.atan2(clamp((u.exit||0)-u.z,-10,10),16),dt);}
+    else if(t==='buggy'||t==='moto'){want=1;if(ad>u.range+6)head=this.steer(u,to,dt);else{if((u.st-=dt)<=0){u.st=rand(2,4.5);u.sd*=pick([1,1,-1]);}head=this.steer(u,to+u.sd*(HALF+clamp((u.range-ad)*.07,-.7,.7)),dt);}}
     else if(t==='boss'){if(ad>u.range){want=1;head=to;}else if(ad<u.range*.55)back();else head=to;}
     else if(u.speed){if(ad>u.range){want=1;head=this.steer(u,to,dt);}else if(ad<u.range*.45)back();else if((u.shift-=dt)<0){want=.8;head=this.steer(u,to+u.sd*HALF,dt);if(u.shift<-2.2){u.shift=rand(3,7);u.sd=pick([-1,1]);}}else head=u.v.fixed?to:to+u.sd*.5;}if(u.v.low)u.h=wrap(u.h+clamp(wrap(to-u.h),-.5*dt,.5*dt));
     if(want>0)for(const q of this.units)if(q!==u&&q.foe&&!q.air){const a=q.x-u.x,b=q.z-u.z;if(Math.hypot(a,b)<u.hl+q.hl+1&&Math.cos(wrap(Math.atan2(b,a)-u.h))>.6){want*=.25;break;}}
@@ -128,7 +151,7 @@ export class Chase extends Game{
     // Weapons
     if(t==='truck'){this.pose(u,dt);return;}
     const level=(k,el)=>{u.ax=damp(u.ax,Math.cos(to)*Math.cos(el),k,dt);u.az=damp(u.az,Math.sin(to)*Math.cos(el),k,dt);u.ay=damp(u.ay,Math.sin(el),k,dt);};
-    if(t==='buggy'){level(9,clamp((p.y+1-u.y-2)/ad,-.4,.5));if(ad<u.reach&&u.cool<=0){u.burst=(u.burst??9)-1;u.cool=u.burst>0?.09:rand(1.3,2.4);if(u.burst<=0)u.burst=9;this.mg(u,p,ad,.6*this.lv.dmg);}}
+    if(t==='buggy'||t==='moto'){level(9,clamp((p.y+1-u.y-2)/ad,-.4,.5));if(ad<u.reach&&u.cool<=0){u.burst=(u.burst??9)-1;u.cool=u.burst>0?.09:rand(1.3,2.4);if(u.burst<=0)u.burst=9;this.mg(u,p,ad,(t==='moto'?.42:.6)*this.lv.dmg);}}
     else if(t==='boss')this.bossFire(u,dt,A,ad,level,p);
     else{const arc=t==='mortar'||t==='launcher',w=t==='heavy'?E.heavy:t==='mortar'?E.mortar:t==='launcher'?E.salvo:E.shell,n=arc?3:t==='heavy'?2:1;
       if(ad<u.reach&&u.cool<=0){this.shootAt(u,w,A,arc?rand(56,66):rand(13,23),t==='mortar'?9:t==='launcher'?10:7);u.burst=(u.burst??n)-1;u.cool=u.burst>0?.45:(t==='launcher'?9:t==='heavy'?6:t==='turret'?7:5.6)+rand(0,1.6);if(u.burst<=0)u.burst=n;}
@@ -142,17 +165,17 @@ export class Chase extends Game{
   spawnWave(list){if(this.flat)return super.spawnWave(list);const p=this.player,bridge=this.map.goal==='bridge'&&!this.endless;let k=0;
     const span=this.map.span&&!bridge&&p.x<150&&!this.endless,back=!bridge&&this.map.goal!=='block'&&this.map.goal!=='hold'&&p.x>200,s=back?-1:1;
     // Elite sends more of them.
-    const more={buggy:1,tank:1,drone:1,mortar:1};for(const[type,n0,at]of list)for(let i=0,n=n0+(this.endless||at&&type!=='tank'||save.level<2?0:more[type]||0);i<n;i++){let x=at?p.x+(at-p.x)*.68+i*6:p.x+s*(64+k*5+rand(8));if((bridge||span||this.map.goal==='block')&&!at)x=200+k*8+rand(6);else if(bridge&&x>100&&x<166)x=166+k*7;k++;this.foe(type,clamp(x,-52,255));}
+    const more={buggy:1,tank:1,drone:1,mortar:1};for(const[type,n0,at]of list)for(let i=0,n=n0+(this.endless||at&&type!=='tank'||save.level<2?0:more[type]||0);i<n;i++){let x=at?p.x+(at-p.x)*.68+i*6:p.x+s*(64+k*5+rand(8));if((bridge||span||this.map.goal==='block')&&!at)x=200+k*8+rand(6);else if(bridge&&x>100&&x<166)x=166+k*7;k++;const X=clamp(x,-52,255),c=at||span||bridge||this.map.goal==='block'||['heli','drone','boss'].includes(type)?null:this.cover(X,p.z,30,52);c?this.foe(type,c[0],99,c[1]):this.foe(type,X);}
     if(this.waveI>0){this.sfx.alarm();if(p.hp<p.max){const r=Math.min(18,p.max-p.hp);p.hp+=r;this.say(p,6,'Field repair +'+Math.ceil(r),'#d8f0c0',1.1);}}}
   // ---- camera ----
-  frame(real){this.nose();this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}
-  scope(d){const c=this.ctl,z=clamp(c.zoom+d,0,ZOOMS.length-1);if(z!==c.zoom){c.zoom=z;this.sfx.click();}}
-  look(dx,dy){const c=this.ctl;if(this.state!=='play')return;const k=(c.fov||50)/50;c.cam=wrap(c.cam+dx*k);c.pitch=clamp(c.pitch-dy*k,-.5,.62);}
+  frame(real){this.nose();if(this.state==='play'&&this.player)this.spotting(real);this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}
+  scope(d){const c=this.ctl,z=clamp(c.zoom+d,0,ZOOMS.length-1);if(z!==c.zoom){const A=this.sol?.A,far=A&&Math.hypot(A.x-this.player.x,A.z-this.player.z)>8,in_=!z!==!c.zoom;c.zoom=z;if(in_&&far)this.repoint(A);if(in_)c.dist=null;this.sfx.click();}}
+  look(dx,dy){const c=this.ctl;if(this.state!=='play')return;if(this.top){const k=46;c.tz+=dx*k;c.tx-=dy*k;this.rein();return;}const k=(c.fov||50)/50;c.cam=wrap(c.cam+dx*k);c.pitch=clamp(c.pitch-dy*k,VIEWS[c.zoom?0:save.view].low,.62);}
   camera(cam,real,asp){if(this.flat||this.state==='menu'||!this.player){if(this.player)this.player.v.g.visible=true;return super.camera(cam,real,asp);}
-    const p=this.player,c=this.ctl,tall=asp<1;if(p.dead)c.zoom=0;const ck=save.cockpit&&!p.dead,eye=ck||c.zoom>0,lift=((this.lift||.2)-(tall?.09:.14))*(tall?.5:.36);p.v.g.visible=!c.zoom||p.dead;if(p.v.crew)p.v.crew.visible=!ck;
-    if(c.py===null)c.py=p.y;const[ox,oy,oz,dx,dy,dz]=this.sight(),s=this.shake*this.shake*(eye?.35:.9),t=performance.now()*.03,j=(Math.sin(t*1.7)+Math.sin(t*2.9))*s*.5,k=(Math.sin(t*2.3)+Math.cos(t*3.3))*s*.5;let f=0;
-    if(!eye){const back=(tall?14:12.5)*(1+(this.zoomK||0)*.4);let q=back;for(let i=1.5;i<=back;i+=.7){const x=ox-dx*i,y=oy-dy*i,z=oz-dz*i;if(this.world.hit(x,y,z)||y<this.ter.at(x,z)+.9){q=Math.max(3.2,i-.9);break;}}c.dist=damp(c.dist<2?back:c.dist,q,q<c.dist?16:3,real);f=c.dist;}
+    const p=this.player,c=this.ctl,tall=asp<1;this.tall=tall;this.asp=asp;if(p.dead)c.zoom=0;const top=this.top,V=VIEWS[save.view===0||save.view===3?1:save.view];const ck=save.cockpit&&!p.dead,eye=ck||c.zoom>0,lift=((this.lift||.2)-(tall?.09:.14))*(tall?.5:.36);p.v.g.visible=!c.zoom||p.dead;if(p.v.crew)p.v.crew.visible=!ck;
+    if(c.py===null)c.py=p.y;c.sx=damp(c.sx??c.tx,c.tx,5,real);c.sz=damp(c.sz??c.tz,c.tz,5,real);let[ox,oy,oz,dx,dy,dz]=this.sight();if(top){dx=.3;dy=-.954;dz=0;}const s=this.shake*this.shake*(eye?.35:.9),t=performance.now()*.03,j=(Math.sin(t*1.7)+Math.sin(t*2.9))*s*.5,k=(Math.sin(t*2.3)+Math.cos(t*3.3))*s*.5;let f=0;
+    if(!eye&&!top){const back=V.back*(tall?1.12:1)*(1+(this.zoomK||0)*.3);let q=back;for(let i=1.5;i<=back;i+=.7){const x=ox-dx*i,y=oy-dy*i,z=oz-dz*i;const low=y<this.ter.at(x,z)+.9;if(low||this.world.hit(x,y,z)){q=Math.max(low?back*.55:3.2,i-.9);break;}}c.dist=damp(!(c.dist>2)?q:c.dist,q,q<c.dist?16:3,real);f=c.dist;}
     const fov=c.fov=damp(c.fov??50,(ck?(tall?62:48):(tall?60:50)+(this.skyK||0)*5)/ZOOMS[c.zoom],14,real);if(Math.abs(cam.fov-fov)>.01||cam.near!==.25||cam.asp!==asp||cam.lf!==lift){cam.fov=fov;cam.near=.25;cam.asp=asp;cam.lf=lift;cam.setViewOffset(asp*1000,1000,0,lift*1000,asp*1000,1000);}
-    cam.position.set(ox-dx*f-j*dz,Math.max(oy-dy*f,eye?-99:this.ter.at(ox-dx*f,oz-dz*f)+.8)+k,oz-dz*f+j*dx);{const n=eye?p.rk||0:0,m=eye?p.rr||0:0,q=(n*Math.cos(c.cam-p.h)+m*Math.sin(c.cam-p.h))*(c.zoom?18/ZOOMS[c.zoom]:26);cam.lookAt(cam.position.x+dx*50,cam.position.y+dy*50+q,cam.position.z+dz*50);}cam.far=1500;
-    this.cam.x=p.x;this.cam.y=p.y;this.cam.z=p.z;this.cam.d=30;}
+    cam.position.set(ox-dx*f-j*dz,Math.max(oy-dy*f,eye||top?-99:this.ter.at(ox-dx*f,oz-dz*f)+.8)+k,oz-dz*f+j*dx);{const n=eye?p.rk||0:0,m=eye?p.rr||0:0,q=(n*Math.cos(c.cam-p.h)+m*Math.sin(c.cam-p.h))*(c.zoom?18/ZOOMS[c.zoom]:26);cam.lookAt(cam.position.x+dx*50,cam.position.y+dy*50+q,cam.position.z+dz*50);}cam.far=1500;
+    this.cam.x=p.x;this.cam.y=p.y;this.cam.z=p.z;this.cam.d=30;this.cam.up=top?cam.position.y-p.y:0;}
 }

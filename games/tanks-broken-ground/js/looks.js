@@ -63,7 +63,8 @@ export function trail(fx,p,dt){const L=LOOK[p.look],[c,a,s0,s1,life,heat]=L.t,b=
   if(L.spin){p.m.children.forEach(m=>m.rotation.x+=L.spin*dt);}
   if((p.tr-=dt)>0)return;p.tr=.014;
   fx.add({x,y,z,vx:rand(-.3,.3),vy:.3,vz:rand(-.3,.3),life:life*rand(.8,1.2),s0:s0*b,s1:s1*b,c,a,heat,drag:1,w:.6,trail2:1});
-  if(L.core)fx.add({x:p.x-p.vx*.004,y:p.y-p.vy*.004,z:p.z-p.vz*.004,vx:p.vx*.5,vy:p.vy*.5,vz:p.vz*.5,life:.07,s0:.2*b,s1:.05,c:L.core,a:.9,str:.05*(L.len||1),drag:0});
+  if(L.core)fx.add({x:p.x-p.vx*.004,y:p.y-p.vy*.004,z:p.z-p.vz*.004,vx:p.vx*.5,vy:p.vy*.5,vz:p.vz*.5,life:.09,s0:.27*b,s1:.06,c:L.core,a:1,str:.085*(L.len||1),drag:0});
+  if(!p.w.small&&p.o&&(p.n2=(p.n2||0)+1)%2)fx.add({x,y,z,vx:rand(-.12,.12),vy:.12,vz:rand(-.12,.12),life:rand(.9,1.5),s0:.1,s1:.42,c:[.72,.7,.66],a:.2,drag:1,w:.5});
   if(L.jet){fx.add({x,y,z,vx:-p.vx*.1,vy:-p.vy*.1,vz:-p.vz*.1,life:.1,s0:.42,s1:.1,c:[.3,.1,.05],a:1,heat:1.3});}
   if(L.smoke&&Math.random()<.5)fx.smoke(x,y,z,.7,1.1,.06,.35,.7);
   if(L.bits)fx.add({x,y,z,vx:rand(-2.5,2.5),vy:rand(-2,2),vz:rand(-2.5,2.5),life:rand(.4,.9),s0:.07,s1:.02,c:L.bits,a:1,str:.4,g:3,drag:1});
@@ -72,13 +73,16 @@ export function trail(fx,p,dt){const L=LOOK[p.look],[c,a,s0,s1,life,heat]=L.t,b=
   if(L.swirl)for(let i=0;i<2;i++){const q=p.t*30+i*3.14;fx.add({x,y:y+Math.cos(q)*.7,z:z+Math.sin(q)*.7,vx:0,vy:-Math.sin(q)*4,vz:Math.cos(q)*4,life:.6,s0:.2,s1:.5,c:[.75,.8,.84],a:.35,drag:1});}}
 // The blast at the end of the barrel: a flash, a tongue of flame, two side jets from the muzzle brake,
 // a rolling smoke ring and dust kicked up off the ground. Colour follows the shell.
-export function barrelBlast(fx,id,x,y,z,dx,dy,dz,s=1,k=1){const L=LOOK[id],c=L.col,h=Math.hypot(dx,dz)||1,sx=-dz/h,sz=dx/h,F=fx,warm=c[0]>c[2];
-  F.light(x+dx,y,z+dz,480*s,new THREE.Color(c[0],c[1],c[2]).multiplyScalar(1/Math.max(...c)).getHex());F.shock(x,y,z,1.7*s);
-  F.add({x:x+dx*.5,y:y+dy*.5,z:z+dz*.5,vx:0,vy:0,vz:0,life:.07,s0:1.7*s,s1:2.3*s,c,a:.85,str:.0001,drag:0});
-  for(let i=0;i<14;i++){const f=rand(8,46)*s,w=rand(-1.6,1.6);F.add({x:x+dx*i*.13*s,y:y+dy*i*.13*s,z:z+dz*i*.13*s,vx:dx*f+sx*w,vy:dy*f+rand(-1.2,1.2),vz:dz*f+sz*w,life:rand(.07,.2),s0:rand(.4,.85)*s,s1:.12,c:warm?[.2,.1,.05]:c.map(v=>v*.5),a:1,heat:warm?1.65:0,str:warm?0:.02,drag:4});}
-  for(const e of[-1,1])for(let i=0;i<6;i++){const f=rand(6,20)*s*e;F.add({x,y,z,vx:sx*f+dx*3,vy:rand(-.6,.9),vz:sz*f+dz*3,life:rand(.07,.16),s0:.42*s,s1:.1,c:warm?[.2,.1,.05]:c.map(v=>v*.5),a:1,heat:warm?1.5:0,str:warm?0:.02,drag:5});}
+export function barrelBlast(fx,id,x,y,z,dx,dy,dz,s=1,k=1,own=1){const L=LOOK[id],c=L.col,h=Math.hypot(dx,dz)||1,sx=-dz/h,sz=dx/h,F=fx,warm=c[0]>c[2];
+  F.light(x+dx,y,z+dz,420*s*own,new THREE.Color(c[0],c[1],c[2]).multiplyScalar(1/Math.max(...c)).getHex());F.shock(x,y,z,1.7*s);
+  F.add({x:x+dx*.5,y:y+dy*.5,z:z+dz*.5,vx:0,vy:0,vz:0,life:.06,s0:1*s*own,s1:1.4*s*own,c,a:.6*own,str:.0001,drag:0});
+  for(let i=0;i<9;i++){const f=rand(8,46)*s,w=rand(-1.6,1.6);F.add({x:x+dx*i*.13*s,y:y+dy*i*.13*s,z:z+dz*i*.13*s,vx:dx*f+sx*w,vy:dy*f+rand(-1.2,1.2),vz:dz*f+sz*w,life:rand(.07,.2),s0:rand(.26,.55)*s*own,s1:.1,c:warm?[.2,.1,.05]:c.map(v=>v*.5),a:.85*own,heat:warm?1.25:0,str:warm?0:.02,drag:4});}
+  for(const e of[-1,1])for(let i=0;i<4;i++){const f=rand(6,20)*s*e;F.add({x,y,z,vx:sx*f+dx*3,vy:rand(-.6,.9),vz:sz*f+dz*3,life:rand(.07,.16),s0:.3*s*own,s1:.08,c:warm?[.2,.1,.05]:c.map(v=>v*.5),a:.8*own,heat:warm?1.2:0,str:warm?0:.02,drag:5});}
+  // Star-shaped flash and powder still burning as it leaves the barrel
+  for(let i=0;i<7;i++){const a=i/7*6.283+rand(.4),q=rand(16,30)*s,u=Math.cos(a)*q;F.add({x:x+dx*.3,y,z:z+dz*.3,vx:dx*q*.7+sx*u,vy:dy*q*.7+Math.sin(a)*q,vz:dz*q*.7+sz*u,life:.06,s0:.26*s,s1:.05,c:c.map(v=>v*1.2),a:.9,str:.07,drag:2});}
+  for(let i=0;i<12;i++){const f=rand(20,55)*s;F.add({x:x+dx,y:y+dy,z:z+dz,vx:dx*f+rand(-4,4),vy:dy*f+rand(-2,4),vz:dz*f+rand(-4,4),life:rand(.15,.5),s0:.05,s1:.02,c:[5,2.4,.7],a:1,str:.5,g:9,drag:2.2});}
   F.spark(x+dx,y+dy,z+dz,7,15,warm?1.1:0);
-  for(let i=0;i<16;i++){const a=i/16*6.283,r=rand(5,9)*s,u=Math.cos(a)*r,v=Math.sin(a)*r,f=rand(7,15)*s;F.add({x:x+dx*.8,y:y+dy*.8,z:z+dz*.8,vx:dx*f+sx*u,vy:dy*f+v,vz:dz*f+sz*u,life:rand(.7,1.5),s0:.35*s,s1:1.7*s,c:[.56,.53,.49],a:.34*k,drag:4.2,w:1});}
+  for(let i=0;i<16;i++){const a=i/16*6.283,r=rand(5,9)*s,u=Math.cos(a)*r,v=Math.sin(a)*r,f=rand(7,15)*s;F.add({x:x+dx*.8,y:y+dy*.8,z:z+dz*.8,vx:dx*f+sx*u,vy:dy*f+v,vz:dz*f+sz*u,life:rand(.7,1.5),s0:.35*s,s1:1.7*s,c:[.56,.53,.49],a:.34*k*own,drag:4.2,w:1});}
   for(let i=0;i<9;i++)F.later.push({t:.12+i*.09,f:()=>F.add({x:x+rand(-.1,.1),y:y+.05,z:z+rand(-.1,.1),vx:dx*.8,vy:rand(.5,1.1),vz:dz*.8,life:rand(.8,1.5),s0:.12,s1:.6,c:[.66,.64,.6],a:.25*k,drag:.8,w:1})});
   const g=F.ter.at(x,z);if(y-g<4.5)for(let i=0;i<16;i++){const a=i/16*6.283,v=rand(4,10)*s;F.add({x:x+Math.cos(a)*.8,y:g+.3,z:z+Math.sin(a)*.8,vx:Math.cos(a)*v,vy:rand(.3,1.3),vz:Math.sin(a)*v,life:rand(.8,1.7),s0:.6*s,s1:2*s,c:F.dustC.map(q=>q*.85),a:.34*k,drag:2.8,w:.6});}}
 // Launch sounds, added on top of the gun's own blast.

@@ -47,7 +47,7 @@ export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62){const key=[c1,c2,ca
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=pR;').replace('#include <metalnessmap_fragment>','float metalnessFactor=pM;').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,pB,1.);');};cache.set(key,m);return m;}
 const steel=new THREE.MeshStandardMaterial({color:0x2a2a29,roughness:.55,metalness:.7}),rubber=new THREE.MeshStandardMaterial({color:0x1b1a19,roughness:.95}),glass=new THREE.MeshStandardMaterial({color:0x101a1e,roughness:.08,metalness:.2}),burnt=paint(0x1a1816,0x3a2216,.42,0x15110e,.95),glow=c=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(4)}),redGlow=glow(0xff3a18);
 const trackM=paint(0x3b3733,0x57432f,.45,0x4a3b2c,.55),grille=new THREE.MeshStandardMaterial({color:0x0c0b0a,roughness:.9}),canvas=paint(0x6e6748,0x5a5238,.5,0x5d4f3a,.96),wood=paint(0x7a5a34,0x5e4124,.5,0x4a3b2c,.85),brass=new THREE.MeshStandardMaterial({color:0x9a7a3a,roughness:.4,metalness:.8});
-const cloth={us:paint(0x5d5a3c,0x4c4a30,.3,0x4a4030,.95),su:paint(0x2c2a28,0x35322c,.3,0x4a4030,.95),uk:paint(0x5a4c34,0x4a3e2a,.3,0x4a4030,.95),de:paint(0x4c524a,0x434840,.3,0x4a4030,.95),jp:paint(0x7a7048,0x6a6040,.3,0x4a4030,.95)},skin=new THREE.MeshStandardMaterial({color:0xb98465,roughness:.7});
+const skin=new THREE.MeshStandardMaterial({color:0xb98465,roughness:.7});
 // One track link: shoe, two raised bars that bite the ground, a guide horn inside, and the pins at its ends.
 const linkG=M([box(.24,.05,.54),box(.05,.06,.5,-.05,-.045,0),box(.05,.06,.5,.06,-.045,0),box(.08,.14,.07,0,.09,.05),box(.08,.14,.07,0,.09,-.05),cylZ(.032,.56,-.14,.005,0,6),box(.1,.04,.12,.13,0,.2),box(.1,.04,.12,.13,0,-.2)]);
 const O=new THREE.Object3D();
@@ -92,10 +92,6 @@ const lamp=(x,y,z)=>[cylX(.11,.13,.16,x,y,z,14),box(.05,.16,.05,x+.05,y-.14,z)],
 const slats=(x0,x1,y,z,w,n)=>Array.from({length:n},(_,i)=>box((x1-x0)/n*.55,.05,w,x0+(i+.5)*(x1-x0)/n,y,z,.5));
 const cable=(y,z,x0,x1,r=.032)=>[tube([[x0,y,z],[x0+.4,y+.03,z+.03],[(x0+x1)/2,y,z-.02],[x1-.4,y+.03,z+.02],[x1,y,z]],r),cylZ(.075,.05,x0,y,z,8),cylZ(.075,.05,x1,y,z,8)];
 const hook=(x,y,z)=>tube([[x-.08,y,z],[x-.08,y+.1,z],[x+.08,y+.1,z],[x+.08,y,z]],.02);
-// The commander, head and shoulders out of the hatch.
-function crew(v,t,mark,x,y,z){const n=mark==='red'?'su':v.uk?'uk':'us',c=new THREE.Group();t.add(c);const cl=cloth[n];v.add(c,cl,[ball(.25,x,y+.16,z,.75,1.15,1.05,14),cylY(.2,.23,.3,x,y-.1,z,12),tube([[x,y+.32,z+.2],[x+.12,y+.12,z+.36],[x+.32,y+.1,z+.27]],.075),tube([[x,y+.32,z-.2],[x+.12,y+.12,z-.36],[x+.32,y+.1,z-.27]],.075)]);
-  v.add(c,skin,[ball(.125,x+.03,y+.58,z,1,1.15,.9,14),cylY(.06,.07,.14,x+.01,y+.4,z,8),ball(.055,x+.36,y+.11,z+.26),ball(.055,x+.36,y+.11,z-.26)]);
-  v.add(c,n==='su'?rubber:cl,n==='uk'?[ball(.15,x,y+.67,z+.02,1.05,.45,1,14)]:[ball(.155,x-.005,y+.62,z,1.05,.95,1,14),cylZ(.07,.34,x,y+.56,z,10),...(n==='su'?[-1,0,1].map(k=>tube([[x-.16,y+.62,z+k*.06],[x,y+.78,z+k*.07],[x+.13,y+.68,z+k*.06]],.022)):[])]);v.add(c,grille,[box(.05,.06,.2,x+.12,y+.66,z)]);v.crew=c;}
 // Six-barrelled rocket launcher on a two-wheeled carriage, dug in.
 function nebel0(p){const v=new Base();v.wmat=rubber;v.add(v.g,p,[box(2.2,.16,.3,-1.4,.42,.5,0,.18),box(2.2,.16,.3,-1.4,.42,-.5,0,-.18),box(.8,.3,1.4,0,.6)]);v.wheels([[0,.55]],.55,[-.95,.95],.22);v.add(v.g,steel,[cylX(.05,.05,.8,.4,.4,0)]);
   const t=v.gun(0,.8);v.add(t,p,[box(.5,.7,1.2,0,.25)]);v.barrel.position.y=.75;const k=[0,1,2,3,4,5].map(i=>[Math.sin(i*1.047)*.42,Math.cos(i*1.047)*.42]);v.add(v.barrel,p,[...k.map(([z,y])=>cylX(.2,.2,2.4,-1,y,z,14)),box(.14,1.2,1.2,-.4),box(.14,1.2,1.2,.7)]);v.add(v.barrel,steel,k.map(([z,y])=>cylX(.15,.15,.05,1.37,y,z,14)));v.muzzle=1.4;v.hl=1.9;v.ht=2.1;v.mh=1.6;v.scale=1;
@@ -126,4 +122,4 @@ export function silo(){const g=new THREE.Group(),m=new THREE.Mesh(M([cylY(2.4,2.
 export const nebel=once('nb',nebel0),flak=once('fk',flak0),attacker=once('at',attacker0),goliath=once('gl',goliath0),maus=once('ms',maus0);
 const shellG=M([cylX(.16,.16,.6,-.4),cylX(.16,.02,.42,.2)]),missG=M([cylX(.12,.12,1.1,-.6),cylX(.12,.01,.35,.5),box(.3,.02,.6,-.5),box(.3,.6,.02,-.5)]),shellM=new THREE.MeshStandardMaterial({color:0x7a6a3c,metalness:.6,roughness:.4,emissive:0xff5a10,emissiveIntensity:.35}),missM=new THREE.MeshStandardMaterial({color:0xd8d5cb,roughness:.5});
 export const shellMesh=(kind)=>{const m=new THREE.Mesh(kind==='miss'?missG:shellG,kind==='miss'?missM:shellM);m.castShadow=true;return m;};
-export {burnt,strip,box,cylX,cylY,cylZ,side,top,ball,tube,Base,once,steel,rubber,glass,grille,canvas,wood,brass,trackM,skin,cloth,badge,lathe,brake,hatch,aerial,gunner,bolts,row,roll,straps,can,links,lamp,guard,slats,cable,hook,crew,M as weld};
+export {burnt,strip,box,cylX,cylY,cylZ,side,top,ball,tube,Base,once,steel,rubber,glass,grille,canvas,wood,brass,trackM,skin,badge,lathe,brake,hatch,aerial,gunner,bolts,row,roll,straps,can,links,lamp,guard,slats,cable,hook,M as weld};

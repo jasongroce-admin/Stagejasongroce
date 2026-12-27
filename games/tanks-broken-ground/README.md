@@ -1,8 +1,8 @@
 # Tanks: Broken Ground
 Static files, no build step. Copy this folder to a new path on the site, for example `/games/tanks-broken-ground/`, and open `index.html` over http(s).
 
-- `js/chase.js` holds the behind-the-tank and cockpit game: driving, aiming, enemy behaviour and the camera. `js/game.js` holds the shared rules and the side view.
-- `js/overlay.js` draws the markers, sight and radar for the behind-the-tank view.
+- `js/chase.js` holds driving, aiming, spotting, enemy behaviour and the four cameras (`VIEWS`: first person, third person, high, top down). `js/game.js` holds the shared rules.
+- `js/overlay.js` draws the markers, sight and radar, and the labels of the briefing flight.
 - `js/shells.js` holds the exotic and outrageous shells.
 - `js/maps.js` holds the thirteen battles: ground, buildings, forces, waves and the history shown before and after.
 - `js/dem.js` holds real elevation for each site (Terrain Tiles by Mapzen on AWS), packed as 16-bit heights.
@@ -12,9 +12,13 @@ Static files, no build step. Copy this folder to a new path on the site, for exa
 
 Uses three.js 0.180.0 (MIT, licence in `lib/`). Fonts load from Google Fonts.
 
-## Behind-the-tank controls
+- `js/brief.js`: the briefing flight before a battle and its texts, bonus tasks, kill streaks and ranks.
+- `js/haze.js`: battle smoke on a 12 m grid. It thickens where the fighting is, drifts, and thins out with time.
+- `js/people.js`: crews and soldiers, with the uniform of each nation.
 
-W/S throttle, A/D turn the hull, mouse aims, left click fires, right click locks on (hold to look around), Shift or wheel zooms, Space brakes, R/F cruise, G machine gun, V air raid, 1-6/X/Tab/Z shells, C cockpit, Ctrl frees the cursor.
+## Controls
+
+W/S throttle, A/D turn the hull, mouse aims, left click fires, right click locks on (hold to look around), Shift or wheel zooms, Space brakes, R/F cruise, G machine gun, V air raid, 1-6/X/Tab/Z shells, C next view, Ctrl frees the cursor.
 
 `js/battle.js` adds friendly tanks, checkpoints, air raids and the machine gun on top of `js/chase.js`.
 

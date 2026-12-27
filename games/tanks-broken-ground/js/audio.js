@@ -74,6 +74,7 @@ export class Sfx{
   prop(on){const c=this.c;if(!c)return;if(!this.prp){const g=c.createGain(),f=c.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=520;f.connect(g).connect(this.bus);for(const[q,t,v]of[[51,'sawtooth',.5],[52.3,'sawtooth',.5],[77.5,'square',.18],[103,'triangle',.4]]){const o=c.createOscillator(),k=c.createGain();o.type=t;o.frequency.value=q;k.gain.value=v;o.connect(k).connect(f);o.start();}this.prp=g;}this.prp.gain.setTargetAtTime(on&&this.on?.16:0,c.currentTime,on?.35:.2);}
   release(){this.tone(150,60,.12,.4,'square');this.noise(900,250,.1,.25,'bandpass',2);}
   glass(v=.5){for(let i=0;i<3+v*4;i++){const f=rand(2600,5200);this.tone(f,f*.96,rand(.08,.22),.05*v+.02,'sine',rand(0,.25));}this.noise(7000,3500,.12,.06*v,'highpass',.7);}
+  streak(n){const f=440*Math.pow(1.122,Math.min(9,n*1.5));this.tone(f,f,.1,.13,'triangle');this.tone(f*1.5,f*1.5,.16,.11,'triangle',.08);}
   click(){this.tone(520,390,.05,.12,'triangle');}
   // Shell change: a heavy round sliding home and the breech closing.
   load(){this.noise(2400,900,.18,.12,'bandpass',2.5);this.tone(240,150,.07,.16,'square',.12);this.tone(980,620,.06,.08,'triangle',.15);}
