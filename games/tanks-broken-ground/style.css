@@ -323,6 +323,8 @@ body.picking #vstrip,.editing #vstrip,[data-bs="1"] #vstrip,[data-mk="1"] #vstri
 @media(max-width:560px){#klist{columns:1}}
 /* On a phone held sideways the tip takes the corner where the tank picture goes, so messages stay readable */
 @media not ((hover:hover) and (pointer:fine)){@media(max-height:480px) and (orientation:landscape){#hint{left:max(12px,env(safe-area-inset-left));right:auto;top:38px;margin:0;width:190px;font-size:12px}}}
+@media(max-width:1240px){#hkeys{width:206px;box-sizing:border-box;padding:7px 8px!important;font-size:12px!important}#hkeys dl div{gap:6px}#hkeys dt{flex-basis:62px}}
+@media(max-width:1090px){#hkeys{width:178px;left:8px!important}#hkeys dl div{gap:4px}#hkeys dt{flex-basis:58px}}
 
 /* Link back to the Games page, on the menu only */
 #home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}

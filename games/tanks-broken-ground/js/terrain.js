@@ -73,7 +73,7 @@ export class Terrain{
     // The side view looks in from +z, so the land in front of the road falls away there.
     const f0=flat?(x,z)=>{const h=H(x,z);return z>10?lerp(h,Math.min(h,H(x,4)-7),smooth(10,44,z)):h;}:H;
     // Beyond the battlefield the land climbs into hills, so every direction has a horizon.
-    const f=(x,z)=>{const e=Math.max(smooth(330,620,x),smooth(-230,-520,x),smooth(170,480,Math.abs(z)));return f0(x,z)+(e>0&&m.hills?e*m.hills*(.2+ridge(x*.007+3,z*.007,4,m.seed)*1.15):0);};for(const k in t){const u=this.u[k];if(u.value.isColor)u.value.set(t[k]);else if(u.value.isVector2)u.value.set(...t[k]);else u.value=t[k];}
+    const f=(x,z)=>{const e=Math.max(smooth(330,620,x),smooth(-230,-520,x),smooth(170,480,Math.abs(z)));return f0(x,z)+(e>0&&m.hills?e*m.hills*(.2+ridge(x*.007+3,z*.007,4,m.seed)*1.15):0);};this.land=f;for(const k in t){const u=this.u[k];if(u.value.isColor)u.value.set(t[k]);else if(u.value.isVector2)u.value.set(...t[k]);else u.value=t[k];}
     for(const[k,v]of Object.entries({uSnow:1e4,uStr:0,uPatch:.62,uWet:0,uGlow:0}))if(!(k in t))this.u[k].value=v;if(!t.uSl)this.u.uSl.value.set(.18,.4);
     this.pile.fill(0);this.dug.fill(0);this.way.fill(0);this.trenches=[];this.roads=[];this.tracks.clear(m);this.u.uBare.value=m.snow?.25:.85;
     for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++)this.h[j*NX+i]=f(X0+i*DX,ZS[j]);

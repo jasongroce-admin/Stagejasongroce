@@ -37,3 +37,6 @@ W/S throttle, A/D turn the hull, mouse aims, left click fires, right click locks
 
 People: `js/rig.js` draws jointed soldiers as instances, `js/troops.js` runs the infantry, medics, commander and the engineer (hold H or Repair).
 `js/grit.js` is the last layer: tracks, engine and turret that can break (`BREAK`), Panzerfausts, men in trenches, the Bell, the notes about what was real (`NOTES`), automatic fire and the menu camera. The name of the made-up-shells mode is `WILD` in `js/core.js`.
+
+- `js/vista.js`: the towns and landmarks beyond the field, and extra homes and farms on it.
+- `js/story.js`: solid wrecks, the journey through each battle, and its surprises.
