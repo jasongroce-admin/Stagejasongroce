@@ -1,7 +1,7 @@
 // Battle simulation: units, buildings, economy, combat, enemy commander, and the 3D view of it all.
 import * as THREE from 'three';
 import { NATIONS, UNITS, BUILDINGS, TECH, DMG, CAMP } from './data.js';
-import { World, HALF, patchFog } from './world.js';
+import { World, HALF, patchFog, surf, look } from './world.js';
 import * as M from './models.js';
 import { FX } from './fx.js';
 
@@ -382,9 +382,9 @@ class View {
     const S = sun.shadow; S.mapSize.set(quality < 1 ? 1024 : 2048, quality < 1 ? 1024 : 2048); S.camera.left = -110; S.camera.right = 110; S.camera.top = 110; S.camera.bottom = -110; S.camera.near = 10; S.camera.far = 400; S.bias = -0.0004; S.normalBias = 0.6; this.sun = sun; scene.add(sun, sun.target);
     this.sky(th); this.ground = g.world.build(scene, quality); g.world.makeFogTex();
     this.fx = new FX(scene, g.world, quality); this.atlas = M.emblemAtlas();
-    this.vmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.28 });
-    this.bmat = patchFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0.05 }));
-    this.dmat = new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, alphaTest: 0.4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 });
+    this.vmat = surf({ vertexColors: true, roughness: 0.72, metalness: 0.28 });
+    this.bmat = patchFog(surf({ vertexColors: true, roughness: 0.88, metalness: 0.05 }));
+    this.dmat = surf({ map: this.atlas, transparent: true, alphaTest: 0.4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 });
     this.cache = {}; this.rings = []; this.markers = []; this.floats = []; this.wrecks = [];
     this.soldiers(); this.time = 0; this.strikes = [];
     this.ringGeo = M.ringGeo(); this.ringMat = [new THREE.MeshBasicMaterial({ color: 0x7cff6a, transparent: true, opacity: 0.85, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.85, depthWrite: false })];
@@ -426,8 +426,8 @@ class View {
       else if (this.g.nat[side] === 'china') { x.fillStyle = '#fe0000'; x.fillRect(0, 0, 96, 60); x.fillStyle = '#000095'; x.fillRect(0, 0, 48, 30); x.fillStyle = '#fff'; x.beginPath(); x.arc(24, 15, 8, 0, 7); x.fill(); }
       else if (this.g.nat[side] === 'germany') { x.fillStyle = '#5a5e52'; x.fillRect(0, 0, 96, 60); x.fillStyle = '#111'; x.fillRect(40, 10, 16, 40); x.fillRect(28, 22, 40, 16); x.fillStyle = '#eee'; x.fillRect(44, 14, 8, 32); x.fillRect(32, 26, 32, 8); } // war ensign style iron cross on field grey
       else for (let i = 0; i < 3; i++) { x.fillStyle = c[i]; if (horiz) x.fillRect(0, i * 20, 96, 20); else x.fillRect(i * 32, 0, 32, 60); }
-      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; mat = new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 }); }
-    else mat = new THREE.MeshStandardMaterial(); const m = new THREE.Mesh(geo, mat); m.userData.base = geo.attributes.position.array.slice(); return m; }
+      const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; mat = surf({ map: t, side: THREE.DoubleSide, roughness: 0.9 }); }
+    else mat = surf(); const m = new THREE.Mesh(geo, mat); m.userData.base = geo.attributes.position.array.slice(); return m; }
   drop(e) { if (e.obj) { this.scene.remove(e.obj); } if (e.si != null) this.freeSoldier(e.si); if (e.flare) e.flare.dur = 0.01; if (e.ring) { e.ring.visible = false; } }
   finish(b) { if (b.mesh) b.mesh.scale.y = 1; this.fx.dust(b.x, b.y + 1, b.z, 8); }
   collapse(b) { this.fx.explode(b.x, b.y + 2, b.z, 1.8); this.fx.emit({ kind: 'fire', x: b.x, y: b.y + 1, z: b.z, spread: b.r, rate: 0.08, dur: 18 }); this.g.hooks.sound?.('boom', b);
@@ -435,12 +435,12 @@ class View {
   die(u) { if (u.kind === 'inf') { u.fall = 0; this.g.hooks.sound?.('rifle', u); return; }
     if (u.kind === 'air') { u.crash = true; }
     this.fx.explode(u.x, u.y + 1, u.z, u.kind === 'armor' ? 1.3 : 0.9); this.g.hooks.sound?.('boom', u);
-    if (u.obj && u.kind !== 'air') { u.obj.traverse(o => { if (o.isMesh && o.material === this.vmat) { o.material = this.wreckMat || (this.wreckMat = new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x3a3632, roughness: 0.95 })); } }); if (u.tobj) { u.tobj.rotation.z = (rnd() - 0.5) * 0.5; u.tobj.position.y += 0.15; } }
+    if (u.obj && u.kind !== 'air') { u.obj.traverse(o => { if (o.isMesh && o.material === this.vmat) { o.material = this.wreckMat || (this.wreckMat = surf({ vertexColors: true, color: 0x3a3632, roughness: 0.95 })); } }); if (u.tobj) { u.tobj.rotation.z = (rnd() - 0.5) * 0.5; u.tobj.position.y += 0.15; } }
     u.burn = this.fx.emit({ kind: 'fire', x: u.x, y: u.y + 1.5, z: u.z, spread: 1.2, rate: 0.1, dur: 22 }); }
   revive(u) { u.fall = null; }
   // ----- instanced soldiers -----
   soldiers() {
-    const parts = M.soldierParts(), mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: color ?? 0xffffff, vertexColors: !color && !!geo.attributes.color, roughness: 0.88 }), SOLDIER_MAX); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); return m; };
+    const parts = M.soldierParts(), mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, surf({ color: color ?? 0xffffff, vertexColors: !color && !!geo.attributes.color, roughness: 0.88 }), SOLDIER_MAX); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); return m; };
     this.sp = { torso: mk(parts.torso), legL: mk(parts.leg), legR: mk(parts.leg), armL: mk(parts.arm), armR: mk(parts.arm), head: mk(parts.head, 0xffffff) };
     this.helmets = {}; for (const st of new Set([NATIONS[this.g.nat.p].helmet, NATIONS[this.g.nat.e].helmet, 'cap', 'fieldcap', 'hood'])) this.helmets[st] = mk(M.helmetGeo(st), 0xffffff);
     this.weps = {}; for (const w of ['rifle', 'mg', 'at', 'shovel', 'smg', 'axe', 'sniper', 'flamer']) this.weps[w] = mk(M.weaponGeo(w));
@@ -517,7 +517,7 @@ class View {
     this.strikes = this.strikes.filter(s => { const keep = Math.abs(s.z) < 170; if (!keep) this.scene.remove(s.o); return keep; });
     for (const m of this.markers) { m.t += dt; m.m.scale.setScalar(2.5 * (1 - m.t * 1.2) + 0.3); m.m.material.opacity = 0.85; if (m.t > 0.7) this.scene.remove(m.m); } this.markers = this.markers.filter(m => m.t <= 0.7);
     for (const f of this.floats) { f.t += dt; f.y += dt * 2; } this.floats = this.floats.filter(f => f.t < 1.6);
-    if (w.waterMesh) { w.waterMesh.material.normalMap.offset.x += dt * 0.01; w.waterMesh.material.normalMap.offset.y += dt * 0.006; }
+    if (w.waterMesh?.material.normalMap) { w.waterMesh.material.normalMap.offset.x += dt * 0.01; w.waterMesh.material.normalMap.offset.y += dt * 0.006; }
     this.updateSoldiers(dt); this.fx.update(dt); this.rings_();
   }
   rings_() { const sel = this.g.sel; let i = 0; for (const e of sel) { if (e.dead || e.gone) continue; let r = this.rings[i]; if (!r) { r = new THREE.Mesh(this.ringGeo, this.ringMat[0]); this.scene.add(r); this.rings.push(r); } r.visible = true; r.material = this.ringMat[e.side === 'p' ? 0 : 1]; r.position.set(e.x, (e.kind === 'air' ? this.g.world.h(e.x, e.z) : e.y) + 0.12, e.z); r.scale.setScalar(e.cls === 'bldg' ? e.r * 1.15 : e.r + 0.4); i++; } for (; i < this.rings.length; i++) this.rings[i].visible = false; }

@@ -14,6 +14,12 @@ function makeNoise(r) {
   return (x, y, oct = 4) => { let a = 0, f = 1, amp = 1, t = 0; for (let i = 0; i < oct; i++) { a += n(x * f, y * f) * amp; t += amp; f *= 2.03; amp *= 0.5; } return a / t; };
 }
 
+// Art style. The comic look swaps every lit material for a flat toon one; the post pass in comic.js adds the ink.
+export const look = { comic: (() => { try { return localStorage.getItem('fieldPromotion.look') !== 'real'; } catch (e) { return true; } })() };
+let _grad = null;
+function gradient() { if (_grad) return _grad; const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 220, 220, 220, 255, 255, 255, 255, 255]); _grad = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); _grad.minFilter = _grad.magFilter = THREE.NearestFilter; _grad.needsUpdate = true; return _grad; }
+export function surf(p = {}) { if (!look.comic) return new THREE.MeshStandardMaterial(p); const q = { ...p }; delete q.roughness; delete q.metalness; delete q.flatShading; delete q.normalScale; if (q.normalMap) delete q.normalMap; q.gradientMap = gradient(); return new THREE.MeshToonMaterial(q); }
+
 // Fog of war shader patch for any standard material (terrain, scenery, instanced or not).
 export const fogUniforms = { fpFog: { value: null }, fpOn: { value: 1 } };
 export function patchFog(mat) {
@@ -147,21 +153,21 @@ export class World {
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const detail = this.detailTex(); detail.repeat.set(48, 48);
-    const mat = patchFog(new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, roughness: th.snow ? 0.85 : 0.96, metalness: 0 }));
+    const mat = patchFog(surf({ vertexColors: true, map: detail, roughness: th.snow ? 0.85 : 0.96, metalness: 0 }));
     const ground = new THREE.Mesh(geo, mat); ground.receiveShadow = true; ground.name = 'ground'; scene.add(ground);
     // skirt so the edge of the map does not look cut off
-    const skirt = this.seaSouth ? null : new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 6, SIZE * 6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: mix(th.ground[0], th.fog, 0.4), roughness: 1 })); if (skirt) { skirt.position.y = -3; scene.add(skirt); }
+    const skirt = this.seaSouth ? null : new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 6, SIZE * 6).rotateX(-Math.PI / 2), surf({ color: mix(th.ground[0], th.fog, 0.4), roughness: 1 })); if (skirt) { skirt.position.y = -3; scene.add(skirt); }
     if (this.seaSouth || this.river) {
       const wt = this.waterTex(); wt.repeat.set(30, 30);
-      const wm = new THREE.MeshStandardMaterial({ color: this.river ? 0x3a4a44 : 0x2c4a5a, roughness: 0.18, metalness: 0.1, normalMap: wt, normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.88 });
+      const wm = surf({ color: this.river ? 0x3a4a44 : 0x2c4a5a, roughness: 0.18, metalness: 0.1, normalMap: wt, normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.88 });
       const water = new THREE.Mesh(new THREE.PlaneGeometry(SIZE * 6, SIZE * 6).rotateX(-Math.PI / 2), wm); water.position.y = -0.7; water.name = 'water'; scene.add(water); this.waterMesh = water;
     }
     this.scatter(scene, r, quality);
     return ground;
   }
   detailTex() { if (typeof document === 'undefined') return null; const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'), img = x.createImageData(256, 256), rr = rng(7);
-    for (let i = 0; i < 256 * 256; i++) { const v = 205 + rr() * 50 - (rr() < 0.04 ? 60 : 0); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
-    x.putImageData(img, 0, 0); x.globalAlpha = 0.15; for (let i = 0; i < 300; i++) { x.fillStyle = rr() < 0.5 ? '#000' : '#fff'; x.beginPath(); x.arc(rr() * 256, rr() * 256, 2 + rr() * 8, 0, 7); x.fill(); }
+    const cm = look.comic; for (let i = 0; i < 256 * 256; i++) { const v = cm ? 236 + rr() * 19 : 205 + rr() * 50 - (rr() < 0.04 ? 60 : 0); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255; }
+    x.putImageData(img, 0, 0); x.globalAlpha = cm ? 0.1 : 0.15; for (let i = 0; i < (cm ? 120 : 300); i++) { x.fillStyle = rr() < 0.5 ? '#000' : '#fff'; x.beginPath(); x.arc(rr() * 256, rr() * 256, 2 + rr() * 8, 0, 7); x.fill(); }
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
   waterTex() { if (typeof document === 'undefined') return null; const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), img = x.createImageData(128, 128), nz = makeNoise(rng(3));
     for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const a = nz(i / 16, j / 16, 3), b = nz(i / 16 + 0.08, j / 16, 3), c = nz(i / 16, j / 16 + 0.08, 3), k = (j * 128 + i) * 4; img.data[k] = 128 + (a - b) * 900; img.data[k + 1] = 128 + (a - c) * 900; img.data[k + 2] = 255; img.data[k + 3] = 255; }
@@ -170,7 +176,7 @@ export class World {
     const th = this.theme, inst = (geo, list, mat, shadow = true) => { if (!list.length) return null; const m = new THREE.InstancedMesh(geo, mat, list.length); const d = new THREE.Object3D();
       list.forEach((p, i) => { d.position.set(p.x, this.h(p.x, p.z) - 0.1, p.z); d.rotation.set(0, p.ry ?? r() * 6.28, 0); d.scale.setScalar(p.s ?? (0.8 + r() * 0.5)); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
       m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
-    const mat = patchFog(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: false }));
+    const mat = patchFog(surf({ vertexColors: true, roughness: 0.9, flatShading: false }));
     const free = (x, z, d) => !this.nearSpots(x, z, d) && !this.water(x, z) && this.h(x, z) > 0.4;
     const block = (x, z, rad) => { const [a, b] = this.cellOf(x - rad, z - rad), [c, d] = this.cellOf(x + rad, z + rad); for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) this.grid[j * N + i] = 2; };
     // trees, in clumps
@@ -179,7 +185,7 @@ export class World {
     if (!th.snow) { const gr = [], rk = [], n2 = quality < 1 ? 900 : 2200; for (let k = 0; k < n2; k++) { const x = (r() - 0.5) * 250, z = (r() - 0.5) * 250; if (this.water(x, z) || this.roadDist(x, z) < 3) continue; (r() < (th.desert || th.city ? 0.6 : 0.12) ? rk : gr).push({ x, z, s: 0.7 + r() * 0.8 }); }
       inst(grassGeo(th.desert ? 'dry' : 'grass'), gr, mat, false); inst(grassGeo('rock'), rk, mat, false); }
     // distant hills on the horizon so the world does not end at the map edge
-    { const hills = new THREE.Group(), hm = new THREE.MeshStandardMaterial({ color: mix(th.ground[0], th.fog, 0.55), roughness: 1, flatShading: true }); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, d = 330 + r() * 90; const m = new THREE.Mesh(new THREE.ConeGeometry(60 + r() * 70, 25 + r() * 45, 6), hm); m.position.set(Math.cos(a) * d, -4, Math.sin(a) * d); hills.add(m); } if (!this.seaSouth) scene.add(hills); }
+    { const hills = new THREE.Group(), hm = surf({ color: mix(th.ground[0], th.fog, 0.55), roughness: 1, flatShading: true }); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, d = 330 + r() * 90; const m = new THREE.Mesh(new THREE.ConeGeometry(60 + r() * 70, 25 + r() * 45, 6), hm); m.position.set(Math.cos(a) * d, -4, Math.sin(a) * d); hills.add(m); } if (!this.seaSouth) scene.add(hills); }
     if (th.jungle || th.trees === 'palm') { const sc = []; for (let k = 0; k < 160; k++) { const x = (r() - 0.5) * 240, z = (r() - 0.5) * 240; if (free(x, z, 2)) sc.push({ x, z }); } inst(treeGeo('scrub'), sc, mat, false); }
     // houses and ruins
     const houses = []; const hk = th.houses;
@@ -191,7 +197,7 @@ export class World {
     if (th.city) { const rub = []; for (let k = 0; k < 90; k++) { const x = (r() - 0.5) * 220, z = (r() - 0.5) * 200; if (free(x, z, 3)) rub.push({ x, z }); } inst(rubbleGeo(), rub, mat); }
     if (th.hedges) { const hed = []; for (let row = -3; row <= 3; row++) { const z = row * 26 + 6; for (let x = -118; x < 118; x += 4.2) { if (((x + 300) / 4.2 | 0) % 9 < 2) continue; if (free(x, z, 3)) { hed.push({ x, z, ry: 0, s: 1 }); block(x, z, 1.6); } } } inst(hedgeGeo(), hed, mat); }
     if (th.obstacles && this.seaSouth) { const ob = []; for (let k = 0; k < 70; k++) { const x = (r() - 0.5) * 230, edge = 76 + r() * 20, z = edge * this.seaSouth; if (this.h(x, z) > -0.5 && Math.abs(x - this.pBase.x) > 12) ob.push({ x, z, s: 1 }); } inst(hedgehogGeo(), ob, mat); }
-    if (this.river) { const br = []; for (const bx of [-70, 0, 66]) { const rz = 4 + Math.sin(bx / 30) * 10; br.push({ x: bx, z: rz, ry: 0, s: 1 }); } const k = new THREE.BoxGeometry(10, 0.5, 20); const bm = new THREE.InstancedMesh(k, patchFog(new THREE.MeshStandardMaterial({ color: 0x6a5a48, roughness: 0.9 })), br.length); const d = new THREE.Object3D(); br.forEach((b, i) => { d.position.set(b.x, 0.5, b.z); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); }); bm.receiveShadow = true; scene.add(bm); }
+    if (this.river) { const br = []; for (const bx of [-70, 0, 66]) { const rz = 4 + Math.sin(bx / 30) * 10; br.push({ x: bx, z: rz, ry: 0, s: 1 }); } const k = new THREE.BoxGeometry(10, 0.5, 20); const bm = new THREE.InstancedMesh(k, patchFog(surf({ color: 0x6a5a48, roughness: 0.9 })), br.length); const d = new THREE.Object3D(); br.forEach((b, i) => { d.position.set(b.x, 0.5, b.z); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); }); bm.receiveShadow = true; scene.add(bm); }
   }
   // fog of war: units = [{x,z,sight}] for the player side. Also records explored cells.
   updateFog(viewers) {

@@ -2,22 +2,23 @@
 import * as THREE from 'three';
 import { NATIONS, UNITS, BUILDINGS, TECH } from './data.js';
 import * as M from './models.js';
+import { surf } from './world.js';
 
 export class Icons {
   constructor(g) { this.g = g; this.cache = {}; this.atlas = M.emblemAtlas();
     try { this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = 128; this.r = new THREE.WebGLRenderer({ canvas: this.cv, alpha: true, antialias: true, preserveDrawingBuffer: true }); this.r.setPixelRatio(1); this.r.setSize(128, 128, false); this.r.outputColorSpace = THREE.SRGBColorSpace; this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.25; } catch (e) { this.r = null; }
     this.scene = new THREE.Scene(); this.scene.add(new THREE.HemisphereLight(0xeef2f8, 0x6a6050, 2.2)); const d = new THREE.DirectionalLight(0xfff2dc, 3.2); d.position.set(4, 6, 5); this.scene.add(d);
     this.cam = new THREE.PerspectiveCamera(28, 1, 0.1, 200);
-    this.vmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.25 }); this.dmat = new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, alphaTest: 0.4 });
+    this.vmat = surf({ vertexColors: true, roughness: 0.7, metalness: 0.25 }); this.dmat = surf({ map: this.atlas, transparent: true, alphaTest: 0.4 });
   }
   shoot(obj, kind) { if (!this.r) return null; this.scene.add(obj); const box = new THREE.Box3().setFromObject(obj), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()).length();
     const dir = kind === 'inf' ? new THREE.Vector3(0.9, 0.35, 1.2) : kind === 'bldg' ? new THREE.Vector3(1, 0.9, 1.3) : kind === 'air' ? new THREE.Vector3(1.1, 0.9, 1.0) : new THREE.Vector3(1.2, 0.75, 1.2);
     this.cam.position.copy(c).add(dir.normalize().multiplyScalar(s * (kind === 'inf' ? 1.75 : 1.85))); this.cam.lookAt(c); this.r.setClearColor(0x000000, 0); this.r.render(this.scene, this.cam);
     const url = this.cv.toDataURL(); this.scene.remove(obj); return url; }
   unit(type, side) { const key = type + side; if (key in this.cache) return this.cache[key]; const n = NATIONS[this.g.nat[side]], v = this.g.view; let obj;
-    if (UNITS[type].kind === 'inf') { const p = M.soldierParts(), uni = new THREE.MeshStandardMaterial({ color: v ? v.uniCol[side] : n.uni, roughness: 0.9 }), skin = new THREE.MeshStandardMaterial({ color: 0xd8a880 }), helm = new THREE.MeshStandardMaterial({ color: new THREE.Color(n.uni).multiplyScalar(0.8) });
+    if (UNITS[type].kind === 'inf') { const p = M.soldierParts(), uni = surf({ color: v ? v.uniCol[side] : n.uni, roughness: 0.9 }), skin = surf({ color: 0xd8a880 }), helm = surf({ color: new THREE.Color(n.uni).multiplyScalar(0.8) });
       obj = new THREE.Group(); const add = (g, m, x = 0, y = 0, z = 0, rx = 0) => { const me = new THREE.Mesh(g, m); me.position.set(x, y, z); me.rotation.x = rx; obj.add(me); };
-      add(p.leg, uni, 0.11, 0.88, 0, 0.25); add(p.leg, uni, -0.11, 0.88, 0, -0.25); add(p.torso, new THREE.MeshStandardMaterial({ vertexColors: true, color: v ? v.uniCol[side] : n.uni })); add(p.head, skin);
+      add(p.leg, uni, 0.11, 0.88, 0, 0.25); add(p.leg, uni, -0.11, 0.88, 0, -0.25); add(p.torso, surf({ vertexColors: true, color: v ? v.uniCol[side] : n.uni })); add(p.head, skin);
       add(p.arm, uni, 0.28, 1.47, 0, -1.2); add(p.arm, uni, -0.28, 1.47, 0, -1.2);
       const head = { worker: 'fieldcap', officer: 'cap', sniper: 'hood' }[type] || n.helmet; add(M.helmetGeo(head), helm);
       const wep = { mg: 'mg', at: 'at', worker: 'axe', officer: 'smg', sniper: 'sniper', flamer: 'flamer' }[type] || 'rifle'; const w = new THREE.Mesh(M.weaponGeo(wep), this.vmat); w.position.set(0.12, wep === 'at' ? 1.55 : 1.42, 0.35); obj.add(w);
