@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {NOISE,BUMP} from './core.js';
+import {slim} from './slim.js';
 const strip=g=>{g=g.index?g.toNonIndexed():g;for(const k in g.attributes)if(k!=='position'&&k!=='normal')g.deleteAttribute(k);return g;};
 const box=(w,h,d,x=0,y=0,z=0,rz=0,ry=0,rx=0)=>strip(new THREE.BoxGeometry(w,h,d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z));
 const cylX=(r1,r2,l,x=0,y=0,z=0,n=18)=>strip(new THREE.CylinderGeometry(r2,r1,l,n).rotateZ(-Math.PI/2).translate(x+l/2,y,z));
@@ -71,7 +72,7 @@ class Base{
     for(const k in this)if(k!=='g')v[k]=k==='wh'?this.wh.map(w=>({...w,im:f(w.im)})):Array.isArray(this[k])?this[k].map(f):f(this[k]);return v;}
 }
 // Build each kind once, then hand out copies.
-const made=new Map(),once=(name,fn)=>(p,...a)=>{const k=[name,p.uuid,...a].join();let v=made.get(k);if(!v){if(made.size>140)made.clear();made.set(k,v=fn(p,...a));}return v.copy();};
+const made=new Map(),once=(name,fn)=>(p,...a)=>{const k=[name,p.uuid,...a].join();let v=made.get(k);if(!v){if(made.size>140)made.clear();made.set(k,v=slim(fn(p,...a)));}return v.copy();};
 const PATH=[[-2.5,.06],[-1.2,.05],[0,.05],[1.2,.05],[2.4,.07],[3.1,.42],[3.38,.82],[3.05,1.14],[1.5,1.12],[0,1.09],[-1.5,1.11],[-2.95,1.14],[-3.32,.82],[-3.05,.4]];
 // ---- period vehicles ----
 const star=(r,x,y,z,ry=0,rx=0)=>{const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,q=i%2?r*.4:r;i?s.lineTo(Math.cos(a)*q,Math.sin(a)*q):s.moveTo(Math.cos(a)*q,Math.sin(a)*q);}return strip(new THREE.ShapeGeometry(s).rotateX(rx).rotateY(ry).translate(x,y,z));};

@@ -91,6 +91,9 @@ export class Sortie{
     const c=this.K.c;g.field({T:kind===1?13:12,n:0,step:(f,dt)=>{f.n+=dt*20;while(f.n>1){f.n--;const s=1.3+rand(.7);g.fx.add({x:x+rand(-.5,.5),y:this.y+.4,z:z+rand(-.5,.5),vx:rand(-.5,.5),vy:rand(3,5.5),vz:rand(-.5,.5),life:rand(2.6,4.2),s0:s*.55,s1:s*2.6,c,a:.85,drag:.55,w:1.2,keep:1});}}});}
   // Enemies near the mark, best targets for this kind of plane first.
   foes(R){const g=this.g,o=[];for(const u of g.units)if(u.foe&&!u.dead){const d=Math.hypot(u.x-this.x,u.z-this.z);if(d<(u.air?90:R))o.push(u);}for(const u of g.men||[])if(u.foe&&!u.dead&&Math.hypot(u.x-this.x,u.z-this.z)<R)o.push(u);return o;}
+  // The second time over, crews pick out whatever is still alive in the ring. Each takes a different one if it can, and
+  // aims a little ahead of it when it moves. s: seconds until the bomb or rocket lands.
+  hunt(q,s=1.8,miss=1.6){const R=this.K.R+5,in_=u=>u&&!u.dead&&!u.air&&Math.hypot(u.x-this.x,u.z-this.z)<R;if(!in_(q.prey)){const L=this.foes(R).filter(in_);if(!L.length)return q.prey=null;const free=L.filter(u=>!this.planes.some(o=>o!==q&&o.prey===u)),w=u=>u.man?.5:GUNS.test(u.type)?2:LIGHT.test(u.type)?1.6:2.4;q.prey=(free.length?free:L).reduce((a,u)=>w(u)>w(a)?u:a);q.err=[rand(-miss,miss),rand(-miss,miss)];if(!this.told){this.told=1;this.g.ui.toast('Second pass. They are going after what is left in the ring.');}}const u=q.prey;return{x:u.x+(u.vx||0)*s+q.err[0],z:u.z+(u.vz||0)*s+q.err[1],prey:u};}
   friend(x,z,r){return this.g.units.some(u=>!u.foe&&!u.dead&&Math.hypot(u.x-x,u.z-z)<r);}
   // Where a bomb or rocket lands: anywhere in the ring, strung out along the way the plane is heading.
   spot(h){const R=this.K.R,a=rand(-1,1)*R*.95,b=rand(-1,1)*Math.sqrt(Math.max(0,R*R-a*a))*.8,c=Math.cos(h),s=Math.sin(h);return{x:this.x+c*a-s*b,z:this.z+s*a+c*b};}
@@ -105,29 +108,38 @@ export class Sortie{
       q.m.visible=true;q.m.position.set(x,y,z);q.m.rotation.set(q.bank+Math.sin(this.t*1.7+q.i*2)*.05,-h,Math.atan2(dy,l));q.m.prop.rotation.x+=dt*47;
       if(Math.abs(q.bank)>.6&&Math.random()<dt*9)for(const e of[-1,1])F.add({x:x-Math.sin(h)*e*7*Math.cos(q.bank),y:y+Math.sin(q.bank)*-e*7,z:z+Math.cos(h)*e*7*Math.cos(q.bank),vx:0,vy:0,vz:0,life:.9,s0:.12,s1:.5,c:[.85,.86,.88],a:.2,drag:.5,w:.2});
       const p=A.n;if(p===2)continue;
-      if(!q['s'+p]&&A.l>-150){q['s'+p]=1;if(this.kind===1||q.i%3===0){const c=Math.cos(h),e=Math.sin(h);S.jet(x,z,x+c*300,z+e*300,300/q.v);if(this.kind===1)S.dive(this.x,this.z,1.6);}if(this.kind===1){const o=this.spot(h);q.aim=o;q.off[p]=[clamp(o.x-this.x,-14,14),clamp(o.z-this.z,-14,14)];}}
+      if(!q['s'+p]&&A.l>-150){q['s'+p]=1;if(this.kind===1||q.i%3===0){const c=Math.cos(h),e=Math.sin(h);S.jet(x,z,x+c*300,z+e*300,300/q.v);if(this.kind===1)S.dive(this.x,this.z,1.6);}if(this.kind===2&&p===1){const o=this.hunt(q,1);if(o)q.off[1]=[clamp(o.x-this.x,-15,15),clamp(o.z-this.z,-15,15)];}if(this.kind===1){const o=(p===1&&this.hunt(q))||this.spot(h);q.aim=o;q.off[p]=[clamp(o.x-this.x,-14,14),clamp(o.z-this.z,-14,14)];}}
       if(this.kind===1)this.drop(q,p,A,dy/3*q.v,dx/3*q.v,dz/3*q.v);else this.strafe(q,p,A,dt,h);
       // Flak comes up from any gun still standing
       if(A.l>-140&&A.l<120&&Math.random()<dt*Math.min(3,this.foes(70).filter(u=>!u.man).length*.5)){const X=x+rand(-9,9),Y=y+rand(-4,5),Z=z+rand(-9,9);F.add({x:X,y:Y,z:Z,vx:0,vy:.4,vz:0,life:1.4,s0:.9,s1:2.2,c:[.08,.075,.07],a:.65,drag:1,w:.5});F.add({x:X,y:Y,z:Z,vx:0,vy:0,vz:0,life:.1,s0:1.2,s1:.3,c:[.3,.15,.05],a:1,heat:1.6});if(S.gate('flak',110))S.noise(1800,200,.25,.15,'lowpass',.7,0,S.place(X,Z));}}
     if(!live&&!this.over){this.over=true;const k=g.kills-this.k0;if(g.state==='play')g.ui.toast(`${this.K.long} heading home.${k?` ${k} destroyed.`:''}`);}return live;}
   // Let the bomb go so that it falls on that spot.
-  drop(q,p,A,vy,vx,vz){if(q.done[p]||A.l<-120)return;const g=this.g,y=this.y+A.y-1.2,h=A.y-1.2,t=(Math.sqrt(vy*vy+2*G*h)+vy)/G,o=q.aim;if(A.l+q.v*t<0&&A.l<-4)return;q.done[p]=1;
+  drop(q,p,A,vy,vx,vz){if(q.done[p]||A.l<-120)return;const g=this.g,y=this.y+A.y-1.2,h=A.y-1.2,t=(Math.sqrt(vy*vy+2*G*h)+vy)/G,o=q.aim=(p===1&&q.prey&&this.hunt(q,t))||q.aim;if(A.l+q.v*t<0&&A.l<-4)return;q.done[p]=1;
     // Crews keep their bomb if one of ours is under it
     if(this.friend(o.x,o.z,9)){g.say({x:o.x,y:this.y,z:o.z},6,'Held, ours are too close','#9fd8ff',1);return;}
     g.shoot(g.player,BOMB,q.x,y,(o.x-q.x)/t,vy,q.z,(o.z-q.z)/t);g.sfx.release();g.sfx.whistle(o.x,o.z,t);}
-  strafe(q,p,A,dt,h){const g=this.g;if(A.l<-108||A.l>-14){q.tg=null;this.dogs(q,dt);return;}if(!q.tg||q.tg.dead)q.tg=this.target(q);const t=q.tg,X=t?t.x:this.x+Math.cos(q.i*2.4)*8,Z=t?t.z:this.z+Math.sin(q.i*2.4)*8,Y=t?t.y+(t.ht||1.7)*.5:this.y+.3,ours=this.friend(X,Z,5);
+  strafe(q,p,A,dt,h){const g=this.g;if(A.l<-108||A.l>-14){q.tg=null;this.dogs(q,dt);return;}if(!q.tg||q.tg.dead)q.tg=(p===1&&this.hunt(q,0)?.prey)||this.target(q);const t=q.tg,X=t?t.x:this.x+Math.cos(q.i*2.4)*8,Z=t?t.z:this.z+Math.sin(q.i*2.4)*8,Y=t?t.y+(t.ht||1.7)*.5:this.y+.3,ours=this.friend(X,Z,5);
     if((q.gun-=dt)<=0&&!ours){q.gun+=.085;if(q.gun<0)q.gun=0;const e=rand(-1.8,1.8),f=rand(-1.8,1.8),w=pick([-1,1])*3.4,sx=q.x-Math.sin(h)*w+Math.cos(h)*2,sz=q.z+Math.cos(h)*w+Math.sin(h)*2;g.tracers.push({x0:sx,y0:q.y-.4,z0:sz,x1:X+e,y1:Y,z1:Z+f,l:0});g.sfx.mg(q.x,q.z);if(Math.random()<.4){g.fx.dust(X+e,Y-.4,Z+f,.9);g.fx.spark(X+e,Y,Z+f,2,7,.9);}
       if(t&&!t.dead)g.byAir(t,t.man?2.4:LIGHT.test(t.type)?4.6:GUNS.test(t.type)?3.6:t.air?4:t.type==='heavy'?.16:t.type==='boss'?.4:.55);}
     // Rockets: two on each pass, scattered over the ring
-    if(!q.done[p]&&A.l>-84){q.done[p]=1;for(let i=0;i<2;i++){const T=rand(.85,1.1),o=this.spot(h),x1=o.x,z1=o.z;if(this.friend(x1,z1,7))continue;const w=(i?1:-1)*4.2,x0=q.x-Math.sin(h)*w,z0=q.z+Math.cos(h)*w,y0=q.y-.9;g.shoot(g.player,ROCKET,x0,y0,(x1-x0)/T,(g.ter.at(x1,z1)+.3-y0+.5*G*ROCKET.g*T*T)/T,z0,(z1-z0)/T);}g.sfx.rocket(q.x,q.z);}}
+    if(!q.done[p]&&A.l>-84){q.done[p]=1;for(let i=0;i<2;i++){const T=rand(.85,1.1),o=(p===1&&this.hunt(q,T,2.4))||this.spot(h),x1=o.x+(p===1&&i?rand(-3,3):0),z1=o.z+(p===1&&i?rand(-3,3):0);if(this.friend(x1,z1,7))continue;const w=(i?1:-1)*4.2,x0=q.x-Math.sin(h)*w,z0=q.z+Math.cos(h)*w,y0=q.y-.9;g.shoot(g.player,ROCKET,x0,y0,(x1-x0)/T,(g.ter.at(x1,z1)+.3-y0+.5*G*ROCKET.g*T*T)/T,z0,(z1-z0)/T);}g.sfx.rocket(q.x,q.z);}}
   // Enemy bombers in the air are fair game on the way through.
   dogs(q,dt){const g=this.g;for(const r of g.raids||[])if(r.foe)for(const b of r.planes)if(!b.dead&&Math.hypot(b.x-q.x,b.y-q.y,b.z-q.z)<75&&Math.random()<dt*12){g.tracers.push({x0:q.x,y0:q.y,z0:q.z,x1:b.x+rand(-1,1),y1:b.y,z1:b.z+rand(-1,1),l:0});g.sfx.mg(q.x,q.z);b.hp-=3;return;}}
 }
 // The mark on the ground while you choose, and a tag over the planes on their way.
 export function airView({g,h2,W,H,pt,label}){const F='"Saira Semi Condensed",sans-serif',small=Math.min(W,H)<500,INK='rgba(20,16,12,.65)';
   for(const s of g.sorties||[]){const q=s.planes.find(q=>q.x!==undefined&&q.m.parent);if(!q)continue;const e=pt(q.x,q.y+3.4,q.z);if(!e[2]&&e[0]>0&&e[0]<W&&e[1]>60)label(s.name,e[0],e[1],13,'#6fe3ff',F);}
-  const m=g.mk;if(!m)return;const K=KINDS[m.kind],R=K.R,col=m.near?'#ff4a24':m.n?'#ffb43c':'#fff',y=(x,z)=>Math.max(g.ter.at(x,z),g.map.water?.y??-99)+.25;h2.textAlign='center';h2.lineJoin=h2.lineCap='round';
+}
+// The target map: the field from straight above, with everyone your side can see on it, and the ring the planes will hit.
+export function markView({g,h2,W,H,pt,label}){const F='"Saira Semi Condensed",sans-serif',small=Math.min(W,H)<500,INK='rgba(20,16,12,.65)',m=g.mk;const K=KINDS[m.kind],R=K.R,col=m.near?'#ff4a24':m.n?'#ffb43c':'#fff',y=(x,z)=>Math.max(g.ter.at(x,z),g.map.water?.y??-99)+.25;h2.textAlign='center';h2.lineJoin=h2.lineCap='round';
   const loop=r=>{h2.beginPath();let pen=false;for(let i=0;i<=40;i++){const a=i/40*TAU,X=m.x+Math.cos(a)*r,Z=m.z+Math.sin(a)*r,q=pt(X,y(X,Z),Z);if(q[2]){pen=false;continue;}pen?h2.lineTo(q[0],q[1]):h2.moveTo(q[0],q[1]);pen=true;}};
   loop(R);h2.fillStyle=col;h2.globalAlpha=.13;h2.fill();h2.globalAlpha=1;for(const[c,w]of[[INK,5.5],[col,2.6]]){h2.strokeStyle=c;h2.lineWidth=w;loop(R);h2.stroke();h2.setLineDash([9,8]);h2.lineDashOffset=-m.t*26;loop(R*.55);h2.stroke();h2.setLineDash([]);}
   const c=pt(m.x,y(m.x,m.z),m.z);if(!c[2])for(const[s,w]of[[INK,5],[col,2.4]]){h2.strokeStyle=s;h2.lineWidth=w;h2.beginPath();for(const a of[0,1,2,3]){const X=m.x+Math.cos(a*PI/2)*R,Z=m.z+Math.sin(a*PI/2)*R,X2=m.x+Math.cos(a*PI/2)*R*.72,Z2=m.z+Math.sin(a*PI/2)*R*.72,p=pt(X,y(X,Z),Z),q=pt(X2,y(X2,Z2),Z2);if(p[2]||q[2])continue;h2.moveTo(p[0],p[1]);h2.lineTo(q[0],q[1]);}h2.stroke();}
-  const ty=H*(g.top?.15:small?.27:.24);label(m.near?'Too close to our own tanks':m.n?`${K.long}: ${m.n} in the ring`:`${K.long}: mark the area`,W/2,ty,small?17:22,col,F);label(g.ctl.touch?'Tap Fire to mark it, Cancel to call it off':'Click or V marks it, B calls it off',W/2,ty+(small?19:25),small?13:16,'#fff',F);}
+  const gnd=(x,z)=>pt(x,y(x,z),z),dot=(q,r,c)=>{h2.beginPath();h2.arc(q[0],q[1],r,0,TAU);h2.fillStyle=INK;h2.fill();h2.beginPath();h2.arc(q[0],q[1],r-2,0,TAU);h2.fillStyle=c;h2.fill();};
+  const p=g.player,in_=u=>Math.hypot(u.x-m.x,u.z-m.z)<R+2;for(const u of g.units){if(u.dead||u.foe&&!u.seen&&!u.pier&&!in_(u))continue;const q=gnd(u.x,u.z);if(q[2]||q[0]<8||q[0]>W-8||q[1]<8||q[1]>H-8)continue;
+    if(u===p){const a=gnd(u.x+Math.cos(u.h)*5,u.z+Math.sin(u.h)*5),t=Math.atan2(a[1]-q[1],a[0]-q[0]);h2.save();h2.translate(q[0],q[1]);h2.rotate(t);h2.beginPath();h2.moveTo(14,0);h2.lineTo(-9,-9);h2.lineTo(-5,0);h2.lineTo(-9,9);h2.closePath();h2.fillStyle='#6fe3ff';h2.strokeStyle=INK;h2.lineWidth=4;h2.stroke();h2.fill();h2.restore();label('You',q[0],q[1]+27,small?12:14,'#6fe3ff',F);continue;}
+    dot(q,u.foe?8:7,u.foe?(in_(u)?'#ff4a24':'#ff9a78'):'#6fe3ff');if(u.foe&&(in_(u)||!small))label(u.name||'Enemy',q[0],q[1]-13,small?11:13,in_(u)?'#ffd0c0':'#ffe8de',F);}
+  for(const u of g.men||[])if(!u.dead&&(!u.foe||u.seen||in_(u))){const q=gnd(u.x,u.z);if(!q[2])dot(q,4,u.foe?'#ff9a78':'#6fe3ff');}
+  if(g.cp&&!g.cp.done){const q=gnd(g.cp.x,g.cp.z);if(!q[2])label(g.cp.name||'Checkpoint',q[0],q[1],small?11:13,'#8ff0b0',F);}
+  const top=small?28:46,t=g.ctl.touch;h2.fillStyle='rgba(20,17,13,.62)';const w=Math.min(W-20,small?330:560);h2.fillRect(W/2-w/2,top-(small?20:32),w,small?46:70);
+  label(m.near?'Too close to our own tanks':m.n?`${K.long}: ${m.n} in the ring`:`${K.long}: choose the target`,W/2,top,small?17:24,m.near||m.n?col:'#fff',F);label(t?'Tap or drag the ring, then Send':'Move the mouse to place the ring. Click to send, B to cancel',W/2,top+(small?18:27),small?13:16,'#fff',F);}

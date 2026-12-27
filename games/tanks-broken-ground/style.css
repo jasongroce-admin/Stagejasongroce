@@ -293,5 +293,20 @@ body.soft[data-s="play"]:not(.picking) #hud{cursor:none}
 @media(max-height:480px){.row #gonow{min-height:38px;height:38px;padding:0 10px;font-size:14px;white-space:nowrap}}
 #gonow[hidden]{display:none}
 
+/* Views: a label with its key over the buttons, and a row of all four that shows after every change */
+#vlab{display:none;margin:0;text-align:center;font-weight:700;font-size:14px;line-height:1.2;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.95)}#vlab kbd,#vstrip p kbd{margin-left:6px}
+@media (hover:hover) and (pointer:fine) and (min-height:481px){#vlab{display:block}}
+#vstrip{position:fixed;z-index:6;left:50%;bottom:27%;transform:translate(-50%,8px);display:flex;align-items:center;gap:5px;padding:7px;border-radius:5px;background:rgba(20,17,13,.72);opacity:0;visibility:hidden;transition:opacity .15s,transform .15s,visibility .15s;pointer-events:none}#vstrip.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#vstrip p{margin:0 8px;color:#fff;font-weight:700;font-size:17px;white-space:nowrap}#vstrip button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:96px;height:62px;min-height:0;padding:4px;font-size:14px;background:rgba(239,236,226,.86)}#vstrip button[aria-pressed=true]{background:var(--red);color:#fff}#vstrip svg{width:24px;height:24px}#vstrip button kbd{position:absolute;top:3px;right:4px}
+@media not ((hover:hover) and (pointer:fine)){#vstrip.on{pointer-events:auto}#vstrip kbd,#vstrip p{display:none}#vstrip button{width:78px}}
+@media(max-width:400px){#vstrip button{width:72px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){#vstrip{transition:none}}
+body.picking #vstrip,.editing #vstrip,[data-bs="1"] #vstrip,[data-mk="1"] #vstrip,body:not([data-s=play]) #vstrip{display:none}
+/* The target map */
+[data-mk="1"] #top,[data-mk="1"] #front,[data-mk="1"] #views,[data-mk="1"] #mid,[data-mk="1"] #hint,[data-mk="1"] #pop,[data-mk="1"] #frame,[data-mk="1"] #shtab,[data-mk="1"] #scope,[data-mk="1"] #mgb,[data-mk="1"] #fixb,[data-mk="1"] #fire2,[data-mk="1"] #gun,[data-mk="1"] #wnd{visibility:hidden!important}
+[data-mk="1"] #over{cursor:none}
+@media not ((hover:hover) and (pointer:fine)){@media(max-width:620px) and (min-height:481px){#hint{left:12px;right:66px;top:170px;max-width:none}}}
+#views #vlab kbd{position:static;transform:none}
+
 /* Link back to the Games page, on the menu only */
 #home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {strip,box,cylX,cylY,cylZ,ball,tube} from './vehicles.js';
-import {build} from './fleet.js';
+import {raw} from './fleet.js';
 import {NOISE,BUMP,clamp,rand,seeded} from './core.js';
 const PI=Math.PI,C=h=>new THREE.Color(h);
 const WOOD=C(0x6d5a43),DARK=C(0x46382a),PALE=C(0x94836a),BAG=C(0x8c7c5a),IRON=C(0x3a3632),RUST=C(0x5c3c28),STRAW=C(0xb09448),PAINT=C(0x4a5238),WHITE=C(0xc9c4b4),STONE=C(0x8d8a82),BRASS=C(0x9a7a3c);
@@ -36,7 +36,7 @@ const KIND={
   grave:{g:()=>weld([[PALE,[box(.07,1,.05,0,.45,0),box(.5,.07,.05,0,.7,0)]],[PAINT,[ball(.15,0,.99,0,1,.75,1.1,8)]]]),far:50,fate:'tip',r:.2,n:40},
   brazier:{g:()=>weld([[RUST,[cylY(.26,.22,.55,0,.1,0,10)]],[DARK,[box(.5,.06,.06,0,.66,0,.3),box(.5,.06,.06,0,.68,.05,-.2,1)]]]),far:45,fate:'fly',r:.3,n:10}};
 // A burnt-out tank, boiled down to one shape with rusty paint.
-function hulk(kind,mark){const v=build(new THREE.MeshStandardMaterial(),kind,mark),G=[],c=new THREE.Color(),r=seeded(kind.length*7);v.turret&&(v.turret.rotation.y=.7);v.barrel&&(v.barrel.rotation.z=-.16);v.g.updateMatrixWorld(true);const m4=new THREE.Matrix4();
+function hulk(kind,mark){const v=raw(new THREE.MeshStandardMaterial(),kind,mark),G=[],c=new THREE.Color(),r=seeded(kind.length*7);v.turret&&(v.turret.rotation.y=.7);v.barrel&&(v.barrel.rotation.z=-.16);v.g.updateMatrixWorld(true);const m4=new THREE.Matrix4();
   v.g.traverse(o=>{if(!o.isMesh||o.userData.man)return;for(let p=o;p;p=p.parent)if(p===v.crew)return;const n=o.isInstancedMesh?o.count:1;for(let i=0;i<n;i++){const g=strip(o.geometry.clone());for(const k in g.attributes)if(k!=='position'&&k!=='normal')g.deleteAttribute(k);if(o.isInstancedMesh){o.getMatrixAt(i,m4);g.applyMatrix4(m4);}g.applyMatrix4(o.matrixWorld);const N=g.attributes.position.count;if(N>9000)continue;const a=new Float32Array(N*3),k=r();c.set(k<.45?0x3a2a20:k<.8?0x2a2724:0x57402e).multiplyScalar(.8+r()*.5);for(let j=0;j<N;j++)c.toArray(a,j*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));G.push(g);}});v.dispose?.();
   const g=mergeGeometries(G);return g;}
 // ---- what stands where ----
