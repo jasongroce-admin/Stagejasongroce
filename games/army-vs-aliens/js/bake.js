@@ -126,7 +126,7 @@ export function armyHuman(type, team) {
 }
 
 // ---------- vehicles ----------
-function vehicle(type, team) {
+export function vehicle(type, team) {
   const root = new THREE.Group(), T = TEAM[team].main, D = TEAM[team].dark, body = piv(root), parts = { root, body, kind: 'vehicle', wheels: [], turret: null };
   const tan = 0x8a8460, ol = 0x5a6440, gr = 0x2a2a2a;
   if (type === 'jeep') {
@@ -159,7 +159,7 @@ function vehicle(type, team) {
 
 // ---------- aliens ----------
 const AP = 0x7a3a9a, AL = 0xb070d0, AG = 0x8ae040, BONE = 0xd8d0b8;
-function alien(type, team) {
+export function alien(type, team) {
   const root = new THREE.Group(), T = TEAM[team].main, body = piv(root), p = { root, body, kind: 'alien', legs: [], arms: [], type };
   const eye = (g, x, y, z, r = 0.04, c = 0xff3030) => sph(g, r, c, x, y, z, 1, 1, 1, true);
   if (type === 'drone') { // small floating beetle
@@ -215,7 +215,7 @@ function alien(type, team) {
 
 // ---------- posing ----------
 // anim: 'idle' | 'walk' | 'shoot' | 'work' | 'die'. f: frame index within the anim.
-function pose(m, type, anim, f, n) {
+export function pose(m, type, anim, f, n) {
   const t = n > 1 ? f / n : 0, ph = t * Math.PI * 2;
   if (m.kind === 'human') {
     const [L, Rr] = m.legs, [aL, aR] = m.arms; m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.torso.rotation.set(0, 0, 0); m.neck.rotation.set(0, 0, 0);
@@ -298,7 +298,7 @@ function sheet(model, typeKey, cw, ch, ax, ay, opts = {}) {
 
 // ---------- buildings ----------
 // built at the origin with the footprint spanning [0,size] on x and z
-function building(type, team, size) {
+export function building(type, team, size) {
   const root = new THREE.Group(), T = TEAM[team].main, c = size / 2, g = piv(root, c, 0, c);
   const conc = 0xa8a294, conc2 = 0x8a8476, ol = 0x5a6440, tan = 0x9a8a64, steel = 0x7a8088, roof = 0x5a5e50, glass = 0x7ab0d0;
   const flag = (x, y, z) => { cyl(g, 0.025, 0.025, 1.4, 0x5a5a5a, x, y + 0.7, z); box(g, 0.45, 0.28, 0.02, T, x + 0.24, y + 1.25, z); };
@@ -373,7 +373,7 @@ function building(type, team, size) {
 }
 
 // construction look: a frame of scaffolding (army) or a growing cocoon (aliens)
-function site(side, size) {
+export function site(side, size) {
   const root = new THREE.Group(), g = piv(root, size / 2, 0, size / 2), h = 0.9;
   if (side === 'army') { box(g, size * 0.9, 0.06, size * 0.9, 0x8a7a5a, 0, 0.03, 0); for (let i = 0; i <= 2; i++) for (let j = 0; j <= 2; j++) if (i !== 1 || j !== 1) cyl(g, 0.04, 0.04, h, 0x8a8a90, (i - 1) * size * 0.4, h / 2, (j - 1) * size * 0.4, 0, 0, 0, 6);
     for (const z of [-0.4, 0.4]) box(g, size * 0.82, 0.05, 0.05, 0x8a8a90, 0, h * 0.7, z * size); for (let i = 0; i < 3; i++) box(g, 0.5, 0.3, 0.3, 0x8a6a3a, -size * 0.3 + i * 0.55, 0.15, size * 0.35); box(g, 0.6, 0.06, 0.35, 0xf0c020, size * 0.2, 0.06, -size * 0.2); }
@@ -382,7 +382,7 @@ function site(side, size) {
 }
 
 // ---------- resources and scenery ----------
-function tree(kind, v) {
+export function tree(kind, v) {
   const root = new THREE.Group(), g = piv(root, 0.5, 0, 0.5), sc = 0.85 + (v % 3) * 0.1;
   cyl(g, 0.07 * sc, 0.1 * sc, 0.6 * sc, 0x5a3a22, 0, 0.3 * sc, 0);
   if (kind === 'pine') { const c = [0x2e5a2e, 0x3a6a34, 0x2a4e2a][v % 3]; for (let i = 0; i < 3; i++) cone(g, (0.48 - i * 0.12) * sc, 0.6 * sc, c, 0, (0.55 + i * 0.35) * sc, 0, 0, 0, 0, 7); }
@@ -391,15 +391,15 @@ function tree(kind, v) {
   else if (kind === 'stump') { /* trunk only */ g.children[0].scale.set(1.4, 0.35, 1.4); g.children[0].position.y = 0.1; }
   return { root };
 }
-function oil(v) { const root = new THREE.Group(), g = piv(root, 1, 0, 1);
+export function oil(v) { const root = new THREE.Group(), g = piv(root, 1, 0, 1);
   sph(g, 0.85, 0x1a1a1a, 0, 0.02, 0, 1, 0.05, 0.8); box(g, 0.9, 0.12, 0.5, 0x5a5a5a, 0, 0.06, -0.1); for (const sd of [-1, 1]) box(g, 0.08, 0.9, 0.08, 0x7a7a7a, sd * 0.25, 0.5, -0.1, 0, 0, sd * 0.15);
   const beam = piv(g, 0, 0.95, -0.1); beam.rotation.x = -0.25 + v * 0.5; box(beam, 0.1, 0.12, 1.4, 0x3a5a8a, 0, 0, 0); box(beam, 0.16, 0.4, 0.12, 0x3a5a8a, 0, -0.15, 0.7); box(beam, 0.3, 0.2, 0.3, 0x6a6a6a, 0, -0.05, -0.65);
   cyl(g, 0.04, 0.04, 0.7 - v * 0.2, 0x8a8a8a, 0, 0.4, 0.6); return { root }; }
-function crystal(v) { const root = new THREE.Group(), g = piv(root, 1, 0, 1);
+export function crystal(v) { const root = new THREE.Group(), g = piv(root, 1, 0, 1);
   sph(g, 0.8, 0x5a5a6a, 0, 0.05, 0, 1, 0.12, 0.9); const C = [0x40d8ff, 0x70f0ff, 0x30b0e0];
   for (let i = 0; i < 7; i++) { const a = i * 0.9 + v, r = i ? 0.4 + (i % 3) * 0.12 : 0, h = (i ? 0.5 + (i % 2) * 0.3 : 1.2) * (1 - v * 0.15); cone(g, 0.13 + (i ? 0 : 0.06), h, C[i % 3], Math.cos(a) * r, h / 2, Math.sin(a) * r, Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35, 5, true); }
   return { root }; }
-function rock(v) { const root = new THREE.Group(), g = piv(root, 0.5, 0, 0.5); const m = sph(g, 0.35 + (v % 2) * 0.1, 0x8a8478, 0, 0.12, 0, 1.2, 0.6, 1); m.rotation.y = v; sph(g, 0.18, 0x9a9488, 0.2, 0.1, 0.15, 1, 0.6, 1); return { root }; }
+export function rock(v) { const root = new THREE.Group(), g = piv(root, 0.5, 0, 0.5); const m = sph(g, 0.35 + (v % 2) * 0.1, 0x8a8478, 0, 0.12, 0, 1.2, 0.6, 1); m.rotation.y = v; sph(g, 0.18, 0x9a9488, 0.2, 0.1, 0.15, 1, 0.6, 1); return { root }; }
 
 // one static image (no facings) for a building, resource or prop
 function still(model, wTiles, hRise, pad = 6) {
@@ -412,9 +412,9 @@ function still(model, wTiles, hRise, pad = 6) {
 
 // ---------- public: bake everything a battle needs ----------
 const SIZES = { human: [72, 96, 36, 80], big: [176, 160, 88, 104], air: [172, 196, 86, 154] };
-export async function bakeAll(UNITS, BUILDINGS, sides, onProgress) {
+export async function bakeAll(UNITS, BUILDINGS, sides, onProgress, lite) {
   setup(); const out = { units: {}, bldg: {}, site: {}, props: {} }; const jobs = [];
-  for (const team of ['p', 'e']) { const fac = sides[team];
+  for (const team of lite ? ['p'] : ['p', 'e']) { const fac = sides[team];
     for (const [k, u] of Object.entries(UNITS)) if (u.side === fac) jobs.push(() => {
       let m, sz;
       if (u.side === 'army' && !u.vehicle && !u.air) { m = armyHuman(k, team); sz = SIZES.human; }
@@ -422,15 +422,16 @@ export async function bakeAll(UNITS, BUILDINGS, sides, onProgress) {
       else { m = alien(k, team); sz = u.air ? SIZES.air : u.big ? SIZES.big : SIZES.human; }
       if (m.turret) m.turret.userData.z0 = m.turret.position.z;
       const big = sz !== SIZES.human, anims = [['idle', 1], ['walk', big && m.kind !== 'alien' ? 2 : 4], ['shoot', 2]]; if (u.worker) anims.push(['work', 2]); anims.push(['die', big ? 2 : 3]);
-      out.units[team + ':' + k] = sheet(m, k, sz[0], sz[1], sz[2], sz[3], { anims }); dispose(m.root); });
+      out.units[team + ':' + k] = sheet(m, k, sz[0], sz[1], sz[2], sz[3], lite ? { anims: [['idle', 1]], dirs: 1 } : { anims }); dispose(m.root); });
     for (const [k, b] of Object.entries(BUILDINGS)) if (b.side === fac) jobs.push(() => { const m = building(k, team, b.size); out.bldg[team + ':' + k] = still(m, b.size, 3.6); dispose(m.root); });
-    for (const s of [1, 2, 3, 4]) jobs.push(() => { const m = site(fac, s); out.site[team + ':' + s] = still(m, s, 3.6); dispose(m.root); });
+    if (!lite) for (const s of [1, 2, 3, 4]) jobs.push(() => { const m = site(fac, s); out.site[team + ':' + s] = still(m, s, 3.6); dispose(m.root); });
   }
-  const P = out.props;
+  const P = out.props; if (lite) jobs.length = jobs.length; else {
   jobs.push(() => { P.tree = []; for (const k of ['pine', 'oak']) for (let v = 0; v < 3; v++) { const m = tree(k, v); P.tree.push(still(m, 1, 2)); dispose(m.root); } P.dead = []; for (let v = 0; v < 2; v++) { const m = tree('dead', v); P.dead.push(still(m, 1, 2)); dispose(m.root); } const s = tree('stump', 0); P.stump = still(s, 1, 1); dispose(s.root); });
   jobs.push(() => { P.oil = []; for (let v = 0; v < 4; v++) { const m = oil(v / 3); P.oil.push(still(m, 2, 2)); dispose(m.root); } });
   jobs.push(() => { P.crystal = []; for (let v = 0; v < 3; v++) { const m = crystal(v / 2); P.crystal.push(still(m, 2, 2)); dispose(m.root); } });
   jobs.push(() => { P.rock = []; for (let v = 0; v < 3; v++) { const m = rock(v); P.rock.push(still(m, 1, 1)); dispose(m.root); } });
+  }
   for (let i = 0; i < jobs.length; i++) { jobs[i](); onProgress?.((i + 1) / jobs.length); if (i % 3 === 2) await new Promise(r => setTimeout(r, 0)); }
   return out;
 }

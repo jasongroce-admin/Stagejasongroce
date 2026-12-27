@@ -2,7 +2,8 @@
 import { SIDES, CAMPAIGN, UNITS, BUILDINGS } from './data.js';
 import { bakeAll, portrait } from './bake.js';
 import { Game } from './game.js';
-import { Renderer } from './render.js';
+import { Renderer } from './render3d.js';
+import { icons } from './render.js';
 import { UI } from './ui.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
@@ -23,10 +24,10 @@ function campaign(side) { st.side = side; const P = prog(), list = CAMPAIGN[side
 function brief(i) { st.level = i; const L = CAMPAIGN[st.side][i]; show('brief'); $('briefTitle').textContent = `${i + 1}. ${L.name}`; $('briefPlace').textContent = L.place; $('briefText').innerHTML = L.story.map(s => `<p>${s}</p>`).join('');
   $('briefGoal').textContent = L.goal === 'survive' ? `Goal: hold out for ${L.time / 60} minutes.` : L.goal === 'kill' ? `Goal: destroy the enemy ${BUILDINGS[L.target].name}.` : 'Goal: destroy every enemy building.'; }
 async function start() { show('loading'); $('loadBar').style.width = '0%'; const L = CAMPAIGN[st.side][st.level]; const sides = { p: st.side, e: st.side === 'army' ? 'aliens' : 'army' };
-  const art = await bakeAll(UNITS, BUILDINGS, sides, k => $('loadBar').style.width = Math.round(k * 100) + '%');
+  const art = await bakeAll(UNITS, BUILDINGS, sides, k => $('loadBar').style.width = Math.round(k * 80) + '%', true); art.icons = icons();
   const seed = 101 + st.level * 17 + (st.side === 'aliens' ? 5 : 0); const g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + st.diff - 1)) }, seed, diff: st.diff });
   show('hud'); const cv = $('view'); const size = () => ({ w: innerWidth, h: innerHeight - $('top').offsetHeight - $('panel').offsetHeight });
-  const r = new Renderer(cv, g, art); r.zoom = innerWidth > 2400 ? 2 : 1; r.resize(size().w, size().h);
+  const r = new Renderer(cv, g, art, $('ov')); r.resize(size().w, size().h);
   const hall = g.bldgs('p').find(b => b.d.hall); r.center(hall ? hall.x + hall.d.size / 2 : g.map.pBase.x, hall ? hall.y + hall.d.size / 2 + 2 : g.map.pBase.y);
   const ui = new UI(g, r, art, { w: () => size().w, h: () => size().h, pause: () => pause(true) });
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; window.AVA = battle;
