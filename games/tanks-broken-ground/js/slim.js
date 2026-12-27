@@ -12,6 +12,10 @@ const flat=std();flat.onBeforeCompile=s=>{s.vertexShader='attribute vec2 aRM;var
 // Uniform cloth in any colour: the same weave as the single-colour kind in people.js.
 const cloth=std();cloth.roughness=.97;cloth.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.vertexShader='attribute vec3 aC2;varying vec3 vO,vC2;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vC2=aC2;');
   s.fragmentShader='varying vec3 vO,vC2;uniform sampler2D uN;float cB;'+BUMP+'\n'+s.fragmentShader.replace('#include <color_fragment>','vec2 u=vec2(vO.x+vO.z,vO.y);vec4 f=texture2D(uN,u*vec2(1.6,1.3)),w=texture2D(uN,u*6.);cB=f.r*.016+f.b*.01+w.a*.002;diffuseColor.rgb=mix(vColor.rgb,vC2,smoothstep(.35,.65,f.g))*(.74+.36*f.r+.16*w.g);').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,cB,1.);');};
+// The same material for parts drawn many times over. Sharing one between both kinds makes the renderer set it up again
+// for every single part.
+const twin=new WeakMap();
+export function many(m){let q=twin.get(m);if(!q){q=m.clone();q.onBeforeCompile=m.onBeforeCompile;q.customProgramCacheKey=()=>m.customProgramCacheKey()+'*';q.userData.one=1;twin.set(m,q);twin.set(q,q);}return q;}
 const shade=new THREE.MeshBasicMaterial(),PLAIN=THREE.Material.prototype.onBeforeCompile;
 const kindOf=m=>m.userData.c2!==undefined?cloth:m.type==='MeshStandardMaterial'&&m.onBeforeCompile===PLAIN&&!m.map&&!m.transparent&&!m.vertexColors&&m.side===THREE.FrontSide&&!m.emissive.getHex()?flat:m;
 const fill=(n,k,v)=>{const a=new Float32Array(n*k);for(let i=0;i<n;i++)for(let j=0;j<k;j++)a[i*k+j]=v[j];return new THREE.BufferAttribute(a,k);};
@@ -25,7 +29,8 @@ export function slim(v){if(!v.g||!v.meshes)return v;
   const pin=new Set();for(const k in v)if(k!=='meshes'&&k!=='g')for(const q of Array.isArray(v[k])?v[k]:[v[k]])if(q?.isMesh)pin.add(q);
   // Wheels: metal, hub and tyre of one set turn together.
   if(v.wh){const by=new Map();for(const w of v.wh){const k=kindOf(w.im.material),L=by.get(w.list)||by.set(w.list,new Map()).get(w.list);(L.get(k)||L.set(k,[]).get(k)).push(w);}
-    for(const L of by.values())for(const[k,ws]of L)if(ws.length>1&&ws.every(w=>w.im.count===ws[0].im.count&&w.zs===ws[0].zs&&w.r===ws[0].r)){const a=ws[0].im,im=new THREE.InstancedMesh(weld(ws.map(w=>bake(w.im,k))),k,a.count);im.instanceMatrix.copy(a.instanceMatrix);im.position.copy(a.position);im.rotation.copy(a.rotation);im.scale.copy(a.scale);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;a.parent.add(im);for(const w of ws)w.im.parent.remove(w.im);v.wh=v.wh.filter(w=>!ws.includes(w));v.wh.push({...ws[0],im});}}
+    for(const L of by.values())for(const[k,ws]of L)if(ws.length>1&&ws.every(w=>w.im.count===ws[0].im.count&&w.zs===ws[0].zs&&w.r===ws[0].r)){const a=ws[0].im,im=new THREE.InstancedMesh(weld(ws.map(w=>bake(w.im,k))),many(k),a.count);im.instanceMatrix.copy(a.instanceMatrix);im.position.copy(a.position);im.rotation.copy(a.rotation);im.scale.copy(a.scale);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;a.parent.add(im);for(const w of ws)w.im.parent.remove(w.im);v.wh=v.wh.filter(w=>!ws.includes(w));v.wh.push({...ws[0],im});}}
+  v.g.traverse(o=>{if(o.isInstancedMesh)o.material=many(o.material);});
   const spots=[];v.g.traverse(o=>{if(!o.isMesh&&o.children.some(c=>c.isMesh))spots.push(o);});
   for(const G of spots){const sets=new Map(),dark={0:[],1:[]};
     for(const o of[...G.children]){if(!o.isMesh||!o.castShadow||!o.visible)continue;const man=o.userData.man?1:0;

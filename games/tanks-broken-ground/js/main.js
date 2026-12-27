@@ -27,7 +27,7 @@ const sky=new Sky(renderer,scene),water=new Water(scene),weather=new Weather(sce
 let W=1,H=1,D=1;
 // How much detail to draw. Each step down costs a little sharpness and buys a lot of speed. px: most picture points to
 // fill, k: share of the screen's own sharpness, aa: edge smoothing, q: shading and light shafts, fx: smoke puffs.
-const GRADES=[{px:2.3e6,k:1,aa:4,q:2,fx:1,grass:1,sh:2},{px:1.7e6,k:.9,aa:4,q:1,fx:.75,grass:.8,sh:2},{px:1.15e6,k:.8,aa:2,q:1,fx:.55,grass:.6,sh:2},{px:.8e6,k:.66,aa:2,q:0,fx:.4,grass:.42,sh:3}];
+const GRADES=[{px:2.3e6,k:1,aa:4,q:2,fx:1,grass:1,sh:1},{px:1.7e6,k:.9,aa:4,q:1,fx:.75,grass:.8,sh:2},{px:1.15e6,k:.8,aa:2,q:1,fx:.55,grass:.6,sh:2},{px:.8e6,k:.66,aa:2,q:0,fx:.4,grass:.42,sh:3}];
 let grade=clamp(save.gfx==='smooth'?3:save.gfx==='full'?0:save.grade??(low?1:0),0,3)|0;
 function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);const Q=GRADES[grade],k=Math.min(Math.min(D,1.5)*(low?.85:1)*Q.k,Math.sqrt(Q.px/(W*H)));renderer.setPixelRatio(1);renderer.setSize(Math.max(2,W*k|0),Math.max(2,H*k|0),false);post.size(Math.max(2,W*k|0),Math.max(2,H*k|0));{const d=D=Math.min(D,grade>1?1.25:1.75);hud.width=W*d;hud.height=H*d;}cam.aspect=W/H;cam.updateProjectionMatrix();layout();}
 function layout(){document.body.dataset.v='chase';document.body.dataset.view=save.view;const h=$('bottom').offsetHeight,on=document.body.dataset.ck==='1';game.lift=(h||.2*H)/H;game.fit(W/H,on?(Math.min(W,H)<500?18:60)/W:0);const sm=Math.min(W,H)<500;if(on&&h)drawFrame($('frame'),W,H,D,W<H?156:sm?22:142);}
@@ -101,7 +101,7 @@ $('mode').addEventListener('click',e=>{if(e.target.dataset.v&&!busy){endless=e.t
 $('cam').addEventListener('click',e=>{if(e.target.dataset.v){view(+e.target.dataset.v);store();cards();}});
 $('arms').addEventListener('click',e=>{if(e.target.dataset.v){save.wild=e.target.dataset.v==='1';store();cards();}});
 $('level').addEventListener('click',e=>{if(e.target.dataset.v){save.level=+e.target.dataset.v;store();cards();}});
-function play(i=sel,fly=false){if(busy)return;if(game.bs)ui.bombsight(false);game.bs=null;sfx.prop(false);sel=i;sfx.start();busy=true;$('fade').classList.add('on');setTimeout(()=>{picker(false);setMap(MAPS[i]);game.begin(MAPS[i],endless,daily);document.body.dataset.s='play';show('');$('offer').hidden=true;layout();{const off=game.parade();fx.add({x:0,y:-50,z:0,vx:0,vy:0,vz:0,life:.1,s0:.1,c:[0,0,0],a:0,str:1});draw(.001);draw(.001);off();}const flying=fly&&game.brief();$('plan').hidden=!flying;ui.rack();$('fade').classList.remove('on');busy=false;$('hint').hidden=save.seen;$('turn').hidden=W>H;arrange();$('h3').textContent=coarse?'Left stick: forward, reverse and turn. Swipe the right side to aim. The sight sticks to an enemy when it passes over one. The green arrow leads to the next checkpoint. Red rings show where shells and bombs will land.':'W and S drive, A and D turn. Move the mouse to aim, left click fires. Shift zooms in, right click locks on and keeps the gun there while you drive, hold G for the machine gun. C changes the view. The green arrow leads to the next checkpoint.';if(flying)return;ui.toast(endless?'Survive':MAPS[i].tag);mouse.in=false;capture();strip(5000);},240);}
+function play(i=sel,fly=false){if(busy)return;if(game.bs)ui.bombsight(false);game.bs=null;sfx.prop(false);sel=i;sfx.start();busy=true;$('fade').classList.add('on');setTimeout(()=>{picker(false);regrade();setMap(MAPS[i]);game.begin(MAPS[i],endless,daily);document.body.dataset.s='play';show('');$('offer').hidden=true;layout();{const off=game.parade();fx.add({x:0,y:-50,z:0,vx:0,vy:0,vz:0,life:.1,s0:.1,c:[0,0,0],a:0,str:1});draw(.001);draw(.001);off();}const flying=fly&&game.brief();$('plan').hidden=!flying;ui.rack();$('fade').classList.remove('on');busy=false;$('hint').hidden=save.seen;$('turn').hidden=W>H;arrange();$('h3').textContent=coarse?'Left stick: forward, reverse and turn. Swipe the right side to aim. The sight sticks to an enemy when it passes over one. The green arrow leads to the next checkpoint. Red rings show where shells and bombs will land.':'W and S drive, A and D turn. Move the mouse to aim, left click fires. Shift zooms in, right click locks on and keeps the gun there while you drive, hold G for the machine gun. C changes the view. The green arrow leads to the next checkpoint.';if(flying)return;ui.toast(endless?'Survive':MAPS[i].tag);mouse.in=false;capture();strip(5000);},240);}
 function menu(){ui.offer(null);if(game.bs)ui.bombsight(false);game.bs=null;sfx.prop(false);document.body.dataset.s='menu';$('plan').hidden=true;show('menu');game.load(game.map);cards();}
 $('go').onclick=()=>play(sel,true);$('gonow').onclick=()=>play(sel);$('pnext').onclick=()=>game.next();$('pback').onclick=()=>game.next(-1);$('pgo').onclick=()=>game.deploy();$('again').onclick=()=>play();$('retry').onclick=()=>play();$('next').onclick=()=>play(Math.min(MAPS.length-1,sel+1),true);
 for(const b of document.querySelectorAll('[data-menu]'))b.onclick=menu;
@@ -114,7 +114,7 @@ $('snd').onclick=()=>{sfx.start();sfx.mute(!save.sound);store();cards();};
 function pause(v){if(v&&game.offer)return;if(v&&game.state==='play'){picker(false);game.state='pause';show('pause');}else if(!v&&game.state==='pause'){game.state='play';show('');capture();}}
 // ---- control settings ----
 let back='menu';for(const b of document.querySelectorAll('[data-opts]'))b.onclick=()=>{sfx.start();sfx.click();back=game.state==='pause'?'pause':'menu';$('omove').disabled=back==='menu';$('omove').textContent=back==='menu'?'In a battle':'Arrange';cards();show('opts');};
-const gfxName=()=>$('ogfx').textContent={auto:'Auto',smooth:'Smooth',full:'Full'}[save.gfx];$('ogfx').onclick=()=>{sfx.click();save.gfx={auto:'smooth',smooth:'full',full:'auto'}[save.gfx]||'auto';setGrade(save.gfx==='smooth'?3:save.gfx==='full'?0:save.grade??(low?1:0));store();gfxName();};gfxName();$('optx').onclick=()=>{show(back);if(back==='menu')cards();};for(const b of document.querySelectorAll('[data-opt]'))b.onclick=()=>{sfx.click();save[b.dataset.opt]=!save[b.dataset.opt];store();cards();};
+const gfxName=()=>$('ogfx').textContent={auto:'Auto',smooth:'Smooth',full:'Full'}[save.gfx];$('ogfx').onclick=()=>{sfx.click();save.gfx={auto:'smooth',smooth:'full',full:'auto'}[save.gfx]||'auto';if(save.gfx==='auto'){save.most=0;save.grade=null;}setGrade(save.gfx==='smooth'?3:save.gfx==='full'?0:save.grade??(low?1:0));store();gfxName();};gfxName();$('optx').onclick=()=>{show(back);if(back==='menu')cards();};for(const b of document.querySelectorAll('[data-opt]'))b.onclick=()=>{sfx.click();save[b.dataset.opt]=!save[b.dataset.opt];store();cards();};
 // Every touch button can be moved. Places are kept as shifts from where the layout puts them, for each way of holding the phone.
 const MOVE=['stick','fire2','firebtn','scope','mgb','strike','fixb','views','front','shtab','mid'],spot=()=>save.place[W>H?'l':'p'];
 function arrange(){if(!coarse)return;const P=spot();for(const id of MOVE){const s=$(id).style,q=P[id];s.translate=q?`${q[0]*W}px ${q[1]*H}px`:'';if(id!=='mid'&&id!=='views'&&id!=='front'){s.scale=save.btn===1?'':save.btn;s.opacity=save.fade===1?'':save.fade;}}airPlace();}
@@ -202,7 +202,7 @@ function dash(){const p=game.player;if(!p)return;if(save.cockpit)dials();const[t
   const b=$('rack').children[game.w];for(const c of $('rack').children)if(c.dataset.i)c.lastElementChild.style.transform='scaleY(0)';{const k=`scaleY(${clamp(game.reload/game.reloadMax||0)})`;if(game.reload>0)b.lastElementChild.style.transform=k;$('shtab').firstElementChild.style.transform=k;}const s=$('strike'),K=game.air,q=game.airReady,out=game.sorties.length>0;s.disabled=!q&&!game.mk||out;s.style.setProperty('--k',out?'0%':Math.min(1,game.charge/K.cost)*100+'%');{const v=[save.air,out,!!game.mk,...KINDS.map(k=>Math.floor(Math.min(1,game.charge/k.cost+1e-6)*20))].join();if(ui.airV!==v){ui.airV=v;ui.airKind();}}}
 arrange();
 // ---- loop ----
-let last=0,run=true,shade=0,pace=.0166;
+let last=0,run=true,shade=0,pace=.0166,owed=0;
 function tick(real){keyDrive(real);game.frame(real);if(toastT>0&&(toastT-=real)<=0)$('toast').classList.remove('on');}
 const LOOKDIR=new THREE.Vector3();
 // Where detail matters most: under the camera on the ground, or further along its view when it looks down from high up.
@@ -212,19 +212,28 @@ function draw(real){game.camera(cam,real,W/H);cam.updateMatrixWorld();eyeOf();co
   const u=post.out.uniforms;u.hurt.value=game.hurtK*.7;u.foc.value=clamp((1-game.ts)*1.25);u.ex.value=game.map.grade.ex*MOOD.ex*(game.bs?game.map.snow?.95:1.6:1)*(1+game.flash*2.6);u.tm.value=game.time%7;u.asp.value=W/H;{const sw=u.sw.value;for(const q of sw)q.w=0;let i=0;const rx=v3.set(1,0,0).transformDirection(cam.matrixWorld).clone();
     for(const w of fx.waves.slice(-4)){const a=pt(w.x,w.y,w.z);if(a[2])continue;const k=w.t/.85,rr=w.R*(1.1+w.t*30),b=pt(w.x+rx.x*rr,w.y+rx.y*rr,w.z+rx.z*rr),d=cam.position.distanceTo(v3.set(w.x,w.y,w.z));
       sw[i++].set(a[0]/W,1-a[1]/H,Math.hypot(b[0]-a[0],b[1]-a[1])/H,clamp(w.R/5,.4,2.2)*.011*(1-k)*(1-k)*clamp(70/d,.3,1.4));}}
-  renderer.shadowMap.needsUpdate=(shade=(shade+1)%GRADES[grade].sh)===0||real<.002;post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
+  renderer.shadowMap.needsUpdate=(shade=(shade+1)%(grade<3&&game.sorties.length?1:GRADES[grade].sh))===0||real<.002;post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
 function loop(t){requestAnimationFrame(loop);const real=Math.min(.1,(t-last)/1000||.016);last=t;if(!run||busy)return;
-  // Small wobbles in the time between frames are evened out, so movement stays smooth.
-  pace=Math.abs(real-pace)<.009?pace+(real-pace)*.15:real;tick(pace);draw(pace);
+  // Screens show frames at an even beat, but the time measured between them wobbles, and fast things such as planes show it.
+  // So each step follows the recent average, and whatever that leaves over is paid back a little at a time.
+  if(real>.09){pace=real;owed=0;}else{pace+=(real-pace)*.12;owed+=real-pace;}const step=clamp(pace+owed*.08,pace*.8,pace*1.2);owed-=step-pace;tick(step);draw(step);
   gauge(t,real);}
-// Watch the time between frames and pick the detail that keeps the game smooth. A single hitch does not count, only half
-// a second or more of slow frames. What it settles on is remembered, so the next battle starts right.
-const G={n:0,sum:0,rest:0,good:0,wait:25,ups:0};
-function setGrade(g){grade=clamp(g,0,3);const Q=GRADES[grade];post.quality=low?Math.min(1,Q.q):Q.q;if(post.rt.samples!==Q.aa){post.rt.samples=Q.aa;post.rt.dispose();}fx.cap=Math.round(fx.N*Q.fx);flora.thick=Q.grass;size();G.n=G.sum=G.good=0;G.rest=1;}
-function gauge(t,real){if(save.gfx!=='auto'||document.hidden)return;if((G.rest-=real)>0)return;if(real<.09){G.sum+=real;G.n++;}if(G.sum<.55)return;const f=G.sum/G.n;G.n=G.sum=0;
-  if(f>.0205&&grade<3){// Far too slow: take two steps at once
-    if(G.up){G.wait=Math.min(400,G.wait*3);G.up=false;}setGrade(grade+(f>.034?2:1));save.grade=grade;store();}
-  else if(f<.0176&&grade>0){if((G.good+=.55)>G.wait&&G.ups<3){G.ups++;G.up=true;setGrade(grade-1);save.grade=grade;store();}}else G.good=0;}
+// Watch the time between frames and pick the detail that keeps the game smooth. It only looks at the fight itself, and a
+// single hitch does not count. A level that proved too much is never tried again on this computer, because switching
+// back and forth is a stutter of its own. Choosing Auto again in the Controls menu starts afresh.
+const G={n:0,sum:0,slow:0,rest:0,bad:0,base:.0205,ease:0,fine:0};
+function setGrade(g){grade=clamp(g,0,3);const Q=GRADES[grade];post.quality=low?Math.min(1,Q.q):Q.q;if(post.rt.samples!==Q.aa){post.rt.samples=Q.aa;post.rt.dispose();}fx.cap=Math.round(fx.N*Q.fx);flora.thick=Q.grass;ter.shade(grade<2);size();G.n=G.sum=G.slow=G.bad=0;G.rest=1.2;}
+function gauge(t,real){if(document.hidden||game.state!=='play'||real>.25){G.n=G.sum=G.slow=0;return;}
+  const lim=Math.max(.0215,G.base*1.3);
+  // While frames run late, thin the smoke at once. That costs nothing to change.
+  G.ease=clamp(G.ease+(real>lim?.05:-.003));fx.cap=Math.round(fx.N*GRADES[grade].fx*(1-.55*G.ease));
+  if(save.gfx!=='auto'||(G.rest-=real)>0)return;G.n++;G.sum+=real;if(real>lim)G.slow++;if(G.sum<1)return;
+  const f=G.sum/G.n,k=G.slow/G.n;G.n=G.sum=G.slow=0;if(f>.005)G.base=Math.min(G.base,f);if(k<.03)G.fine++;
+  G.bad=k>.16?G.bad+(f>.03?2:1):Math.max(0,G.bad-.5);
+  // Changing the picture size takes a moment, so while planes are up it waits, unless things are really slow.
+  if(G.bad>=2&&grade<3&&(!game.sorties.length||f>.04)){save.most=grade+1;setGrade(grade+(f>.034?2:1));save.grade=grade;G.fine=0;store();}}
+// Between battles: if the last one ran without a hitch, try one level more, unless that one has failed before.
+function regrade(){if(save.gfx==='auto'&&G.fine>60&&grade>(save.most||0)){setGrade(grade-1);save.grade=grade;store();}G.fine=0;G.rest=3;}
 setGrade(grade);view(save.view);setMap(MAPS[0]);
 requestAnimationFrame(()=>setTimeout(()=>{game.load(MAPS[0]);document.body.dataset.s='menu';show('menu');cards();document.fonts?.ready.then(seeMap);$('load').hidden=true;requestAnimationFrame(loop);},30));
 window.BG={R:renderer,game,MAPS,world,ter,save,play,tick,draw,cam,fx,setMap,size,stop(){run=false;},go(){run=true;},ui,THREE};

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {NOISE,BUMP} from './core.js';
-import {slim} from './slim.js';
+import {slim,many} from './slim.js';
 const strip=g=>{g=g.index?g.toNonIndexed():g;for(const k in g.attributes)if(k!=='position'&&k!=='normal')g.deleteAttribute(k);return g;};
 const box=(w,h,d,x=0,y=0,z=0,rz=0,ry=0,rx=0)=>strip(new THREE.BoxGeometry(w,h,d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z));
 const cylX=(r1,r2,l,x=0,y=0,z=0,n=18)=>strip(new THREE.CylinderGeometry(r2,r1,l,n).rotateZ(-Math.PI/2).translate(x+l/2,y,z));
@@ -65,7 +65,7 @@ class Base{
     put(M(body),this.wmat||steel);if(!drive)put(M([strip(new THREE.LatheGeometry([[q-.01,-w/2],[r-.02,-w/2],[r,-w/2+.03],[r,w/2-.03],[r-.02,w/2],[q-.01,w/2]].map(a=>new THREE.Vector2(...a)),26).rotateX(Math.PI/2))]),rubber);this.roll(0);}
   roll(d){this.spin+=d;if(this.trk){const n=this.links,T=this.tab;let k=0;for(const z of this.zs)for(let i=0;i<n;i++){let u=((i/n-this.spin/this.len)%1+1)%1*400;const a=T[Math.floor(u)],b=T[(Math.floor(u)+3)%400];O.position.set(a.x,a.y,z);O.rotation.set(0,0,Math.atan2(b.y-a.y,b.x-a.x));O.scale.set(this.len/n/.3*.94,this.lh||1,this.lw||1);O.updateMatrix();this.trk.setMatrixAt(k++,O.matrix);}this.trk.instanceMatrix.needsUpdate=true;}
     for(const w of this.wh||[]){let k=0;for(const z of w.zs)for(const p of w.list){O.position.set(p[0],p[1],z);O.rotation.set(0,0,-this.spin/w.r);O.scale.setScalar(1);O.updateMatrix();w.im.setMatrixAt(k++,O.matrix);}w.im.instanceMatrix.needsUpdate=true;}}
-  burn(){if(this.crew)this.crew.visible=false;for(const m of this.meshes)if(m.userData.man)m.visible=false;else m.material=burnt;if(this.trk)this.trk.material=burnt;for(const w of this.wh||[])w.im.material=burnt;}
+  burn(){if(this.crew)this.crew.visible=false;for(const m of this.meshes)if(m.userData.man)m.visible=false;else m.material=burnt;if(this.trk)this.trk.material=many(burnt);for(const w of this.wh||[])w.im.material=many(burnt);}
   dispose(){this.g.parent?.remove(this.g);this.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}
   // A second vehicle of the same kind shares every bit of metal with the first and only keeps its own positions.
   copy(){const v=new Base(),m=new Map(),a=[],b=[];v.g=this.g.clone(true);this.g.traverse(o=>a.push(o));v.g.traverse(o=>b.push(o));a.forEach((o,i)=>m.set(o,b[i]));const f=x=>x&&x.isObject3D?m.get(x)||x:x;
@@ -105,7 +105,7 @@ function flak0(p){const v=new Base();v.add(v.g,p,[box(5,.22,.4,0,.24),box(.4,.22
 function attacker0(p,gull){const v=new Base();v.add(v.g,p,[cylX(.55,.62,2.6,.3,1.6),cylX(.18,.6,4.6,-4.3,1.7),cylX(.62,.4,.6,2.9,1.6),box(1.1,.08,3,-3.9,1.85),box(1.1,1.2,.08,-4,2.4)]);
   const w=(a,b,x0,x1,y0,y1)=>{const l=Math.hypot(b-a,y1-y0),q=Math.atan2(y1-y0,b-a);return[1,-1].map(s=>box(1.7,.13,l,.6,(y0+y1)/2,s*(a+b)/2,0,0,-s*q));};v.add(v.g,p,gull?[...w(.3,1.7,0,0,1.45,.85),...w(1.7,5.3,0,0,.85,1.5)]:w(.3,4.9,0,0,1.3,1.75));
   v.add(v.g,glass,[ball(.42,.3,2.15,0,2.1,.8,.85,14)]);v.add(v.g,steel,[...(gull?[-1.7,1.7].flatMap(z=>[box(.7,.9,.26,.7,.45,z),cylZ(.32,.16,.75,.05,z)]):[]),cylX(.12,.12,1,.6,.95,0),ball(.22,3.5,1.6,0)]);for(const s of[-1,1])badge(v,v.g,'cross',-2.2,1.75,.42,.22);
-  v.rotor=new THREE.Group();v.rotor.position.set(3.55,1.6,0);v.g.add(v.rotor);v.disc=new THREE.Mesh(new THREE.CircleGeometry(1.5,28).rotateY(Math.PI/2),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.28,side:2,depthWrite:false}));v.disc.position.copy(v.rotor.position);v.g.add(v.disc);v.add(v.rotor,steel,[box(.06,2.9,.2),box(.06,.2,2.9)]);v.tail=new THREE.Group();v.hl=3.4;v.ht=2.6;v.scale=1;v.g.scale.setScalar(1.15);return v;}
+  v.rotor=new THREE.Group();v.rotor.position.set(3.55,1.6,0);v.g.add(v.rotor);v.disc=new THREE.Mesh(new THREE.CircleGeometry(1.5,28).rotateY(Math.PI/2),new THREE.MeshBasicMaterial({color:0x222222,transparent:true,opacity:.28,side:2,forceSinglePass:true,depthWrite:false}));v.disc.position.copy(v.rotor.position);v.g.add(v.disc);v.add(v.rotor,steel,[box(.06,2.9,.2),box(.06,.2,2.9)]);v.tail=new THREE.Group();v.hl=3.4;v.ht=2.6;v.scale=1;v.g.scale.setScalar(1.15);return v;}
 // Goliath: a knee-high tracked mine steered down a wire.
 function goliath0(p){const v=new Base();v.wmat=p;v.add(v.g,p,[box(1.3,.42,.62,0,.5),box(.7,.16,.5,.1,.76)]);const P=[[-.62,.03],[0,.02],[.6,.05],[.86,.34],[.7,.66],[0,.72],[-.6,.66],[-.84,.34]];v.tracks(P,[-.44,.44],20);v.trk.scale.z=1;v.wheels([-.45,0,.45].map(x=>[x,.2]),.16,[-.44,.44],.2);v.add(v.g,redGlow,[box(.06,.06,.06,.4,.88,0)]);v.discs=[];v.hl=1.1;v.ht=1.1;v.scale=1.3;v.g.scale.setScalar(1.3);return v;}
 // The Maus: 188 tonnes, a 128 mm gun with a 75 mm beside it. The mast on the turret calls in artillery.
