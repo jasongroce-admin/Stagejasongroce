@@ -19,8 +19,11 @@ export function miniTank(h2,p,X,Y,R,small,hull,gun,time){const Z=p.zones||[1,1,1
   h2.strokeStyle='rgba(15,11,8,.9)';h2.lineWidth=1.6;for(const[i,x,y]of[[0,3,-19],[1,15.5,2],[2,-4,10],[3,-15.5,-4]])if(Z[i]<.55){h2.beginPath();h2.moveTo(x-4,y-5);h2.lineTo(x,y);h2.lineTo(x-2,y+5);h2.moveTo(x,y);h2.lineTo(x+4,y+2);h2.stroke();if(Z[i]<.28){h2.fillStyle='#14100c';h2.beginPath();h2.arc(x,y,3,0,7);h2.fill();}}h2.restore();
   h2.save();h2.rotate(gun);h2.scale(s,s);h2.fillStyle=tone(Z[4]);h2.strokeStyle='rgba(20,16,12,.9)';h2.lineWidth=1.8;h2.beginPath();h2.rect(-2,-30+(p.recoil||0)*6,4,24);h2.stroke();h2.fill();h2.beginPath();h2.moveTo(-8,8);h2.lineTo(-9,-3);h2.lineTo(-5,-9);h2.lineTo(5,-9);h2.lineTo(9,-3);h2.lineTo(8,8);h2.closePath();h2.fill();if(f[4]>0){h2.fillStyle=`rgba(255,255,255,${f[4]*.85})`;h2.fill();}h2.stroke();h2.restore();
   if(p.fixT>0){const k=Math.min(1,p.fixT);h2.fillStyle=`rgba(125,255,176,${k})`;const q=R*.62;h2.fillRect(q-2.5,-q-8,5,16);h2.fillRect(q-8,-q-2.5,16,5);}h2.restore();}
-export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
-  const p=g.player,c=g.ctl,eye=save.cockpit;h2.lineCap=h2.lineJoin='round';h2.textAlign='center';
+export function overlay3({g,h2,W,H,pt,label:text,cam,ter,top,lift,small,busy,mini,hud=[]}){
+  const p=g.player,c=g.ctl,eye=save.cockpit;h2.lineCap=h2.lineJoin='round';h2.textAlign='center';let world=false,label=(t,x,y,s,...a)=>{
+    // Names and numbers out on the field are left out where they would run under a button or a panel.
+    if(world){const w=String(t).length*s*.26,al=h2.textAlign,l=al==='left'?x:al==='right'?x-w*2:x-w;if(hud.some(r=>l<r[2]&&l+w*2>r[0]&&y-s<r[3]&&y+3>r[1]))return;}text(t,x,y,s,...a);};
+  const field=v=>{world=v;if(!v)return h2.restore();h2.save();h2.beginPath();h2.rect(0,0,W,H);for(const r of hud){h2.moveTo(r[0],r[1]);h2.lineTo(r[0],r[3]);h2.lineTo(r[2],r[3]);h2.lineTo(r[2],r[1]);h2.closePath();}h2.clip('evenodd');};
   // A circle lying on the ground
   const loop=(x,y,z,R,flat)=>{h2.beginPath();for(let i=0;i<=28;i++){const a=i/28*6.2832,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R,q=pt(X,flat?y:Math.max(y-1.5,Math.min(y+2.5,ter.at(X,Z)))+.15,Z);if(q[2])return false;i?h2.lineTo(q[0],q[1]):h2.moveTo(q[0],q[1]);}return true;};
   const line=(a,b)=>{if(a[2]||b[2])return;h2.beginPath();h2.moveTo(a[0],a[1]);h2.lineTo(b[0],b[1]);h2.stroke();};
@@ -45,9 +48,10 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
     h2.textAlign='left';if(!c.lock)label(Math.round(c.ar)+' m',x+24,y+30,14,'#fff',F);if(!ready)label(g.reload.toFixed(1)+' s',x+24,y+47,14,'#ffb43c',F);else if(thru!==null)label(['Too thick here','May bounce','Goes through'][thru],x+24,y+47,14,col,F);if(c.zoom)label('x'+[1,2.5,5][c.zoom],x+24,y-20,14,'#fff',F);h2.textAlign='center';
     if(g.hitT>0){h2.globalAlpha=Math.min(1,g.hitT*6);h2.strokeStyle=g.hitKill?RED:'#fff';h2.lineWidth=3;h2.beginPath();for(const[a,b]of[[1,1],[-1,1],[1,-1],[-1,-1]]){h2.moveTo(x+a*10,y+b*10);h2.lineTo(x+a*19,y+b*19);}h2.stroke();h2.globalAlpha=1;}}
   // Enemy tags
-  const left=[],right=[],y1=H-lift-24;
+  // Out of view, only the nearest five get a marker at the edge, so they never pile up.
+  const left=[],right=[],y1=H-lift-24,off=q=>q[2]||q[0]<-4||q[0]>W+4,edge=new Set(g.marksFor().filter(u=>!u.pier&&off(pt(u.x,u.y+u.ht+1,u.z))).sort((a,b)=>(b===c.lock)-(a===c.lock)||Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z)).slice(0,small?4:5));field(true);
   for(const u of g.marksFor()){const q=pt(u.x,u.y+u.ht+1,u.z),dist=Math.hypot(u.x-p.x,u.z-p.z),lock=u===c.lock;
-    if(q[2]||q[0]<-4||q[0]>W+4){if(u.pier)continue;const s=wrap(Math.atan2(u.z-p.z,u.x-p.x)-g.heading)<0?1:-1,list=s>0?left:right,y0=top+(s>0?mini[2]*2+34:small?(W<H?250:128):168),X=s>0?(eye?26:14):W-(eye?26:14);let Y=clamp(q[2]?H*.45:q[1],y0,y1);while(list.some(a=>Math.abs(a-Y)<19))Y+=6;if(Y>y1)continue;list.push(Y);h2.fillStyle=RED;h2.strokeStyle=DARK;h2.lineWidth=3;h2.beginPath();h2.moveTo(X-s*7,Y);h2.lineTo(X+s*5,Y-8);h2.lineTo(X+s*5,Y+8);h2.closePath();h2.stroke();h2.fill();h2.textAlign=s>0?'left':'right';label(Math.round(dist)+' m',X+s*11,Y+5,14,'#fff',F);h2.textAlign='center';continue;}
+    if(q[2]||q[0]<-4||q[0]>W+4){if(!edge.has(u))continue;const s=wrap(Math.atan2(u.z-p.z,u.x-p.x)-g.heading)<0?1:-1,list=s>0?left:right,y0=top+(s>0?mini[2]*2+34+(g.broken?24:0):small?(W<H?250:128):168),X=s>0?(eye?26:14):W-(eye?26:14);let Y=clamp(q[2]?H*.45:q[1],y0,y1);const full=()=>list.some(a=>Math.abs(a-Y)<22);for(let k=0;k<90&&full();k++)Y=Y+6>y1?y0:Y+6;if(full())continue;list.push(Y);h2.fillStyle=RED;h2.strokeStyle=DARK;h2.lineWidth=3;h2.beginPath();h2.moveTo(X-s*7,Y);h2.lineTo(X+s*5,Y-8);h2.lineTo(X+s*5,Y+8);h2.closePath();h2.stroke();h2.fill();h2.textAlign=s>0?'left':'right';label(Math.round(dist)+' m',X+s*11,Y+5,14,'#fff',F);h2.textAlign='center';continue;}
     const[x,y]=q;if(u.type!=='boss'&&!lock&&!u.pier){const s=5;h2.fillStyle=RED;h2.strokeStyle=DARK;h2.lineWidth=2.5;h2.beginPath();h2.moveTo(x-s,y-s-4);h2.lineTo(x+s,y-s-4);h2.lineTo(x,y-1);h2.closePath();h2.stroke();h2.fill();}
     if(u.pier&&!lock){if(dist<105&&!c.lock)label('Pier',x,y,14,'#fff',F);continue;}
     if(lock){const R=(u.hl||2)+.6,f=cam.position,d=Math.hypot(u.x-f.x,u.y-f.y,u.z-f.z),e=pt(u.x,u.y-.3,u.z),b=pt(u.x,u.y+u.ht+.5,u.z),h=Math.max(22,e[1]-b[1]),w=Math.max(h*Math.min(1.7,R*2/(u.ht+.8)),30),l=x-w/2,r=x+w/2,t=(e[1]+b[1])/2-h/2,o=t+h,k=Math.min(12,w*.25);for(const[col,lw]of[[DARK,5],[RED,2.5]]){h2.strokeStyle=col;h2.lineWidth=lw;h2.beginPath();for(const[X,Y,sx,sy]of[[l,t,1,1],[r,t,-1,1],[l,o,1,-1],[r,o,-1,-1]]){h2.moveTo(X+sx*k,Y);h2.lineTo(X,Y);h2.lineTo(X,Y+sy*k);}h2.stroke();}label((u.pier?'Bridge pier  ':'')+Math.round(dist)+' m',x,o+18,15,'#fff',F);}
@@ -56,6 +60,7 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
   // Infantry: a small tick over enemies your side has seen, and a white cross over a man waiting for the medics
   for(const m of g.men||[]){const d=Math.hypot(m.x-p.x,m.z-p.z),hurt=!m.foe&&m.st==='down';if(m.dead||!(m.foe?m.seen&&d<95:hurt&&d<70))continue;const q=pt(m.x,m.y+(hurt?1.1:2.1),m.z);if(q[2]||q[0]<0||q[0]>W)continue;if(hurt){h2.fillStyle=DARK;h2.fillRect(q[0]-7,q[1]-7,14,14);h2.fillStyle='#fff';h2.fillRect(q[0]-1.5,q[1]-5,3,10);h2.fillRect(q[0]-5,q[1]-1.5,10,3);}
     else{h2.fillStyle=RED;h2.strokeStyle=DARK;h2.lineWidth=2;h2.beginPath();h2.moveTo(q[0]-3.5,q[1]-5);h2.lineTo(q[0]+3.5,q[1]-5);h2.lineTo(q[0],q[1]);h2.closePath();h2.stroke();h2.fill();}}
+  for(const m of g.men||[])if(m.medic===1&&m.st==='care'&&!m.dead&&Math.hypot(m.x-p.x,m.z-p.z)<75){const q=pt(m.x,m.y+2.6,m.z);if(!q[2])label('Medic treating a rifleman',q[0],q[1],14,'#bff0c8',F);}
   for(const c of g.crates){const q=pt(c.x,c.y+7,c.z);if(!q[2])label('Supply',q[0],q[1],14,'#d8f0c0',F);}
   // Friendly tanks: a blue marker, a call sign and their armor
   for(const u of g.units){if(!u.ally||u.dead)continue;const q=pt(u.x,u.y+u.ht+1,u.z);if(q[2]||q[0]<-4||q[0]>W+4)continue;const[x,y]=q;h2.fillStyle=TEAL;h2.strokeStyle=DARK;h2.lineWidth=2.5;h2.beginPath();h2.moveTo(x-5,y-9);h2.lineTo(x+5,y-9);h2.lineTo(x,y-3);h2.closePath();h2.stroke();h2.fill();
@@ -73,7 +78,9 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
       h2.globalAlpha=.8;h2.save();h2.translate(X,Y);h2.rotate(Math.atan2(-f,r)+Math.PI/2);h2.fillStyle=GREEN;h2.strokeStyle=DARK;h2.lineWidth=2.5;h2.beginPath();h2.moveTo(0,-11);h2.lineTo(8,5);h2.lineTo(0,1);h2.lineTo(-8,5);h2.closePath();h2.stroke();h2.fill();h2.restore();label(d+' m',X,Y+21,13,GREEN,F);h2.globalAlpha=1;}}
   // Checkpoints behind you carry a tick
   for(const c of g.cps||[])if(c.done&&Math.hypot(c.x-p.x,c.z-p.z)<110){const q=pt(c.x,c.y+8.5,c.z);if(q[2])continue;h2.globalAlpha=.7;tick(q[0],q[1],7);h2.globalAlpha=1;}
-  for(const f of g.floats){const q=pt(f.x,f.y+f.l*2.4,f.z);if(q[2])continue;h2.globalAlpha=clamp((1.5-f.l)*2);label(String(f.t),q[0],q[1],16*f.s,f.c,F);h2.globalAlpha=1;}
+  // Streaks, repairs and pay float up from where they happened, but step aside for the sight.
+  {const z=c.gun?g.sight():null,s=z?pt(z[0]+z[3]*300,z[1]+z[4]*300,z[2]+z[5]*300):[W/2,H/2];const used=[];for(const f of g.floats.slice().reverse()){const q=pt(f.x,f.y+f.l*2.4,f.z);if(q[2])continue;let Y=q[1];if(Math.abs(q[0]-s[0])<50+String(f.t).length*4.5*f.s&&Math.abs(Y-s[1]-4)<62)Y=s[1]-70;for(let k=0;k<8&&used.some(a=>Math.abs(a[0]-q[0])<80&&Math.abs(a[1]-Y)<21);k++)Y-=11;used.push([q[0],Y]);h2.globalAlpha=clamp((1.5-f.l)*2);label(String(f.t),q[0],Y,16*f.s,f.c,F);h2.globalAlpha=1;}}
+  field(false);
   if(g.state==='play'&&!(busy&&small)&&mini[2]>9)miniTank(h2,p,...mini,p.h-g.heading,p.gy-g.heading,g.time);
   // Radar: up is where you are looking. The first-battle tip sits in its place on a phone.
   if(busy&&small)return;

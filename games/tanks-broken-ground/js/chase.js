@@ -1,4 +1,5 @@
 // Free driving in every direction, four cameras that follow the gun, and enemies that manoeuvre.
+import {CUT} from './structures.js';
 import * as THREE from 'three';
 import {clamp,damp,rand,pick,save} from './core.js';
 import {Game,E} from './game.js';
@@ -48,7 +49,7 @@ export class Chase extends Game{
     const[za,zb]=this.zone,wide=me?0:4;let x=clamp(u.x+u.vx*dt,me?(this.map.x0??-140):-160,me?(this.map.playerMax&&!this.endless?this.map.playerMax:240):264),z=clamp(u.z+u.vz*dt,za-wide,zb+(wide?Math.min(wide,2):0));
     for(const q of this.units)if(q!==u&&!q.air&&!q.dead){const dx=x-q.x,dz=z-q.z,d=Math.hypot(dx,dz)||1,R=(u.hl+q.hl)*.66;if(d<R&&Math.abs(q.y-u.y)<3){const n=(R-d)*(q.type==='boss'||q.type==='turret'?1:.5);x+=dx/d*n;z+=dz/d*n;}}
     for(const q of this.silos)if(!q.dead){const dx=x-q.x,dz=z-q.z,d=Math.hypot(dx,dz)||1,R=2.4+u.hw;if(d<R){x=q.x+dx/d*R;z=q.z+dz/d*R;}}
-    if(me&&this.map.span&&u.vy<=0&&this.brink(u,x-u.x,z-u.z)){x=u.x;z=u.z;u.vx=u.vz=0;if(this.time>(this.brinkT||0)){this.brinkT=this.time+8;this.ui.toast('River ahead. Use the bridge.');}}
+    if(me&&this.map.span&&u.vy<=0&&this.brink(u,x-u.x,z-u.z)){x=u.x;z=u.z;u.vx=u.vz=0;this.edgeT=this.time;const deck=this.world.floor(u.x,u.y+1.5,u.z)>this.ter.at(u.x,u.z)+2;if(this.time>(this.brinkT||0)){this.brinkT=this.time+8;this.ui.toast(deck?'A hole in the bridge. Steer around it, or push on and the engineers will help you across.':'River ahead. Use the bridge.');}}
     const go=(x-u.x)*c+(z-u.z)*s;u.x=x;u.z=z;
     if(Math.abs(go)>.001){u.v.roll(go);const e=Math.sign(go),v=Math.abs(go)/dt;if(u.type!=='drone')for(const q of[-1.46,1.46])if(this.ter.print(x-c*u.hl*.5*e-s*q,z-s*u.hl*.5*e+c*q))this.ter.dirty=true;
       if(Math.random()<v*dt*2.4){const q=pick([-1.4,1.4]);this.fx.dust(x-c*u.hl*.8*e-s*q,u.y+.3,z-s*u.hl*.8*e+c*q,1.1+v*.06);}
@@ -113,7 +114,7 @@ export class Chase extends Game{
   lay(p,dt){const c=this.ctl,w=WEAPONS[this.w],V=this.speedOf(w),g=G*w.g*FLAT,s=this.sight();
     if(!c.free||!this.sol){const r=this.cast(...s),t=c.lock;c.over=r.u||null;let A=r;if(t){const T=save.level===2||t.pier?0:Math.min(2,Math.hypot(t.x-p.x,t.z-p.z)/V);A={x:t.x+(t.vx||0)*T,y:t.y+t.ht*.45,z:t.z+(t.vz||0)*T};}else if(r.u)A={x:r.x,y:clamp(r.y,r.u.y+.3,r.u.y+r.u.ht),z:r.z};this.sol={A};}
     const A=this.sol.A,m=this.muzzle(p,Math.cos(p.gy)*Math.cos(p.ge),Math.sin(p.ge),Math.sin(p.gy)*Math.cos(p.ge)),l=p.v.muzzle*.9+.9,d=Math.max(2,Math.hypot(A.x-p.x,A.z-p.z)-l),h=A.y-(p.y+(p.v.mh?p.v.mh*p.v.scale:2.25))-Math.sin(p.ge)*l,q=V**4-g*(g*d*d+2*h*V*V),el=clamp(!g?Math.atan2(h,d):q<0?.8:Math.atan((V*V-Math.sqrt(q))/(g*d)),-.45,1.1);
-    const rate=save.assist?2.7:c.touch?2.1:1.75,dy=wrap(Math.atan2(A.z-p.z,A.x-p.x)-p.gy),sy=clamp(dy,-rate*dt,rate*dt);p.gy=wrap(p.gy+sy);p.ge+=clamp(el-p.ge,-1.3*dt,1.3*dt);c.off=Math.abs(dy);this.swing=Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);
+    const rate=save.assist?2.7:2.5,dy=wrap(Math.atan2(A.z-p.z,A.x-p.x)-p.gy),sy=clamp(dy,-rate*dt,rate*dt);p.gy=wrap(p.gy+sy);p.ge+=clamp(el-p.ge,-1.3*dt,1.3*dt);c.off=Math.abs(dy);this.swing=Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);
     p.ax=Math.cos(p.gy)*Math.cos(p.ge);p.az=Math.sin(p.gy)*Math.cos(p.ge);p.ay=Math.sin(p.ge);
     const run=Math.min(1,Math.hypot(p.vx,p.vz)/p.speed),want=.0045+(save.assist?.0075:.016)*run+(save.assist?.005:.010)*Math.min(1,Math.abs(p.om))+.010*Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);c.disp=damp(c.disp,want,want>c.disp?9:2*(1+.22*save.up.optics),dt);
     c.gun=this.cast(...m,p.ax,p.ay,p.az,V,g);c.ar=Math.hypot(A.x-p.x,A.z-p.z);}
@@ -179,11 +180,15 @@ export class Chase extends Game{
   frame(real){this.nose();if(this.state==='play'&&this.player)this.spotting(real);this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}
   scope(d){const c=this.ctl,z=clamp(c.zoom+d,0,ZOOMS.length-1);if(z!==c.zoom){const A=this.sol?.A,far=A&&Math.hypot(A.x-this.player.x,A.z-this.player.z)>8,in_=!z!==!c.zoom;c.zoom=z;if(in_&&far)this.repoint(A);if(in_)c.dist=null;this.sfx.click();}}
   look(dx,dy){const c=this.ctl;if(this.state!=='play')return;if(Math.abs(dx)+Math.abs(dy)>.0005)c.quiet=0;if(save.assist&&c.lock&&!c.hard&&!c.touch){const s=Math.hypot(dx,dy)<.03?.62:1;dx*=s;dy*=s;}if(this.top){const k=46;c.tz+=dx*k;c.tx-=dy*k;this.rein();return;}const k=(c.fov||50)/50;c.cam=wrap(c.cam+dx*k);c.pitch=clamp(c.pitch-dy*k,VIEWS[c.zoom?0:save.view].low,.62);}
-  camera(cam,real,asp){if(this.flat||this.state==='menu'||!this.player){if(this.player)this.player.v.g.visible=true;return super.camera(cam,real,asp);}
+  camera(cam,real,asp){if(this.flat||this.state==='menu'||!this.player){CUT.uCa.value.w=0;if(this.player)this.player.v.g.visible=true;return super.camera(cam,real,asp);}
     const p=this.player,c=this.ctl,tall=asp<1;this.tall=tall;this.asp=asp;if(p.dead)c.zoom=0;const top=this.top,V=VIEWS[save.view===0||save.view===3?1:save.view];const ck=save.cockpit&&!p.dead,eye=ck||c.zoom>0,lift=((this.lift||.2)-(tall?.09:.14))*(tall?.5:.36);p.v.g.visible=!c.zoom||p.dead;if(p.v.crew)p.v.crew.visible=!ck;
     if(c.py===null)c.py=p.y;c.sx=damp(c.sx??c.tx,c.tx,5,real);c.sz=damp(c.sz??c.tz,c.tz,5,real);let[ox,oy,oz,dx,dy,dz]=this.sight();if(top){dx=.3;dy=-.954;dz=0;}const s=this.shake*this.shake*(eye?.35:.9),t=performance.now()*.03,j=(Math.sin(t*1.7)+Math.sin(t*2.9))*s*.5,k=(Math.sin(t*2.3)+Math.cos(t*3.3))*s*.5;let f=0;
-    if(!eye&&!top){const back=V.back*(tall?1.12:1)*(1+(this.zoomK||0)*.3);let q=back;for(let i=1.5;i<=back;i+=.7){const x=ox-dx*i,y=oy-dy*i,z=oz-dz*i;const low=y<this.ter.at(x,z)+.9;if(low||this.world.hit(x,y,z)){q=Math.max(low?back*.55:3.2,i-.9);break;}}c.dist=damp(!(c.dist>2)?q:c.dist,q,q<c.dist?16:3,real);f=c.dist;}
+    if(!eye&&!top){const back=V.back*(tall?1.12:1)*(1+(this.zoomK||0)*.3);// In front of a wall the camera jumps in at once, so it is never inside one. Over rising ground it eases in, and it always eases back out.
+      const blocked=i=>{const x=ox-dx*i,y=oy-dy*i,z=oz-dz*i;return this.world.hit(x,y,z)||i>1.4&&(this.world.hit(x-dz*.4,y,z+dx*.4)||this.world.hit(x+dz*.4,y,z-dx*.4));};
+      let q=back,wall=back;for(let i=1;i<=back;i+=.6)if(blocked(i)){let a=i-.6,b=i;for(let k=0;k<4;k++){const m=(a+b)/2;blocked(m)?b=m:a=m;}wall=Math.max(1.3,a-.35);break;}
+      for(let i=1.5;i<=back;i+=.7)if(oy-dy*i<this.ter.at(ox-dx*i,oz-dz*i)+.9){q=Math.max(back*.55,i-.9);break;}
+      c.dist=Math.min(wall,c.dist>1?damp(c.dist,q,q<c.dist?16:3,real):q);f=c.dist;}
     const fov=c.fov=damp(c.fov??50,(ck?(tall?62:48):(tall?60:50)+(this.skyK||0)*5)/ZOOMS[c.zoom],14,real);if(Math.abs(cam.fov-fov)>.01||cam.near!==.25||cam.asp!==asp||cam.lf!==lift){cam.fov=fov;cam.near=.25;cam.asp=asp;cam.lf=lift;cam.setViewOffset(asp*1000,1000,0,lift*1000,asp*1000,1000);}
     cam.position.set(ox-dx*f-j*dz,Math.max(oy-dy*f,eye||top?-99:this.ter.at(ox-dx*f,oz-dz*f)+.8)+k,oz-dz*f+j*dx);{const n=eye?p.rk||0:0,m=eye?p.rr||0:0,q=(n*Math.cos(c.cam-p.h)+m*Math.sin(c.cam-p.h))*(c.zoom?18/ZOOMS[c.zoom]:26);cam.lookAt(cam.position.x+dx*50,cam.position.y+dy*50+q,cam.position.z+dz*50);}cam.far=1500;
-    this.cam.x=p.x;this.cam.y=p.y;this.cam.z=p.z;this.cam.d=30;this.cam.up=top?cam.position.y-p.y:0;}
+    CUT.uCa.value.set(cam.position.x,cam.position.y,cam.position.z,eye||top||p.dead?0:1.9);CUT.uCb.value.set(p.x,p.y+1.6,p.z);this.cam.x=p.x;this.cam.y=p.y;this.cam.z=p.z;this.cam.d=30;this.cam.up=top?cam.position.y-p.y:0;}
 }
