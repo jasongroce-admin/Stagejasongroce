@@ -20,7 +20,7 @@ export class Game {
     this.o = o; this.b = o.battle; this.nat = { p: o.nation, e: o.enemyNation }; this.side = o.side;
     this.attacker = this.b.attacker === o.side ? 'p' : 'e'; this.diff = o.difficulty ?? 1; this.rank = o.rank ?? 0;
     this.world = new World(this.b, o.seed ?? (this.b.id.length * 131 + 7), this.attacker === 'p');
-    this.ents = []; this.nextId = 1; this.time = 0; this.sel = []; this.groups = {}; this.proj = []; this.over = null;
+    this.ents = []; this.nextId = 1; this.time = 0; this.sel = []; this.groups = {}; this.formation = { p: 'col', e: 'col' }; this.proj = []; this.over = null;
     this.res = { p: { food: 0, wood: 0, ammo: 0, fuel: 0 }, e: { food: 0, wood: 0, ammo: 0, fuel: 0 } }; this.tech = { p: new Set(), e: new Set() };
     this.hooks = o.hooks || {}; this.stats = { kills: 0, lost: 0, built: 0, loot: 0 };
     this.defendTime = this.attacker === 'e' ? [11, 14, 17][this.diff] * 60 : 0;
@@ -120,12 +120,22 @@ export class Game {
     if (target && target.cls === 'bldg' && target.side === units[0].side && target.built < 1) { for (const u of units.filter(u => u.type === 'worker' || u.type === 'dozer')) this.setBuild(u, target); return; }
     if (target && target.cls === 'res' || (target && target.cls === 'bldg' && target.side === units[0].side && target.d.farm)) { const ws = units.filter(u => u.type === 'worker'); for (const u of ws) this.gather(u, target); units = units.filter(u => u.type !== 'worker'); if (!units.length) return; }
     if (target && target.side && target.side !== units[0].side && target.side !== 'n') { for (const u of units) { u.order = { t: 'attack', e: target }; u.target = target; u.path = []; u.repath = 0; } this.view?.marker(target.x, target.z, 'attack'); return; }
-    if (!pt) return; const cols = Math.ceil(Math.sqrt(units.length)), cx = units.reduce((s, u) => s + u.x, 0) / units.length, cz = units.reduce((s, u) => s + u.z, 0) / units.length, yaw = Math.atan2(pt.x - cx, pt.z - cz);
-    const sorted = units.slice().sort((a, b) => (a.d.kind === 'inf') - (b.d.kind === 'inf'));
-    sorted.forEach((u, i) => { const row = Math.floor(i / cols), col = i % cols, sp = u.d.kind === 'inf' ? 2.6 : 6; const ox = (col - (cols - 1) / 2) * sp, oz = row * sp;
-      const tx = pt.x + Math.cos(yaw) * ox - Math.sin(yaw) * oz, tz = pt.z - Math.sin(yaw) * ox - Math.cos(yaw) * oz;
-      const o = { t: cmd === 'amove' ? 'amove' : 'move', x: tx, z: tz };
-      if (queue && u.order && u.order.t !== 'hold') { (u.queue ||= []).push(o); } else { u.order = o; u.queue = []; u.target = null; u.path = u.kind === 'air' ? [] : this.world.findPath(u.x, u.z, tx, tz); if (u.kind === 'air') u.patrol = { x: tx, z: tz }; } });
+    if (!pt) return; const n = units.length, cols = Math.ceil(Math.sqrt(n)), cx = units.reduce((s, u) => s + u.x, 0) / n, cz = units.reduce((s, u) => s + u.z, 0) / n, yaw = Math.atan2(pt.x - cx, pt.z - cz);
+    const form = n > 1 ? (this.formation?.[units[0].side] || 'col') : 'col', dist = Math.hypot(pt.x - cx, pt.z - cz);
+    // vehicles lead, infantry follow; the officer goes to the middle of a spear or a wall
+    const sorted = units.slice().sort((a, b) => (a.d.kind === 'inf') - (b.d.kind === 'inf') || (a.type === 'officer') - (b.type === 'officer'));
+    const lx = Math.cos(yaw), lz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw); // left and forward of the march
+    // a flank swings out to one side on the way, then closes in on the target
+    const swing = (form === 'flankL' || form === 'flankR') && dist > 20 ? (form === 'flankL' ? 1 : -1) * Math.min(40, dist * 0.5) : 0;
+    sorted.forEach((u, i) => { const sp = u.d.kind === 'inf' ? 2.6 : 6; let ox, oz;
+      if (form === 'wedge') { const rk = Math.ceil(i / 2), sd = i % 2 ? 1 : -1; ox = i ? sd * rk * sp * 0.9 : 0; oz = rk * sp * 0.8; }
+      else if (form === 'line') { const per = Math.max(8, Math.ceil(n / 2)), row = Math.floor(i / per), inRow = Math.min(per, n - row * per); ox = (i % per - (inRow - 1) / 2) * sp * 1.1; oz = row * sp; }
+      else if (form === 'flankL' || form === 'flankR') { const sd = form === 'flankL' ? -1 : 1; ox = sd * (i - (n - 1) / 2) * sp; oz = (i - (n - 1) / 2) * sp * 0.7 + (n - 1) * sp * 0.35; }
+      else { const row = Math.floor(i / cols), col = i % cols; ox = (col - (cols - 1) / 2) * sp; oz = row * sp; }
+      const tx = pt.x + lx * ox - fx * oz, tz = pt.z + lz * ox - fz * oz;
+      const o = { t: cmd === 'amove' ? 'amove' : 'move', x: tx, z: tz }, legs = [o];
+      if (swing && u.kind !== 'air') { const mx = cx + (pt.x - cx) * 0.55 + lx * swing + lx * ox - fx * oz, mz = cz + (pt.z - cz) * 0.55 + lz * swing + lz * ox - fz * oz; const lim = 120; legs.unshift({ t: o.t, x: Math.max(-lim, Math.min(lim, mx)), z: Math.max(-lim, Math.min(lim, mz)) }); }
+      if (queue && u.order && u.order.t !== 'hold') { (u.queue ||= []).push(...legs); } else { u.order = legs[0]; u.queue = legs.slice(1); u.target = null; u.path = u.kind === 'air' ? [] : this.world.findPath(u.x, u.z, legs[0].x, legs[0].z); if (u.kind === 'air') u.patrol = { x: tx, z: tz }; } u.dest = { x: pt.x, z: pt.z, cmd }; });
     this.view?.marker(pt.x, pt.z, cmd === 'amove' ? 'attack' : 'move');
   }
   gather(u, node) { u.order = { t: 'gather', node }; u.target = null; u.path = this.world.findPath(u.x, u.z, node.x, node.z); u.phase = 'to'; }
@@ -210,11 +220,11 @@ export class Game {
     else { u.rot += Math.sign(wrap(want - u.rot)) * Math.min(Math.abs(wrap(want - u.rot)), (u.d.turn || 2) * dt); if (Math.abs(wrap(want - u.rot)) > 0.3) return; }
     if (u.cd <= 0) { let cd = u.d.w.cd; if (u.mgBoost) cd *= 0.7; if (u.type === 'rifle' && this.tech[u.side].has('auto')) cd *= 0.65; u.cd = cd * (0.9 + rnd() * 0.2); this.fire(u, t, u.d.w); }
   }
-  muzzle(u) { const v = u.view; if (u.kind === 'inf') return { x: u.x + Math.sin(u.rot) * 0.6, y: u.y + 1.4, z: u.z + Math.cos(u.rot) * 0.6 };
+  muzzle(u) { const v = u.view; if (u.kind === 'inf') { const pr = u.look?.pose === 'prone', kn = u.look?.pose === 'kneel', f = pr ? 2.6 : 0.8; return { x: u.x + Math.sin(u.rot) * f, y: u.y + (pr ? 0.35 : kn ? 1.15 : 1.45), z: u.z + Math.cos(u.rot) * f }; }
     const a = u.rot + (u.tur || 0), gz = v?.gunZ ?? 2, gy = v?.gunY ?? 1.6; return { x: u.x + Math.sin(a) * gz, y: u.y + gy, z: u.z + Math.cos(a) * gz }; }
   fire(u, t, w, secondary) {
     const m = secondary ? { x: u.x, y: u.y + (u.kind === 'inf' ? 1.4 : 1.8), z: u.z } : this.muzzle(u), ty = t.y + (t.kind === 'inf' ? 1.0 : t.cls === 'bldg' ? 1.5 : t.kind === 'air' ? 0 : 1.2);
-    const dmg = w.dmg * this.mult(u) * (w.wclass === 'small' && u.mgBoost ? 1.1 : 1);
+    const dmg = w.dmg * this.mult(u) * (w.wclass === 'small' && u.mgBoost ? 1.1 : 1); if (u.kind === 'inf' && !secondary) u.kick = 1;
     if (w.flame) { this.damage(t, dmg, w.wclass, u); this.near(t.x, t.z, 2.2, (e) => { if (e !== t && e.side === t.side && !e.dead) this.damage(e, dmg * 0.4, w.wclass, u); }); this.view?.flame(u, m, t); return; }
     if (w.proj) { const sp = w.proj === 'arc' ? 0 : w.proj === 'rocket' ? 55 : 160; const spread = w.proj === 'arc' ? 4 + Math.sqrt(dist2(u, t)) * 0.05 : t.kind === 'inf' ? 1.2 : 0.3;
       this.proj.push({ x: m.x, y: m.y, z: m.z, sx: m.x, sy: m.y, sz: m.z, tx: t.x + (rnd() - 0.5) * spread, ty, tz: t.z + (rnd() - 0.5) * spread, t: 0, T: w.proj === 'arc' ? 2.6 : Math.sqrt(dist2(m, t)) / sp, kind: w.proj, dmg, w, src: u, target: t });
@@ -365,7 +375,7 @@ class AI {
     if (g.time > this.next) { this.wave++; this.next = g.time + Math.max(90, [200, 160, 125][g.diff] - this.wave * 5);
       const army = g.ents.filter(e => e.side === s && e.cls === 'unit' && !e.dead && !e.gone && e.type !== 'worker'), keep = g.attacker === 'e' ? 2 : 4, size = Math.min(army.length - keep, 2 + this.wave * 2 + g.diff * 2);
       const tgts = g.ents.filter(e => e.side === 'p' && e.cls === 'bldg' && !e.gone).sort((a, b) => dist2(a, g.world.eBase) - dist2(b, g.world.eBase));
-      if (size > 2 && tgts[0]) { const grp = army.filter(u => this.wave > 1 || u.kind !== 'armor').sort((a, b) => dist2(a, tgts[0]) - dist2(b, tgts[0])).slice(0, size); g.order(grp, 'amove', { x: tgts[0].x, z: tgts[0].z }); if (this.wave === 1) g.toast('Scouts report enemy troops moving toward your lines', 'bad'); else g.toast('Enemy attack incoming', 'bad'); g.hooks.sound?.('alarm'); g.hooks.ping?.(grp[0].x, grp[0].z); }
+      if (size > 2 && tgts[0]) { g.formation.e = ['wedge', 'line', 'col', 'flankL', 'flankR'][this.wave % 5]; const grp = army.filter(u => this.wave > 1 || u.kind !== 'armor').sort((a, b) => dist2(a, tgts[0]) - dist2(b, tgts[0])).slice(0, size); g.order(grp, 'amove', { x: tgts[0].x, z: tgts[0].z }); if (this.wave === 1) g.toast('Scouts report enemy troops moving toward your lines', 'bad'); else g.toast('Enemy attack incoming', 'bad'); g.hooks.sound?.('alarm'); g.hooks.ping?.(grp[0].x, grp[0].z); }
       if (g.attacker === 'e' && g.world.seaSouth === -1) { // landing reinforcements from the sea edge
         for (let i = 0; i < 2 + this.wave + g.diff; i++) { const x = (rnd() - 0.5) * 120, z = -96 + rnd() * 6; const u = g.spawnU(rnd() < 0.7 ? 'rifle' : 'mg', 'e', x, z); g.order([u], 'amove', { x: x * 0.5, z: 40 }); } } }
   }
@@ -441,48 +451,71 @@ class View {
   // ----- instanced soldiers -----
   soldiers() {
     const parts = M.soldierParts(), mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, surf({ color: color ?? 0xffffff, vertexColors: !color && !!geo.attributes.color, roughness: 0.88 }), SOLDIER_MAX); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); return m; };
-    this.sp = { torso: mk(parts.torso), legL: mk(parts.leg), legR: mk(parts.leg), armL: mk(parts.arm), armR: mk(parts.arm), head: mk(parts.head, 0xffffff) };
-    this.helmets = {}; for (const st of new Set([NATIONS[this.g.nat.p].helmet, NATIONS[this.g.nat.e].helmet, 'cap', 'fieldcap', 'hood'])) this.helmets[st] = mk(M.helmetGeo(st), 0xffffff);
+    this.sp = { torso: mk(parts.torso), legL: mk(parts.leg), legR: mk(parts.leg), shinL: mk(parts.shin), shinR: mk(parts.shin), armL: mk(parts.arm), armR: mk(parts.arm), head: mk(parts.head), handL: mk(parts.hand, 0xffffff), handR: mk(parts.hand, 0xffffff), band: mk(parts.band, 0xffffff) };
+    this.helmets = {}; for (const st of new Set([NATIONS[this.g.nat.p].helmet, NATIONS[this.g.nat.e].helmet, 'cap', 'fieldcap', 'hood', 'mask'])) { this.helmets[st] = mk(M.helmetGeo(st)); this.helmets[st].material.side = THREE.DoubleSide; }
     this.weps = {}; for (const w of ['rifle', 'mg', 'at', 'shovel', 'smg', 'axe', 'sniper', 'flamer']) this.weps[w] = mk(M.weaponGeo(w));
-    this.backs = {}; for (const b of ['pack', 'ammo', 'tanks', 'radio', 'log', 'can', 'crate', 'sack', 'map']) this.backs[b] = mk(M.backGeo(b));
+    this.backs = {}; for (const b of ['pack', 'ammo', 'tanks', 'radio', 'log', 'can', 'crate', 'sack', 'map', 'tools', 'ghillie', 'mgpack', 'officer']) this.backs[b] = mk(M.backGeo(b));
     this.slots = []; this.freeSlots = []; for (let i = SOLDIER_MAX - 1; i >= 0; i--) this.freeSlots.push(i);
     this.uniCol = {}; for (const s of ['p', 'e']) { const n = NATIONS[this.g.nat[s]]; let c = n.uni; if (this.g.world.theme.desert && ['uk', 'germany', 'italy'].includes(this.g.nat[s])) c = 0xb09a6a; if (this.g.world.theme.snow && this.g.nat[s] === 'ussr') c = 0xc8ccc8; if (this.g.world.theme.jungle && this.g.nat[s] === 'us') c = 0x5a6440; this.uniCol[s] = new THREE.Color(c); }
     this.skins = [0xe8c4a0, 0xd8a880, 0xc8946c, 0xb07a52, 0x8a5a3a, 0xe0b890].map(c => new THREE.Color(c));
     if (['japan', 'china'].includes(this.g.nat.p) || ['japan', 'china'].includes(this.g.nat.e)) this.skinsAsia = [0xe6c49a, 0xd8b088, 0xcca078].map(c => new THREE.Color(c));
   }
-  // how each role looks: headgear, what is on the back, uniform tint
+  // Each role has its own silhouette, gear and arm band, so a glance tells them apart.
+  // Engineers wear burnt orange on both sides.
   look(u) { const nat = NATIONS[this.g.nat[u.side]], asia = ['japan', 'china'].includes(this.g.nat[u.side]); const pal = asia && this.skinsAsia ? this.skinsAsia : this.skins;
     const r = (u.id * 9301 + 49297) % 233280 / 233280, base = this.uniCol[u.side];
-    const tint = { worker: 0x9a9070, mg: 0x3a3a2a, at: 0x5a5a44, sniper: 0x4a5a2e, flamer: 0x2e2e28, officer: 0x6a5a40 }[u.type];
-    const uni = base.clone(); if (tint) uni.lerp(new THREE.Color(tint), u.type === 'worker' ? 0.35 : 0.22); uni.multiplyScalar(0.94 + r * 0.12);
-    const head = { worker: 'fieldcap', officer: 'cap', sniper: 'hood' }[u.type] || nat.helmet;
-    const back = { mg: 'ammo', flamer: 'tanks', officer: 'map', at: 'pack', rifle: 'pack', sniper: null, worker: null }[u.type];
+    const tint = { mg: 0x34342a, at: 0x6a6448, sniper: 0x3e5a26, flamer: 0x24241f, officer: 0x8a7050 }[u.type];
+    const uni = base.clone(); if (u.type === 'worker') uni.lerp(new THREE.Color(0xc4561a), 0.88); else if (tint) uni.lerp(new THREE.Color(tint), u.type === 'at' ? 0.3 : 0.45); uni.multiplyScalar(0.94 + r * 0.12);
+    const head = { worker: 'fieldcap', officer: 'cap', sniper: 'hood', flamer: 'mask' }[u.type] || nat.helmet;
+    const back = { mg: 'mgpack', flamer: 'tanks', officer: 'officer', at: 'pack', rifle: 'pack', sniper: 'ghillie', worker: 'tools' }[u.type];
     const wep = { mg: 'mg', at: 'at', worker: 'shovel', officer: 'smg', sniper: 'sniper', flamer: 'flamer' }[u.type] || 'rifle';
-    return { skin: pal[Math.floor(r * 997) % pal.length], h: 0.94 + ((u.id * 7) % 13) / 100, uni, head, back, wep, helm: uni.clone().multiplyScalar(u.type === 'worker' ? 0.9 : 0.8) }; }
-  allocSoldier(e) { const i = this.freeSlots.pop(); if (i == null) return null; this.slots[i] = e; e.look = this.look(e); return i; }
+    const band = { mg: 0xc8301e, at: 0xe8b41e, sniper: 0x3c9a3c, flamer: 0xeeeee4, officer: 0xd8b040 }[u.type];
+    const w = { mg: 1.14, officer: 1.02, sniper: 0.94, flamer: 1.08, worker: 1.04 }[u.type] || 1, h = (u.type === 'officer' ? 1.04 : 1) * (0.95 + ((u.id * 7) % 11) / 100);
+    const pose = { mg: 'prone', sniper: 'prone', at: 'kneel', rifle: u.id % 3 ? 'kneel' : 'stand' }[u.type] || 'stand';
+    return { skin: pal[Math.floor(r * 997) % pal.length], h, w, uni, head, back, wep, pose, band: band != null ? new THREE.Color(band) : null, helm: uni.clone().multiplyScalar(u.type === 'worker' ? 0.82 : 0.8) }; }
+  allocSoldier(e) { const i = this.freeSlots.pop(); if (i == null) return null; this.slots[i] = e; e.look = this.look(e); e.pk = 0; e.pp = 0; return i; }
   freeSoldier(i) { this.slots[i] = null; this.freeSlots.push(i); }
   updateSoldiers(dt) {
     const m4 = new THREE.Matrix4(), root = new THREE.Matrix4(), tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
     const all = [...Object.values(this.sp), ...Object.values(this.helmets), ...Object.values(this.weps), ...Object.values(this.backs)]; let max = 0;
-    for (let i = 0; i < SOLDIER_MAX; i++) { const u = this.slots[i];
+    const put = (mesh, px, py, pz, rx, ry, rz, base = root) => { e3.set(rx, ry, rz); q.setFromEuler(e3); tmp.compose(v.set(px, py, pz), q, one.set(1, 1, 1)); m4.multiplyMatrices(base, tmp); if (mesh) mesh.setMatrixAt(this._i, m4); return m4; };
+    for (let i = 0; i < SOLDIER_MAX; i++) { const u = this.slots[i]; this._i = i;
       if (!u || u.inside || (u.side === 'e' && !u.dead && !this.g.world.visible(u.x, u.z)) || (u.side === 'e' && u.dead && !this.g.world.explored(u.x, u.z))) { if (u || i < this._max) for (const m of all) m.setMatrixAt(i, hide); if (u) max = i + 1; continue; }
       max = i + 1; const L = u.look; let fallen = 0, sink = 0; if (u.dead) { u.fall = Math.min(1, (u.fall || 0) + dt * 2.2); fallen = u.fall; if (u.deadT > 9) sink = (u.deadT - 9) * 0.25; }
-      const sc = L.h; e3.set(-fallen * Math.PI / 2, u.rot, 0, 'YXZ'); q.setFromEuler(e3); root.compose(v.set(u.x, u.y - sink + fallen * 0.15, u.z), q, one.set(sc, sc, sc));
-      const walk = u.moving ? Math.sin(u.anim * 2.3) : 0, aiming = !u.moving && u.aim && u.target && !u.dead, dig = u.digging && !u.moving ? Math.sin(this.time * 7 + i) : 0;
-      const leg = (side, mesh) => { e3.set(walk * 0.55 * side, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.11 * side, 0.88, 0), q, one.set(1, 1, 1)); m4.multiplyMatrices(root, tmp); mesh.setMatrixAt(i, m4); };
-      leg(1, this.sp.legL); leg(-1, this.sp.legR); this.sp.torso.setMatrixAt(i, root); this.sp.head.setMatrixAt(i, root);
-      for (const k in this.helmets) this.helmets[k].setMatrixAt(i, k === L.head ? root : hide);
-      const arm = (side, mesh) => { let rx = -walk * 0.5 * side, rz = 0; if (aiming) { rx = -1.45; rz = side * -0.25; } if (dig) rx = -0.9 + dig * 0.5; e3.set(rx, 0, rz); q.setFromEuler(e3); tmp.compose(v.set(0.28 * side, 1.47, 0), q, one.set(1, 1, 1)); m4.multiplyMatrices(root, tmp); mesh.setMatrixAt(i, m4); };
-      arm(1, this.sp.armR); arm(-1, this.sp.armL);
-      const wk = u.type === 'worker' ? (u.digging ? (u.order?.node?.type === 'wood' ? 'axe' : 'shovel') : u.carry?.n ? null : 'rifle') : L.wep;
-      if (aiming) { e3.set(0, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.12, wk === 'at' ? 1.55 : 1.42, 0.35), q, one.set(1, 1, 1)); }
-      else if (dig) { e3.set(-0.8 + dig * 0.4, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.1, 1.0, 0.45), q, one.set(1, 1, 1)); }
-      else { e3.set(-1.1, 0.5, 0.2); q.setFromEuler(e3); tmp.compose(v.set(0.05, 1.2, 0.18), q, one.set(1, 1, 1)); }
-      m4.multiplyMatrices(root, tmp); for (const k in this.weps) this.weps[k].setMatrixAt(i, k === wk ? m4 : hide);
+      const aiming = !u.moving && u.aim && u.target && !u.dead, wk = u.type === 'worker' ? (u.digging && !u.moving ? (u.order?.node?.type === 'wood' ? 'axe' : 'shovel') : u.carry?.n ? null : 'rifle') : L.wep;
+      // settle into the role's firing pose, and stand up again to move
+      const wantK = aiming && L.pose === 'kneel' ? 1 : 0, wantP = (aiming || u.pp > 0.5 && !u.moving && u.target) && L.pose === 'prone' && !u.dead ? 1 : 0;
+      u.pk += (wantK - u.pk) * Math.min(1, dt * 6); u.pp += (wantP - u.pp) * Math.min(1, dt * (wantP ? 3 : 7)); const pk = u.pk, pp = u.pp;
+      u.kick = Math.max(0, (u.kick || 0) - dt * (u.type === 'sniper' ? 2.2 : u.type === 'at' ? 3 : 9)); const kick = u.kick;
+      const walk = u.moving ? Math.sin(u.anim * 2.3) : 0, bob = u.moving ? Math.abs(Math.cos(u.anim * 2.3)) * 0.05 : Math.sin(this.time * 1.6 + i) * 0.01, dig = u.digging && !u.moving ? Math.sin(this.time * 7 + i) : 0;
+      const sc = L.h; e3.set(-fallen * Math.PI / 2 + pp * Math.PI / 2 + pk * 0.12 - kick * 0.06 * (1 - pp), u.rot, 0, 'YXZ'); q.setFromEuler(e3);
+      root.compose(v.set(u.x, u.y - sink + fallen * 0.15 - pk * 0.36 + pp * 0.24 + bob, u.z), q, one.set(sc * L.w, sc, sc * L.w));
+      // legs: walk swing, one knee down when kneeling, straight and apart when prone
+      const legs = (sd, thigh, shin, tR, kR) => { const hip = put(thigh, 0.12 * sd, 0.88, 0, tR, 0, pp * 0.12 * sd).clone(); put(shin, 0, -0.44, 0, kR, 0, 0, hip); };
+      const wl = walk * 0.6 * (1 - pk) * (1 - pp); // front knee up, back knee on the ground when kneeling
+      legs(1, this.sp.legL, this.sp.shinL, wl - pk * 1.45, Math.max(0, -wl) * 0.9 + pk * 1.45); legs(-1, this.sp.legR, this.sp.shinR, -wl + pk * 0.12, Math.max(0, wl) * 0.9 + pk * 1.5);
+      this.sp.torso.setMatrixAt(i, root);
+      const neck = new THREE.Matrix4().makeTranslation(0, 1.5, 0).multiply(new THREE.Matrix4().makeRotationX(-pp * 0.9)).multiply(new THREE.Matrix4().makeTranslation(0, -1.5, 0)); const headM = root.clone().multiply(neck); // look up when lying down
+      this.sp.head.setMatrixAt(i, headM);
+      // arms and the weapon, by what the soldier holds and is doing
+      let aR = -walk * 0.5, aL = walk * 0.5, zR = 0, zL = 0, wp = [0.06, 1.2, 0.2], wr = [-1.1, 0.5, 0.2];
+      if (wk === 'at') { aR = -1.15; aL = -1.55; zL = 0.35; wp = [0.22, 1.6, 0.02]; wr = [aiming ? 0 : -0.12, 0, 0]; }
+      else if (wk === 'mg' && !aiming) { aR = -0.75 - walk * 0.1; aL = -1.05; zL = 0.3; wp = [0.12, 1.02, 0.32]; wr = [0.1, 0, 0]; }
+      else if (wk === 'flamer') { aR = -0.85; aL = -1.1; zL = 0.3; wp = [0.14, 1.05, 0.36]; wr = [aiming ? 0 : 0.15, aiming ? Math.sin(this.time * 6 + i) * 0.18 : 0, 0]; }
+      if (aiming && wk !== 'at' && wk !== 'flamer') { aR = -1.48; aL = -1.5; zR = -0.18; zL = 0.32; wp = [0.13, 1.44, 0.34]; wr = [0, 0, 0]; }
+      if (pp > 0.01) { const k = pp; aR = aR * (1 - k) - 2.75 * k; aL = aL * (1 - k) - 2.8 * k; zR *= 1 - k; zL = zL * (1 - k) + 0.25 * k; wp = [wp[0] * (1 - k) + 0.1 * k, wp[1] * (1 - k) + 1.98 * k, wp[2] * (1 - k) + 0.16 * k]; wr = [wr[0] * (1 - k) - Math.PI / 2 * k, wr[1] * (1 - k), wr[2] * (1 - k)]; }
+      if (dig) { aR = aL = -0.9 + dig * 0.5; wp = [0.1, 1.0, 0.45]; wr = [-0.8 + dig * 0.4, 0, 0]; }
+      if (u.carry?.n && !u.digging) { aR = aL = -0.35 - walk * 0.1; }
+      aR += kick * 0.22; aL += kick * 0.16;
+      const armR = put(this.sp.armR, 0.33, 1.47, 0, aR, 0, zR).clone(), armL = put(this.sp.armL, -0.33, 1.47, 0, aL, 0, zL).clone();
+      this.sp.handR.setMatrixAt(i, armR); this.sp.handL.setMatrixAt(i, armL); this.sp.band.setMatrixAt(i, L.band ? armL : hide);
+      for (const k in this.helmets) this.helmets[k].setMatrixAt(i, k === L.head ? headM : hide);
+      const recoil = kick * (wk === 'sniper' ? 0.16 : wk === 'at' ? 0.2 : 0.09) * (pp > 0.5 ? (wk === 'sniper' ? 0.5 : 0.6) : 1);
+      const wm = wk ? put(null, wp[0], wp[1] + (pp > 0.5 ? recoil : 0), wp[2] - (pp > 0.5 ? 0 : recoil), wr[0], wr[1], wr[2]) : hide; for (const k in this.weps) this.weps[k].setMatrixAt(i, k === wk ? wm : hide);
       const bk = u.carry?.n ? { wood: 'log', fuel: 'can', ammo: 'crate', food: 'sack' }[u.carry.k] : L.back; for (const k in this.backs) this.backs[k].setMatrixAt(i, k === bk ? root : hide);
       const c = u.dead ? L.uni.clone().multiplyScalar(0.7) : L.uni;
-      for (const m of [this.sp.torso, this.sp.legL, this.sp.legR, this.sp.armL, this.sp.armR]) m.setColorAt(i, c);
-      this.sp.head.setColorAt(i, L.skin); this.helmets[L.head].setColorAt(i, L.helm);
+      for (const m of [this.sp.torso, this.sp.legL, this.sp.legR, this.sp.shinL, this.sp.shinR, this.sp.armL, this.sp.armR]) m.setColorAt(i, c);
+      this.sp.head.setColorAt(i, L.skin); this.sp.handL.setColorAt(i, L.skin); this.sp.handR.setColorAt(i, L.skin); if (L.band) this.sp.band.setColorAt(i, L.band); this.helmets[L.head].setColorAt(i, L.helm);
     }
     this._max = max; for (const m of all) { m.count = max; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
