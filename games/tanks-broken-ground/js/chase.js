@@ -11,13 +11,13 @@ const dampAng=(a,b,k,dt)=>a+wrap(b-a)*(1-Math.exp(-k*dt));
 // How far the player may drive either side of the road, and where the bridge can be shot out.
 const ZONE=[-56,56];
 // Preferred fighting distance and longest shot, in metres.
-const FIGHT={buggy:[17,30],tank:[33,54],heavy:[30,52],mortar:[45,72],heli:[25,42],drone:[0,0],turret:[95,64],launcher:[200,80],boss:[36,74]};
+const FIGHT={truck:[0,0],buggy:[17,30],tank:[33,54],heavy:[30,52],mortar:[45,72],heli:[25,42],drone:[0,0],turret:[95,64],launcher:[200,80],boss:[36,74]};
 // Tank guns shoot flat and fast; this scales gravity for the player's shells.
 const FLAT=.6,ZOOMS=[1,2.5,5];
 export class Chase extends Game{
   load(m){this.flat=save.side;super.load(m);this.zone=m.zone||ZONE;this.ctl={cam:0,pitch:-.07,thr:0,str:0,brake:false,cruise:0,zoom:0,free:false,touch:this.ctl?.touch??false,lock:null,lost:0,dist:1,py:null,disp:.02,ar:40,gun:null,over:null};this.hitT=0;this.sol=null;}
   begin(m,endless){super.begin(m,endless);if(this.flat)return;const p=this.player;p.x=22;p.z=5.5;p.y=this.world.floor(p.x,60,p.z);p.h=0;for(const u of this.units)if(u.foe)u.h=PI;p.speed*=1.18;p.gy=0;p.ge=.02;p.om=p.lean=0;this.pose(p,0);
-    if(this.relay)this.relay.hp=this.relay.hp.map(v=>v*1.6);if(this.bridge&&!endless)this.bridge.hp=this.bridge.hp.map(v=>v*2.3);
+    if(this.bridge&&!endless)this.bridge.hp=this.bridge.hp.map(v=>v*2.3);
     this.piers=m.goal==='bridge'&&!endless?[.3,.68].map(k=>({x:this.bridge.x+Math.floor(this.bridge.nx*k)+1,y:this.bridge.top-4,z:0,ht:3,pier:true})):[];this.control(p,.001);}
   // An arrowhead on the ground ahead of the hull, so the front of the tank is always clear.
   nose(){let m=this.arrow;if(!m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([2.6,0,0,-.5,0,1.9,.4,0,0,2.6,0,0,.4,0,0,-.5,0,-1.9],3));m=this.arrow=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:2,depthWrite:false,fog:false}));m.renderOrder=5;m.rotation.order='YXZ';this.scene.add(m);}
@@ -28,7 +28,7 @@ export class Chase extends Game{
   foe(type,x,high,z){if(this.flat)return super.foe(type,x,high);const fixed=type==='turret'||type==='launcher';if(!fixed)[x,z]=this.spot(x,z);const u=super.foe(type,x,fixed?high:this.ter.at(x,z)+1,z||0);
     u.h=PI;u.az=0;{const k=type==='boss'?1.3:1;u.hp*=k;u.max=u.hp;if(type==='boss'){u.cannon*=1.1;u.rackHp*=1.1;u.cMax=u.cannon;u.rMax=u.rackHp;}}u.range=FIGHT[type][0]*rand(.86,1.14);u.reach=FIGHT[type][1];u.sd=pick([-1,1]);u.shift=rand(2,6);if(u.air){u.z=(this.player?.z||0)+rand(-30,30);u.x+=Math.sign(x-(this.player?.x||0))*40;u.y=this.ter.at(x,z)+24;}this.pose(u,0);return u;}
   pose(u,dt){if(this.flat)return super.pose(u,dt);const g=u.v.g;g.position.set(u.x,u.y,u.z);g.rotation.set(u.roll+(u.rr||0),-u.h,u.pitch+(u.lean||0)+(u.rk||0));if(!u.v.turret||u.v.rackOnly)return;
-    const want=Math.atan2(u.az,u.ax),el=Math.asin(clamp(u.ay,-1,1));u.ty=u.ty===undefined||!dt||u===this.player?want:u.ty+clamp(wrap(want-u.ty)*9,-4.2,4.2)*dt;const d=u.ty-u.h,b=u.v.barrel,l=el-(u.pitch*Math.cos(d)-u.roll*Math.sin(d));u.v.turret.rotation.y=-d;
+    const want=Math.atan2(u.az,u.ax),el=Math.asin(clamp(u.ay,-1,1));u.ty=u.ty===undefined||!dt||u===this.player?want:u.ty+clamp(wrap(want-u.ty)*9,-4.2,4.2)*dt;if(u.v.fixed)u.ty=u.h+clamp(wrap(u.ty-u.h),-u.v.fixed,u.v.fixed);const d=u.ty-u.h,b=u.v.barrel,l=el-(u.pitch*Math.cos(d)-u.roll*Math.sin(d));u.v.turret.rotation.y=-d;
     if(!(u.type==='boss'&&u.cannon<=0))b.rotation.z=dt&&u!==this.player?damp(b.rotation.z,l,12,dt):l;u.recoil=Math.max(0,u.recoil-dt*3);b.userData.x??=b.position.x;b.position.x=b.userData.x-u.recoil*u.recoil*.5;}
   hurt(u,d,...a){super.hurt(u,!this.flat&&u===this.player?d*(save.level===2?.52:.74)*(a[0]?.type==='boss'?.72:1):d,...a);if(!this.flat&&u.foe&&a[0]===this.player&&d>4){this.hitT=.3;this.hitKill=u.dead;}}
   // ---- driving ----
@@ -46,6 +46,7 @@ export class Chase extends Game{
     const[za,zb]=this.zone,wide=me?0:4;let x=clamp(u.x+u.vx*dt,me?5:-62,me?(this.map.playerMax&&!this.endless?this.map.playerMax:240):264),z=clamp(u.z+u.vz*dt,za-wide,zb+(wide?Math.min(wide,2):0));
     for(const q of this.units)if(q!==u&&!q.air&&!q.dead){const dx=x-q.x,dz=z-q.z,d=Math.hypot(dx,dz)||1,R=(u.hl+q.hl)*.66;if(d<R&&Math.abs(q.y-u.y)<3){const n=(R-d)*(q.type==='boss'||q.type==='turret'?1:.5);x+=dx/d*n;z+=dz/d*n;}}
     for(const q of this.silos)if(!q.dead){const dx=x-q.x,dz=z-q.z,d=Math.hypot(dx,dz)||1,R=2.4+u.hw;if(d<R){x=q.x+dx/d*R;z=q.z+dz/d*R;}}
+    if(me&&this.map.span&&u.vy<=0&&this.brink(u,x-u.x,z-u.z)){x=u.x;z=u.z;u.vx=u.vz=0;if(this.time>(this.brinkT||0)){this.brinkT=this.time+8;this.ui.toast('River ahead. Use the bridge.');}}
     const go=(x-u.x)*c+(z-u.z)*s;u.x=x;u.z=z;
     if(Math.abs(go)>.001){u.v.roll(go);const e=Math.sign(go),v=Math.abs(go)/dt;if(u.type!=='drone')for(const q of[-1.46,1.46])if(this.ter.print(x-c*u.hl*.5*e-s*q,z-s*u.hl*.5*e+c*q))this.ter.dirty=true;
       if(Math.random()<v*dt*2.4){const q=pick([-1.4,1.4]);this.fx.dust(x-c*u.hl*.8*e-s*q,u.y+.3,z-s*u.hl*.8*e+c*q,1.1+v*.06);}
@@ -56,6 +57,8 @@ export class Chase extends Game{
     else{u.y=damp(u.y,gy,16,dt);u.vy=0;u.fall=-99;}
     if(w&&u.y<w.y-1&&!u.dead&&this.ter.start(x,z)<w.y-1)this.hurt(u,400,u.foe?this.player:null,true);
     u.pitch=damp(u.pitch,Math.atan(slope),9,dt);u.roll=damp(u.roll,Math.atan((l-r)/(H*2)),9,dt);}
+  // The crew stops at a river bank instead of driving over it. The bridge deck counts as ground, holes in it do not.
+  brink(u,dx,dz){const l=Math.hypot(dx,dz),w=this.map.water;if(!w||l<1e-4)return false;const a=dx/l,b=dz/l,X=u.x+a*u.hl*.7,Z=u.z+b*u.hl*.7;return this.world.floor(X,u.y+1.5,Z)<u.y-1.9&&(this.ter.start(X,Z)<w.y-1||this.ter.start(u.x+a*9,u.z+b*9)<w.y-1);}
   // Tracked vehicles drive straight through walls, at a price in speed.
   ram(u,e){if(this.flat)return super.ram(u,e);if(u.type==='turret'||u.type==='launcher'||this.time-(u.rt||0)<.05)return;u.rt=this.time;const c=Math.cos(u.h),s=Math.sin(u.h),R=u.hl+1,W=u.hw,v=new THREE.Vector3(),w=new THREE.Vector3();let n=0;
     for(const t of this.world.list){if(t.bridge||t.relay||u.x+R<t.x||u.x-R>t.x+t.nx||u.z+R<t.z||u.z-R>t.z+t.nz)continue;let k=0;
@@ -88,7 +91,7 @@ export class Chase extends Game{
   // Swing the turret and barrel towards the reticle at a real rate, and grow or settle the aiming circle.
   lay(p,dt){const c=this.ctl,w=WEAPONS[this.w],V=this.speedOf(w),g=G*w.g*FLAT,s=this.sight();
     if(!c.free||!this.sol){const r=this.cast(...s),t=c.lock;c.over=r.u||null;let A=r;if(t){const T=save.level===2||t.pier?0:Math.min(2,Math.hypot(t.x-p.x,t.z-p.z)/V);A={x:t.x+(t.vx||0)*T,y:t.y+t.ht*.45,z:t.z+(t.vz||0)*T};}else if(r.u)A={x:r.x,y:clamp(r.y,r.u.y+.3,r.u.y+r.u.ht),z:r.z};this.sol={A};}
-    const A=this.sol.A,m=this.muzzle(p,Math.cos(p.gy)*Math.cos(p.ge),Math.sin(p.ge),Math.sin(p.gy)*Math.cos(p.ge)),l=p.v.muzzle*.9+.9,d=Math.max(2,Math.hypot(A.x-p.x,A.z-p.z)-l),h=A.y-(p.y+2.25)-Math.sin(p.ge)*l,q=V**4-g*(g*d*d+2*h*V*V),el=clamp(!g?Math.atan2(h,d):q<0?.8:Math.atan((V*V-Math.sqrt(q))/(g*d)),-.45,1.1);
+    const A=this.sol.A,m=this.muzzle(p,Math.cos(p.gy)*Math.cos(p.ge),Math.sin(p.ge),Math.sin(p.gy)*Math.cos(p.ge)),l=p.v.muzzle*.9+.9,d=Math.max(2,Math.hypot(A.x-p.x,A.z-p.z)-l),h=A.y-(p.y+(p.v.mh?p.v.mh*p.v.scale:2.25))-Math.sin(p.ge)*l,q=V**4-g*(g*d*d+2*h*V*V),el=clamp(!g?Math.atan2(h,d):q<0?.8:Math.atan((V*V-Math.sqrt(q))/(g*d)),-.45,1.1);
     const rate=c.touch?2.1:1.75,dy=wrap(Math.atan2(A.z-p.z,A.x-p.x)-p.gy),sy=clamp(dy,-rate*dt,rate*dt);p.gy=wrap(p.gy+sy);p.ge+=clamp(el-p.ge,-1.3*dt,1.3*dt);c.off=Math.abs(dy);this.swing=Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);
     p.ax=Math.cos(p.gy)*Math.cos(p.ge);p.az=Math.sin(p.gy)*Math.cos(p.ge);p.ay=Math.sin(p.ge);
     const run=Math.min(1,Math.hypot(p.vx,p.vz)/p.speed),want=.0045+.016*run+.010*Math.min(1,Math.abs(p.om))+.010*Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);c.disp=damp(c.disp,want,want>c.disp?9:2*(1+.22*save.up.optics),dt);
@@ -104,23 +107,26 @@ export class Chase extends Game{
   // ---- enemies ----
   lob3(u,A,deg,w){const a=deg*PI/180,h=Math.atan2(A.z-u.z,A.x-u.x),ax=Math.cos(a)*Math.cos(h),az=Math.cos(a)*Math.sin(h),ay=Math.sin(a),[mx,my,mz]=this.muzzle(u,ax,ay,az),d=Math.hypot(A.x-mx,A.z-mz),k=d*Math.tan(a)-(A.y-my);if(k<=.5)return null;return{ax,ay,az,mx,my,mz,v:Math.min(64,Math.sqrt(G*w.g*d*d/(2*Math.cos(a)**2*k)))};}
   warn(f,R){if(f.hit)this.marks.push({x:f.x,y:f.y,z:f.z,l:f.t,T:f.t,R});}
-  shootAt(u,w,A,deg,spread){const e=spread*this.lv.aim*u.err,a=this.lob3(u,{x:A.x+rand(-e,e)*.85,y:A.y,z:A.z+rand(-e,e)*.85},deg,w);if(!a)return;u.ax=a.ax;u.ay=a.ay;u.az=a.az;this.shoot(u,w,a.mx,a.my,a.ax*a.v,a.ay*a.v,a.mz,a.az*a.v);this.warn(this.fly(a.mx,a.my,a.ax*a.v,a.ay*a.v,w,9,a.mz,a.az*a.v),w.R);u.recoil=1;u.err=Math.max(.4,u.err*.82);this.fx.muzzle(a.mx,a.my,a.ax,a.ay,w.miss?.6:u.type==='boss'?2:1,a.mz,a.az);w.miss?this.sfx.rocket(u.x,u.z):this.sfx.shot(u.x,.7,u.z);}
+  shootAt(u,w,A,deg,spread){const e=spread*this.lv.aim*u.err,a=this.lob3(u,{x:A.x+rand(-e,e)*.85,y:A.y,z:A.z+rand(-e,e)*.85},deg,w);if(!a)return;u.ax=a.ax;u.ay=a.ay;u.az=a.az;this.shoot(u,this.load1(w,u),a.mx,a.my,a.ax*a.v,a.ay*a.v,a.mz,a.az*a.v);this.warn(this.fly(a.mx,a.my,a.ax*a.v,a.ay*a.v,w,9,a.mz,a.az*a.v),w.R);u.recoil=1;u.err=Math.max(.4,u.err*.82);this.fx.muzzle(a.mx,a.my,a.ax,a.ay,w.miss?.6:u.type==='boss'?2:1,a.mz,a.az);w.miss?this.sfx.rocket(u.x,u.z):this.sfx.shot(u.x,.7,u.z);}
   // Swing the heading round buildings, drops and the edge of the field.
   steer(u,to,dt){u.nav=(u.nav||0)-dt;if(u.nav>0)return to+u.turn;u.nav=.3;u.turn=0;const[za,zb]=this.zone,y0=u.y;for(const o of[0,.45,-.45,.9,-.9,1.4,-1.4,2,-2]){let ok=true,y=y0;for(const d of[u.hl+2,u.hl+6,u.hl+11]){const x=u.x+Math.cos(to+o)*d,z=u.z+Math.sin(to+o)*d,g=this.ter.at(x,z);if(z<za-3||z>zb+1.5||y-g>4||g-y>6||this.world.hit(x,g+1.6,z)||this.silos.some(s=>!s.dead&&Math.hypot(s.x-x,s.z-z)<4.5)){ok=u.x>104&&u.x<156&&this.bridge&&!this.cut&&Math.abs(z)<2.4;if(!ok)break;}y=g;}if(ok){u.turn=o;break;}}return to+u.turn;}
-  think(u,dt){if(this.flat)return super.think(u,dt);const p=this.aimAt(u),dx=p.x-u.x,dz=p.z-u.z,ad=Math.hypot(dx,dz)||1,to=Math.atan2(dz,dx);u.cool-=dt;this.blind(u,p);const lead=rand(.1,1);let A={x:p.x+p.vx*lead,y:p.y+1,z:p.z+p.vz*lead};
-    if(this.relay&&this.map.goal==='defend'&&!this.endless&&u.ph>3)A={x:this.relay.x+this.relay.nx/2+rand(-4,4),y:this.relay.y+2,z:this.relay.z+this.relay.nz/2};
-    if(u.air)return this.stuka(u,dt,p);if(u.type==='drone')return this.creep(u,dt,p);
+  // Most attackers head for whatever you are guarding, and only turn on you when you get close to them.
+  prize(u){const r=this.relay,q=this.player;if(!this.holding||u.air||u.type==='buggy'||u.type==='drone'||u.ph<2.2||Math.hypot(q.x-u.x,q.z-u.z)<24)return null;return{x:r.x+r.nx*(.25+.5*((u.ph*5)%1)),y:r.y+Math.min(6,r.ny*.4),z:r.z+r.nz/2,vx:0,vz:0,ht:3};}
+  think(u,dt){if(this.flat)return super.think(u,dt);const p=this.prize(u)||this.aimAt(u),dx=p.x-u.x,dz=p.z-u.z,ad=Math.hypot(dx,dz)||1,to=Math.atan2(dz,dx);u.cool-=dt;this.blind(u,p);const lead=rand(.1,1);let A={x:p.x+p.vx*lead,y:p.y+1,z:p.z+p.vz*lead};
+    if(u.air)return this.stuka(u,dt,this.bombAt(u,p));if(u.run&&this.slipped(u))return;if(u.type==='drone')return this.creep(u,dt,p);
     let want=0,head=u.h;const t=u.type;
     // Reverse without turning tail when too close.
     const back=()=>{want=-.8;head=to;};
-    if(this.bridge&&!this.cut&&!this.endless&&u.x>104&&u.speed){// Line up with the bridge and cross it.
+    if(u.run){want=1;const r=this.map.runZ||0;head=this.steer(u,Math.atan2(clamp(r-u.z,-8,8),-14),dt);}
+    else if(this.map.goal==='bridge'&&!this.cut&&!this.endless&&u.x>104&&u.speed){// Line up with the bridge and cross it.
       want=1;head=u.x>156?Math.atan2(-u.z,152-u.x):Math.atan2(-u.z*.7,-5);if(u.x>156)head=this.steer(u,head,dt);if(ad<20)want=0;}
     else if(t==='buggy'){want=1;if(ad>u.range+6)head=this.steer(u,to,dt);else{if((u.st-=dt)<=0){u.st=rand(2,4.5);u.sd*=pick([1,1,-1]);}head=this.steer(u,to+u.sd*(HALF+clamp((u.range-ad)*.07,-.7,.7)),dt);}}
     else if(t==='boss'){if(ad>u.range){want=1;head=to;}else if(ad<u.range*.55)back();else head=to;}
-    else if(u.speed){if(ad>u.range){want=1;head=this.steer(u,to,dt);}else if(ad<u.range*.45)back();else if((u.shift-=dt)<0){want=.8;head=this.steer(u,to+u.sd*HALF,dt);if(u.shift<-2.2){u.shift=rand(3,7);u.sd=pick([-1,1]);}}else head=to+u.sd*.5;}
+    else if(u.speed){if(ad>u.range){want=1;head=this.steer(u,to,dt);}else if(ad<u.range*.45)back();else if((u.shift-=dt)<0){want=.8;head=this.steer(u,to+u.sd*HALF,dt);if(u.shift<-2.2){u.shift=rand(3,7);u.sd=pick([-1,1]);}}else head=u.v.fixed?to:to+u.sd*.5;}if(u.v.low)u.h=wrap(u.h+clamp(wrap(to-u.h),-.5*dt,.5*dt));
     if(want>0)for(const q of this.units)if(q!==u&&q.foe&&!q.air){const a=q.x-u.x,b=q.z-u.z;if(Math.hypot(a,b)<u.hl+q.hl+1&&Math.cos(wrap(Math.atan2(b,a)-u.h))>.6){want*=.25;break;}}
     const off=Math.abs(wrap(head-u.h));this.drive(u,want*(off>1.2?.15:1),dt,head);if(u.dead)return;
     // Weapons
+    if(t==='truck'){this.pose(u,dt);return;}
     const level=(k,el)=>{u.ax=damp(u.ax,Math.cos(to)*Math.cos(el),k,dt);u.az=damp(u.az,Math.sin(to)*Math.cos(el),k,dt);u.ay=damp(u.ay,Math.sin(el),k,dt);};
     if(t==='buggy'){level(9,clamp((p.y+1-u.y-2)/ad,-.4,.5));if(ad<u.reach&&u.cool<=0){u.burst=(u.burst??9)-1;u.cool=u.burst>0?.09:rand(1.3,2.4);if(u.burst<=0)u.burst=9;this.mg(u,p,ad,.6*this.lv.dmg);}}
     else if(t==='boss')this.bossFire(u,dt,A,ad,level,p);
@@ -134,9 +140,9 @@ export class Chase extends Game{
     if(u.cannon<=0&&u.rackHp<=0&&ad<36&&Math.random()<dt*9)this.mg(u,p,ad,1.1*this.lv.dmg);
     if(Math.random()<dt*9)this.fx.smoke(u.x-6.6*c,u.y+7.4,u.z-6.6*s,1.2,3,.05,.5,3.5);if(u.hp<u.max*.5&&Math.random()<dt*14)this.fx.flame(u.x+rand(-5,5),u.y+rand(4,6.5),u.z+rand(-3,3),1.3);}
   spawnWave(list){if(this.flat)return super.spawnWave(list);const p=this.player,bridge=this.map.goal==='bridge'&&!this.endless;let k=0;
-    const back=!bridge&&p.x>200,s=back?-1:1;
+    const span=this.map.span&&!bridge&&p.x<150&&!this.endless,back=!bridge&&this.map.goal!=='block'&&this.map.goal!=='hold'&&p.x>200,s=back?-1:1;
     // Elite sends more of them.
-    const more={buggy:1,tank:1,drone:1,mortar:1};for(const[type,n0,at]of list)for(let i=0,n=n0+(this.endless||at&&type!=='tank'||save.level<2?0:more[type]||0);i<n;i++){let x=at?p.x+(at-p.x)*.68+i*6:p.x+s*(64+k*5+rand(8));if(bridge&&!at)x=200+k*8+rand(6);else if(bridge&&x>100&&x<166)x=166+k*7;k++;this.foe(type,clamp(x,-52,255));}
+    const more={buggy:1,tank:1,drone:1,mortar:1};for(const[type,n0,at]of list)for(let i=0,n=n0+(this.endless||at&&type!=='tank'||save.level<2?0:more[type]||0);i<n;i++){let x=at?p.x+(at-p.x)*.68+i*6:p.x+s*(64+k*5+rand(8));if((bridge||span||this.map.goal==='block')&&!at)x=200+k*8+rand(6);else if(bridge&&x>100&&x<166)x=166+k*7;k++;this.foe(type,clamp(x,-52,255));}
     if(this.waveI>0){this.sfx.alarm();if(p.hp<p.max){const r=Math.min(18,p.max-p.hp);p.hp+=r;this.say(p,6,'Field repair +'+Math.ceil(r),'#d8f0c0',1.1);}}}
   // ---- camera ----
   frame(real){this.nose();this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}

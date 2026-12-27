@@ -25,6 +25,7 @@ export const FOES={
   buggy:{hp:38,speed:12,pay:12,range:15,name:'Half-track'},
   tank:{hp:92,speed:5.5,pay:28,range:56,name:'Panzer IV'},
   heavy:{hp:210,speed:3.6,pay:60,range:50,name:'Tiger'},
+  truck:{hp:42,speed:8.6,pay:16,range:0,name:'Supply truck'},
   mortar:{hp:58,speed:7,pay:30,range:82,name:'Mortar half-track'},
   heli:{hp:80,speed:13,pay:45,range:34,name:'Stuka'},
   drone:{hp:13,speed:9,pay:12,range:0,name:'Goliath mine'},
