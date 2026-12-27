@@ -131,13 +131,15 @@ function brokenGeometry(kind){const G=[],add=(x0,x1,y0,y1,z0,z1,id,k,c,seg=1)=>{
 class Pool{
   constructor(scene,geo,mat,n,depth){geo=geo.clone();this.n=n;this.cell=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);this.info=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);geo.setAttribute('aCell',this.cell);geo.setAttribute('aInfo',this.info);
     const m=this.mesh=new THREE.InstancedMesh(geo,mat,n);if(depth)m.customDepthMaterial=depth;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);m.count=0;scene.add(m);this.reset();}
-  reset(){this.free=[];this.top=0;this.mesh.count=0;this.a=1e9;this.b=-1;}
-  mark(i){if(i<this.a)this.a=i;if(i>this.b)this.b=i;}
+  reset(){this.free=[];this.top=0;this.mesh.count=0;this.pages=new Set();}
+  mark(i){this.pages.add(i>>7);}
   get room(){return this.n-this.top+this.free.length;}
   alloc(){let i=this.free.pop();if(i===undefined){if(this.top>=this.n)return -1;i=this.top++;this.mesh.count=this.top;}return i;}
   kill(i){this.mesh.instanceMatrix.array.fill(0,i*16,i*16+16);this.free.push(i);this.mark(i);}
   put(i,mat,cell,info,col){this.mesh.instanceMatrix.array.set(mat.elements,i*16);this.cell.array.set(cell,i*3);this.info.array.set(info,i*4);this.mesh.instanceColor.array.set(col,i*3);this.mark(i);}
-  flush(){if(this.b<0)return;const o=this.a,n=this.b-o+1;for(const t of[this.mesh.instanceMatrix,this.cell,this.info,this.mesh.instanceColor]){t.addUpdateRange(o*t.itemSize,n*t.itemSize);t.needsUpdate=true;}this.a=1e9;this.b=-1;}
+  // Only the pages of 128 blocks that changed go to the graphics card. Neighbouring pages travel together.
+  flush(){if(!this.pages.size)return;const P=[...this.pages].sort((a,b)=>a-b),R=[];for(const p of P){const l=R.at(-1);if(l&&p-l[1]<=2)l[1]=p;else R.push([p,p]);}this.pages.clear();
+    for(const t of[this.mesh.instanceMatrix,this.cell,this.info,this.mesh.instanceColor]){for(const[a,b]of R){const o=a*128,n=Math.min(this.n,(b+1)*128)-o;t.addUpdateRange(o*t.itemSize,n*t.itemSize);}t.needsUpdate=true;}}
 }
 const M2=new THREE.Matrix4(),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),V2=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1),AX=new THREE.Vector3(1,0,0),Q2=new THREE.Quaternion();
 // House trim: doors, shutters, sills, eaves, gutters, ridge caps, chimney stacks and a stone plinth.
@@ -191,7 +193,7 @@ export class World{
   settleIn(x,z){const G=[];let v=0,n=0;for(const s of this.list){const g=farShape(s);G.push(g);v+=g.rv=Math.ceil(g.attributes.position.count*1.7)+60;n+=g.ri=Math.ceil(g.index.count*1.7)+90;}if(!G.length)return;const b=this.far=new THREE.BatchedMesh(G.length,v,n,this.farMat??=farMaterial(this.T));b.castShadow=b.receiveShadow=true;b.sortObjects=false;const I=new THREE.Matrix4();G.forEach((g,i)=>{const id=b.addInstance(b.addGeometry(g,g.rv,g.ri));b.setMatrixAt(id,I);this.list[i].farId=id;g.dispose();});b.frustumCulled=false;this.scene.add(b);this.focus(x,z,1,0,true);}
   // Show the buildings you are close to block by block, and the rest as plain shapes. (dx,dz) is where the camera looks.
   focus(x,z,dx=1,dz=0,all){if(!all&&(this.fc=(this.fc+1)%4))return;const R=this.low?62:84,L=[];for(const s of this.list){const a=Math.max(s.x-x,x-s.x-s.nx,0),b=Math.max(s.z-z,z-s.z-s.nz,0),d=Math.hypot(a,b),cx=s.x+s.nx/2-x,cz=s.z+s.nz/2-z,l=Math.hypot(cx,cz)||1;s.near=d-(cx*dx+cz*dz)/l*22;if(d<16)s.near=-50;L.push(s);}
-    L.sort((a,b)=>a.near-b.near);let room=this.low?15000:26000,busy=all?1e9:2;const on=[];for(const s of L){const want=s.near<R+(s.shown?10:0)&&(room-=s.alive*1.15)>0;if(!want){if(s.shown)s.hide();}else if(!s.shown)on.push(s);}
+    L.sort((a,b)=>a.near-b.near);let room=this.low?15000:26000,busy=all?1e9:1,out=all?1e9:1;const on=[];for(const s of L){const want=s.near<R+(s.shown?10:0)&&(room-=s.alive*1.15)>0;if(!want){if(s.shown&&out-->0)s.hide();}else if(!s.shown)on.push(s);}
     for(const s of on){if(busy--<=0)break;s.show();}}
   spawn(m,cell,info,col,v,w,size=1){let b;const kd=KIND[info[0]];if(this.bodies.length<this.MAXD){b={k:kd,i:this.debris[kd].alloc(),p:new THREE.Vector3(),v:new THREE.Vector3(),q:new THREE.Quaternion(),w:new THREE.Vector3(),s:new THREE.Vector3()};this.bodies.push(b);}else {b=this.bodies[this.next=(this.next+1)%this.MAXD];if(b.k!==kd){this.debris[b.k].kill(b.i);b.k=kd;b.i=this.debris[kd].alloc();}}
     m.decompose(b.p,b.q,b.s);b.s.multiplyScalar(size);if(info[0]===3||info[0]===17){b.s.z*=rand(.22,.5);b.s.x*=rand(.4,.8);}b.v.copy(v);b.w.copy(w);b.cell=cell;b.info=info;b.col=col;b.sleep=0;b.hit=false;b.age=0;this.debris[kd].put(b.i,m,cell,info,col);return b;}
@@ -211,8 +213,8 @@ export class World{
         b.p.y=g;b.v.y=Math.abs(b.v.y)*.2;b.v.x*=.55;b.v.z*=.55;b.w.multiplyScalar(.5);
         if(sp<1.6){b.sleep++;if(b.sleep===6)pile[k]+=.42*b.s.x*b.s.y*b.s.z;}}
       if(this.map?.water&&b.p.y<this.map.water.y&&!b.wet){b.wet=true;this.fx.splash(b.p.x,this.map.water.y,b.p.z,.6);b.v.multiplyScalar(.3);}
-      M.compose(b.p,b.q,b.s);this.debris[b.k].mesh.instanceMatrix.array.set(M.elements,b.i*16);}
-    if(ch)for(const p of this.debris)p.mesh.instanceMatrix.needsUpdate=true;if(loud>.1)sfx.rubble(Math.min(1,loud));
+      M.compose(b.p,b.q,b.s);{const D=this.debris[b.k];D.mesh.instanceMatrix.array.set(M.elements,b.i*16);D.mark(b.i);}}
+    if(loud>.1)sfx.rubble(Math.min(1,loud));
     for(const s of this.list)if(s.recheck>0&&(s.recheck-=dt)<=0)s.settle();
     this.trim.update(dt,ter);
     // Fallen buildings smoulder for a while; broken windows tinkle.

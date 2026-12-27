@@ -19,14 +19,21 @@ Uses three.js 0.180.0 (MIT, licence in `lib/`). Fonts load from Google Fonts.
 
 ## Controls
 
-W/S throttle, A/D turn the hull, mouse aims, left click fires, right click locks on (hold to look around), Shift or wheel zooms, Space brakes, R/F cruise, G machine gun, V air raid, 1-6/X/Tab/Z shells, C next view, Ctrl frees the cursor.
+W/S throttle, A/D turn the hull, mouse aims, left click fires, right click locks on (hold to look around), Shift or wheel zooms, Space brakes, R/F cruise, G machine gun, hold H repair, V air support, B changes its kind, 1-6/X/Tab/Z shells, C next view, Ctrl frees the cursor.
+
+`js/endless.js` is endless mode and the daily run: wave plans (`THEMES`), weather (`MOODS`), tasks between waves (`give`, `taskStep`, `won`) and field upgrades (`PERKS`). The daily seed comes from the UTC date. Best wave and best score per map are kept in `save.best` and `save.high`.
 
 `js/battle.js` adds friendly tanks, checkpoints, air raids and the machine gun on top of `js/chase.js`.
 
-`js/bomber.js` is the player's air raid: the bombsight view, the row of bombs and its controls.
+`js/bomber.js` is the player's air support: the bombsight view with its row of bombs, marking an area, and the shared charge.
+
+`js/air.js` holds the three kinds and their costs (`KINDS`), the planes for each battle (`WING`), the plane models, and the flights of the strike group and fighters (`Sortie`).
 
 ## Shells, armor and light
 - `js/classic.js`: Classic mode. Each tank's real shells, the armor table, and what happens on a hit. The wild shells live in `js/weapons.js` and `js/shells.js`.
 - `js/fleet.js`: every tank, gun, truck and car, built from published measurements, with its name, armor, speed and strength in `ROSTER`. `mix` in `js/maps.js` says which ones appear in each battle.
 - `js/vehicles.js`: shared model parts, the 88, rocket launcher, dive bomber, Goliath and Maus. The paint shader adds worn edges, rust, dust, rain and snow.
 - `js/fx.js`: smoke puffs are modelled in 3D at start-up and lit from six sides. `js/sky.js`: `Post` adds corner shading, contact shadows, soft smoke edges, light shafts, bloom and sharpening. It drops these by itself when the frame rate is low.
+
+People: `js/rig.js` draws jointed soldiers as instances, `js/troops.js` runs the infantry, medics, commander and the engineer (hold H or Repair).
+`js/grit.js` is the last layer: tracks, engine and turret that can break (`BREAK`), Panzerfausts, men in trenches, the Bell, the notes about what was real (`NOTES`), automatic fire and the menu camera. The name of the made-up-shells mode is `WILD` in `js/core.js`.

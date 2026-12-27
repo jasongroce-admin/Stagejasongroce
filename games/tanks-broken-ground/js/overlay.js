@@ -24,6 +24,7 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
   // A circle lying on the ground
   const loop=(x,y,z,R,flat)=>{h2.beginPath();for(let i=0;i<=28;i++){const a=i/28*6.2832,X=x+Math.cos(a)*R,Z=z+Math.sin(a)*R,q=pt(X,flat?y:Math.max(y-1.5,Math.min(y+2.5,ter.at(X,Z)))+.15,Z);if(q[2])return false;i?h2.lineTo(q[0],q[1]):h2.moveTo(q[0],q[1]);}return true;};
   const line=(a,b)=>{if(a[2]||b[2])return;h2.beginPath();h2.moveTo(a[0],a[1]);h2.lineTo(b[0],b[1]);h2.stroke();};
+  const tick=(x,y,s)=>{for(const[col,w]of[[DARK,5],['#9db09a',2.4]]){h2.strokeStyle=col;h2.lineWidth=w;h2.beginPath();h2.moveTo(x-s,y);h2.lineTo(x-s*.3,y+s*.7);h2.lineTo(x+s,y-s*.8);h2.stroke();}};
   // Where the last hit came from
   if(p.from&&!p.dead){const a=Math.atan2(p.from.z-p.z,p.from.x-p.x)-g.heading-Math.PI/2,Q=Math.min(W,H)*.2,cy=(top+H-lift)/2;h2.globalAlpha=Math.min(1,p.from.t);h2.strokeStyle=RED;h2.lineWidth=7;h2.beginPath();h2.arc(W/2,cy,Q,a-.28,a+.28);h2.stroke();h2.globalAlpha=1;}
   for(const t of g.tracers){const k=t.l/.07,at=k=>pt(t.x0+(t.x1-t.x0)*k,t.y0+(t.y1-t.y0)*k,t.z0+(t.z1-t.z0)*k);h2.strokeStyle='rgba(255,214,150,.9)';h2.lineWidth=1.8;line(at(k*.6+.04),at(Math.min(1,k*.6+.4)));}
@@ -52,6 +53,9 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
     if(lock){const R=(u.hl||2)+.6,f=cam.position,d=Math.hypot(u.x-f.x,u.y-f.y,u.z-f.z),e=pt(u.x,u.y-.3,u.z),b=pt(u.x,u.y+u.ht+.5,u.z),h=Math.max(22,e[1]-b[1]),w=Math.max(h*Math.min(1.7,R*2/(u.ht+.8)),30),l=x-w/2,r=x+w/2,t=(e[1]+b[1])/2-h/2,o=t+h,k=Math.min(12,w*.25);for(const[col,lw]of[[DARK,5],[RED,2.5]]){h2.strokeStyle=col;h2.lineWidth=lw;h2.beginPath();for(const[X,Y,sx,sy]of[[l,t,1,1],[r,t,-1,1],[l,o,1,-1],[r,o,-1,-1]]){h2.moveTo(X+sx*k,Y);h2.lineTo(X,Y);h2.lineTo(X,Y+sy*k);}h2.stroke();}label((u.pier?'Bridge pier  ':'')+Math.round(dist)+' m',x,o+18,15,'#fff',F);}
     if(!u.pier&&u.type!=='boss'&&(u.hp<u.max||u.goal||lock||u===c.over)){const w=u.type==='drone'?20:42,Y=y-(lock?14:16);if(lock||u===c.over)label(u.name,x,Y-7,14,'#fff',F);h2.fillStyle=DARK;h2.fillRect(x-w/2-1,Y-1,w+2,6);h2.fillStyle=u.goal?RED:'#fff';h2.fillRect(x-w/2,Y,w*clamp(u.hp/u.max),4);}
     if(u.type==='boss')[['Cannon',u.cannon,u.cMax,-36],['Radio',u.rackHp,u.rMax,36]].forEach(([n,v,m,o])=>{if(v<=0)return;h2.fillStyle=DARK;h2.fillRect(x+o-29,y-15,58,6);h2.fillStyle=RED;h2.fillRect(x+o-28,y-14,56*v/m,4);label(n,x+o,y-20,14,'#fff',F);});}
+  // Infantry: a small tick over enemies your side has seen, and a white cross over a man waiting for the medics
+  for(const m of g.men||[]){const d=Math.hypot(m.x-p.x,m.z-p.z),hurt=!m.foe&&m.st==='down';if(m.dead||!(m.foe?m.seen&&d<95:hurt&&d<70))continue;const q=pt(m.x,m.y+(hurt?1.1:2.1),m.z);if(q[2]||q[0]<0||q[0]>W)continue;if(hurt){h2.fillStyle=DARK;h2.fillRect(q[0]-7,q[1]-7,14,14);h2.fillStyle='#fff';h2.fillRect(q[0]-1.5,q[1]-5,3,10);h2.fillRect(q[0]-5,q[1]-1.5,10,3);}
+    else{h2.fillStyle=RED;h2.strokeStyle=DARK;h2.lineWidth=2;h2.beginPath();h2.moveTo(q[0]-3.5,q[1]-5);h2.lineTo(q[0]+3.5,q[1]-5);h2.lineTo(q[0],q[1]);h2.closePath();h2.stroke();h2.fill();}}
   for(const c of g.crates){const q=pt(c.x,c.y+7,c.z);if(!q[2])label('Supply',q[0],q[1],14,'#d8f0c0',F);}
   // Friendly tanks: a blue marker, a call sign and their armor
   for(const u of g.units){if(!u.ally||u.dead)continue;const q=pt(u.x,u.y+u.ht+1,u.z);if(q[2]||q[0]<-4||q[0]>W+4)continue;const[x,y]=q;h2.fillStyle=TEAL;h2.strokeStyle=DARK;h2.lineWidth=2.5;h2.beginPath();h2.moveTo(x-5,y-9);h2.lineTo(x+5,y-9);h2.lineTo(x,y-3);h2.closePath();h2.stroke();h2.fill();
@@ -67,6 +71,8 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
       h2.globalAlpha=clamp((near-30)/90,.18,.85);h2.fillStyle=GREEN;h2.strokeStyle=DARK;h2.lineWidth=2.5;h2.beginPath();h2.moveTo(q[0],q[1]-6);h2.lineTo(q[0]+5,q[1]);h2.lineTo(q[0],q[1]+6);h2.lineTo(q[0]-5,q[1]);h2.closePath();h2.stroke();h2.fill();label(d+' m',q[0],q[1]-11,13,GREEN,F);h2.globalAlpha=1;}
     else{const dx=cp.x-p.x,dz=cp.z-p.z,co=Math.cos(g.heading),si=Math.sin(g.heading),f=dx*co+dz*si,r=dz*co-dx*si,l=Math.hypot(f,r)||1,X=W/2+r/l*W*.36,Y=clamp((top+H-lift)/2-f/l*(H-top-lift)*.38,top+40,H-lift-40);
       h2.globalAlpha=.8;h2.save();h2.translate(X,Y);h2.rotate(Math.atan2(-f,r)+Math.PI/2);h2.fillStyle=GREEN;h2.strokeStyle=DARK;h2.lineWidth=2.5;h2.beginPath();h2.moveTo(0,-11);h2.lineTo(8,5);h2.lineTo(0,1);h2.lineTo(-8,5);h2.closePath();h2.stroke();h2.fill();h2.restore();label(d+' m',X,Y+21,13,GREEN,F);h2.globalAlpha=1;}}
+  // Checkpoints behind you carry a tick
+  for(const c of g.cps||[])if(c.done&&Math.hypot(c.x-p.x,c.z-p.z)<110){const q=pt(c.x,c.y+8.5,c.z);if(q[2])continue;h2.globalAlpha=.7;tick(q[0],q[1],7);h2.globalAlpha=1;}
   for(const f of g.floats){const q=pt(f.x,f.y+f.l*2.4,f.z);if(q[2])continue;h2.globalAlpha=clamp((1.5-f.l)*2);label(String(f.t),q[0],q[1],16*f.s,f.c,F);h2.globalAlpha=1;}
   if(g.state==='play'&&!(busy&&small)&&mini[2]>9)miniTank(h2,p,...mini,p.h-g.heading,p.gy-g.heading,g.time);
   // Radar: up is where you are looking. The first-battle tip sits in its place on a phone.
@@ -75,8 +81,10 @@ export function overlay3({g,h2,W,H,pt,label,cam,ter,top,lift,small,busy,mini}){
   h2.fillStyle='rgba(239,236,226,.16)';h2.beginPath();h2.moveTo(X,Y);h2.arc(X,Y,R,-1.571-.42,-1.571+.42);h2.fill();const co=Math.cos(g.heading),si=Math.sin(g.heading),to=(x,z)=>{const dx=x-p.x,dz=z-p.z;let a=(dz*co-dx*si)*S,b=-(dx*co+dz*si)*S;const l=Math.hypot(a,b),m=R-5;if(l>m){a*=m/l;b*=m/l;}return[X+a,Y+b];};
   h2.fillStyle='rgba(239,236,226,.4)';for(const s of g.world.list){if(s.health<.25)continue;const x=s.x+s.nx/2,z=s.z+s.nz/2;if(Math.hypot(x-p.x,z-p.z)>98)continue;const[a,b]=to(x,z);h2.fillRect(a-2,b-2,4,4);}
   for(const q of g.crates){const[a,b]=to(q.x,q.z);h2.fillStyle='#b9e08a';h2.fillRect(a-2.5,b-2.5,5,5);}
+  for(const m of g.men||[])if(!m.dead&&(!m.foe||m.seen)&&Math.hypot(m.x-p.x,m.z-p.z)<98){const[a,b]=to(m.x,m.z);h2.fillStyle=m.foe?RED:TEAL;h2.beginPath();h2.arc(a,b,1.7,0,7);h2.fill();}
   for(const u of g.units)if(u.ally&&!u.dead){const[a,b]=to(u.x,u.z);h2.fillStyle=TEAL;h2.beginPath();h2.arc(a,b,3.2,0,7);h2.fill();}
   for(const r of g.raids||[])for(const q of r.planes)if(!q.dead){const[a,b]=to(q.x,q.z);h2.fillStyle=r.foe?RED:TEAL;h2.fillRect(a-3,b-1,6,2);h2.fillRect(a-1,b-3,2,6);}
+  for(const c of g.cps||[])if(c.done&&Math.hypot(c.x-p.x,c.z-p.z)<100){const[a,b]=to(c.x,c.z);tick(a,b,4);}
   if(g.cp){const[a,b]=to(g.cp.x,g.cp.z);h2.fillStyle=GREEN;h2.strokeStyle=DARK;h2.lineWidth=2;h2.beginPath();h2.moveTo(a,b-6);h2.lineTo(a+6,b);h2.lineTo(a,b+6);h2.lineTo(a-6,b);h2.closePath();h2.stroke();h2.fill();}
   for(const u of g.marksFor()){const[a,b]=to(u.x,u.z);h2.fillStyle=u.pier?'#fff':RED;h2.beginPath();h2.arc(a,b,u.type==='boss'?6:u.goal||u.pier?4:3,0,7);h2.fill();if(u===c.lock){h2.strokeStyle='#fff';h2.lineWidth=1.5;h2.beginPath();h2.arc(a,b,6,0,7);h2.stroke();}}
   // Speed and cruise setting under the radar

@@ -35,7 +35,7 @@ export const MAPS=[
  me:{kind:'kv1',mark:'red',paint:[0x46553a,0x39462f]},them:{paint:[0x4d5254,0x434849],names:DE,none:['drone','boss','launcher'],mix:{buggy:['kubel','sdkfz222','sdkfz251'],tank:['pz35t','pz35t','pz2'],heavy:['pz4d'],turret:['pak38','flak']}},
  sky:{zen:0x3f74ae,hor:0xdadfdd,gnd:0x7d7a56,sun:0xfff1d4,c1:0x97a3ae,c2:0xffffff,cloud:.42,elev:50,az:140,power:3.9,amb:.8,haze:.0026},grade:{ex:.95,sat:1.05,tint:[1,1,1]},
  ground:{uG1:0x4d6a2c,uG2:0x8d9a48,uD1:0x54402c,uD2:0x8a6d4c,uR1:0x5d574c,uR2:0x958c7c,uPatch:.7},
- flora:{grass:8200,g1:0x74893a,g2:0xb8b45a,gs:1,rocks:14,rockC:0x928b80,trees:44,tree:'pine',t1:0x26452a,t2:0x4c6b3a,ts:1.1,woods:[[25,-124,116,20,150],[165,-116,87,18,112],[75,128,188,16,162],[176,-36,14,8,22],[92,38,16,8,26]]},wind:[-1.4,1.4],war:.12,bedrock:-14,
+ flora:{bh:.6,grass:8200,g1:0x66783a,g2:0xa3a45c,gs:1,rocks:14,rockC:0x928b80,trees:44,tree:'pine',t1:0x26452a,t2:0x4c6b3a,ts:1.1,woods:[[25,-124,116,20,150],[165,-116,87,18,112],[75,128,188,16,162],[176,-36,14,8,22],[92,38,16,8,26]]},wind:[-1.4,1.4],war:.12,bedrock:-14,
  height:(x,z)=>ground('raseiniai')(x,z)+bump(x,z,13,1.2),
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[-210,3],[40,2],[120,4],[200,0],[310,3]],3,.42);t.road([[120,4],[128,-40],[120,-112]],2,.34);
   row(p,62,-24,[[9,1,5],[9,1,6,2],[7,1,0]],L.LOGWIN,[[.95,.86,.74],[.84,.74,.62],[1.02,.92,.8]],{roof:L.THATCH});p(B.barn,70,18,12,8,[.72,.62,.5],L.THATCH);p(B.house,132,-18,9,6,9,6,1,L.LOGWIN,[.9,.8,.68],{roof:L.THATCH});p(B.barn,146,-26,12,8,[.66,.56,.46],L.THATCH);p(B.house,166,16,9,6,9,6,1,L.LOGWIN,[.98,.86,.74],{roof:L.THATCH});p(B.wall,50,10,8,1,8,2,L.WOOD,1);p(B.wall,150,12,8,1,8,2,L.WOOD,1);p(B.wall,106,-12,7,1,7,2,L.WOOD,1);},
@@ -48,7 +48,7 @@ export const MAPS=[
  me:{kind:'t34',gun:'t34-42',mark:'red',paint:[0x6d6a62,0x57524a]},them:{paint:[0x545a5c,0x494c4a],names:DE,none:['drone','boss','launcher'],mix:{buggy:['sdkfz251','kubel'],tank:['pz3','stug','pz4'],heavy:['pz4'],turret:['pak38']}},
  sky:{zen:0x56616e,hor:0xb3a89a,gnd:0x5f564c,sun:0xf6dcb8,c1:0x5d5f64,c2:0xc9c2b8,cloud:.84,elev:22,az:150,power:2.5,amb:1,haze:.0056,fog:0x9a9186,disc:.3},grade:{ex:1.02,sat:.93,tint:[1.01,1,.99]},
  ground:{uG1:0x6b6452,uG2:0x8d8468,uD1:0x40362d,uD2:0x70614f,uR1:0x57524b,uR2:0x857d70,uPatch:.5,uWet:.35},
- flora:{grass:1400,g1:0x6a6440,g2:0x968a5c,gs:.7,bare:.62,rocks:260,rockC:0x7b7268,trees:16,tree:'dead',bark:0x2b2420},weather:{kind:1,color:0xc0c4c6,count:260},wind:[-2,2],war:.9,bedrock:-16,
+ flora:{bd:.35,bh:.45,grass:1400,g1:0x6a6440,g2:0x968a5c,gs:.7,bare:.62,rocks:260,rockC:0x7b7268,trees:16,tree:'dead',bark:0x2b2420},weather:{kind:1,color:0xc0c4c6,count:260},wind:[-2,2],war:.9,bedrock:-16,
  height:(x,z)=>ground('stalingrad')(x,z)+bump(x,z,7,1.4),
  build(t,add){town(this,t,add);const p=placer(t,add,1,4),r=seeded(31);t.road([[14,2],[60,3],[160,2],[310,4]],4,.32);t.road([[66,-112],[68,0],[64,112]],3.4,.3);t.road([[14,-4],[310,-5]],.5,.5);t.road([[14,-6],[310,-7]],.5,.5);
   p(B.mill,30,-24,24,11,24,10,11,[.72,.58,.5]).relay=true;p(B.mill,28,16,20,9,20,10,9,[.62,.52,.46]);p(B.chimney,54,-38,4,4,26);p(B.chimney,50,34,4,4,24);p(B.wall,70,-22,9,1,9,2,L.BRICK,1);p(B.wall,70,10,9,1,9,2,L.BRICK,1);
@@ -58,10 +58,10 @@ export const MAPS=[
 {jeep:'star',id:'alamein',name:'El Alamein',place:'Near Tel el Aqqaqir, Egypt',date:'2 November 1942',tag:'Break the gun line at dawn',seed:11,zone:[-104,104],start:[-120,8],lead:[[-66,-10,"The minefield gap","The lane cleared through the mines. A gun is laid on it."],[-8,14,"Forward dunes","Low dunes, good for a hull-down shot."]],par:270,
  brief:'You lead a British Sherman of the 9th Armoured Brigade. German guns wait beyond the Rahman Track, and the sun is rising behind you. Break them before they pick you out.',
  hist:{real:'The 9th Armoured Brigade reached the guns just as dawn lit its tanks from behind. It lost most of them and never took the ridge, but it broke into the gun line. Rommel began to pull back that evening, and the full retreat started on 4 November.',best:'The gun line falls before sunrise and the brigade survives. Rommel never gets the two days he needed to slip away, and the war in Africa ends sooner.',win:'The gap opens at Tel el Aqqaqir and most of your crews live to drive through it.',lose:'The guns hold, as they did for most of that morning. The breakthrough costs another two days.'},
- me:{kind:'sherman',mark:'star',paint:[0xb09a6c,0x6c6a50]},them:{paint:[0xa8905e,0x7d6a45],names:DE,mix:{buggy:['kubel','sdkfz222'],tank:['pz3','m14','pz4d'],heavy:['pz4'],turret:['flak','pak38']}},
+ me:{kind:'sherman',mark:'star',paint:[0xb09a6c,0x6c6a50]},them:{paint:[0xa8905e,0x7d6a45],names:DE,mix:{buggy:['kubel','sdkfz222'],tank:['pz3','m14','pz4d'],heavy:['pz4'],turret:['flak','pak38']},none:['drone','boss']},
  sky:{zen:0x31507f,hor:0xe9b98a,gnd:0x9a7a55,sun:0xffc890,c1:0x8b7f8c,c2:0xffd9b4,cloud:.3,elev:14,az:176,power:4.6,amb:.85,haze:.0026,fog:0xd2ae8c},grade:{ex:1.02,sat:.98,tint:[1.01,1,1]},
  ground:{uG1:0xa88a5e,uG2:0xc8ab7c,uD1:0x8a6c46,uD2:0xb79566,uR1:0x7d6548,uR2:0xb89a70,uStr:.3,uPatch:.6,uSl:[.2,.42]},
- flora:{grass:1500,g1:0x86794a,g2:0xb09c66,gs:.6,bare:.6,rocks:170,rockC:0xb09468,rs:.7},weather:{kind:4,color:0xd8b88c,count:420},wind:[-2.4,2.4],war:.35,mud:1,bedrock:-14,
+ flora:{bd:.16,bh:.36,b1:1.25,b2:1.15,grass:1500,g1:0x86794a,g2:0xb09c66,gs:.6,bare:.72,rocks:170,rockC:0xb09468,rs:.7},weather:{kind:4,color:0xd8b88c,count:420},wind:[-2.4,2.4],war:.35,mud:1,bedrock:-14,
  height:(x,z)=>ground('alamein')(x,z)+bump(x,z,3,1.4),
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[150,-112],[143,-40],[139,0],[146,50],[141,112]],3.2,.3);t.road([[-210,3],[40,1],[139,0]],2.4,.2);
   for(const[x,z,w]of[[92,-13,7],[108,20,8],[128,-33,6],[158,11,8],[166,-26,7],[188,35,7],[204,-9,8],[60,-26,5]])p(B.wall,x,z,w,1,w,2,L.PLASTER,1);
@@ -72,10 +72,10 @@ export const MAPS=[
 {jeep:'star',id:'kasserine',name:'Kasserine Pass',place:'Kasserine Pass, Tunisia',date:'19 February 1943',tag:'Hold the pass for 2:30',seed:23,zone:[-104,104],goal:'defend',time:150,par:999,guard:{name:'radio post',lost:'The radio post fell.',low:.45,hp:380},
  brief:'Your American Sherman stands in the mouth of the pass, and Rommel is coming through. Keep the radio post on the air until help arrives.',
  hist:{real:'The pass fell on the afternoon of 20 February. About 6,000 Americans were killed or wounded and 3,000 captured. The advance was stopped further on, Rommel called it off on 22 February, and the pass was back in Allied hands on the 24th.',best:'The pass never falls. The column breaks up in the narrows and thousands of green troops come home from their first big battle.',win:'You hold long enough for the guns to come up behind you. The pass is battered, but it is yours.',lose:'The radio goes silent and the pass falls, as it did on 20 February 1943.'},
- me:{kind:'sherman',mark:'star',paint:[0x5b6138,0x48452e]},them:{paint:[0x9a8558,0x6e6242],names:DE,mix:{buggy:['sdkfz251','kubel','sdkfz222'],tank:['pz3','pz4d','m14'],heavy:['pz4']}},
+ me:{kind:'sherman',mark:'star',paint:[0x5b6138,0x48452e]},them:{paint:[0x9a8558,0x6e6242],names:DE,mix:{buggy:['sdkfz251','kubel','sdkfz222'],tank:['pz3','pz4d','m14'],heavy:['pz4']},none:['drone','boss']},
  sky:{zen:0x47678c,hor:0xc9ccc9,gnd:0x8a7660,sun:0xfff0dc,c1:0x7c8690,c2:0xe6e8ea,cloud:.68,elev:34,az:118,power:3,amb:.85,haze:.0034},grade:{ex:.98,sat:.98,tint:[1,1,1.01]},
  ground:{uG1:0x7d7448,uG2:0xa39465,uD1:0x6e5138,uD2:0x9d7a55,uR1:0x6b5642,uR2:0xa88c6c,uStr:.5,uPatch:.55,uSl:[.17,.36]},
- flora:{grass:3400,g1:0x747442,g2:0xa29a62,gs:.7,bare:.5,rocks:190,rockC:0x9a8264,rs:1.1,trees:46,tree:'dead',bark:0x6a5a48,ts:.6},wind:[-2.6,1.6],war:.3,mud:1,bedrock:-18,
+ flora:{bd:.3,bh:.4,b1:1.1,b2:1.05,grass:3400,g1:0x747442,g2:0xa29a62,gs:.7,bare:.6,rocks:190,rockC:0x9a8264,rs:1.1,trees:46,tree:'dead',bark:0x6a5a48,ts:.6},wind:[-2.6,1.6],war:.3,mud:1,bedrock:-18,
  height:(x,z)=>ground('kasserine')(x,z)+bump(x,z,5,1.6),
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[14,4],[20,5],[90,1],[170,6],[310,-4]],3,.32);p(B.relay,40,-12,12,6);
   p(B.house,78,-10,9,6,9,6,1,L.PLASTERWIN,[1,.94,.82],{flat:1});p(B.house,66,22,7,6,7,6,1,L.PLASTERWIN,[.95,.88,.74],{flat:1});p(B.house,120,14,12,6,12,6,1,L.PLASTERWIN,[1,.92,.78],{flat:1});p(B.house,112,-30,9,6,9,6,1,L.PLASTERWIN,[.94,.86,.72],{flat:1,ruin:.6});p(B.wall,58,2,4,1,4,2,L.PLASTER,1);p(B.wall,58,-22,6,1,6,2,L.PLASTER,1);p(B.barn,150,-26,12,8,[.8,.7,.56]);p(B.house,170,18,9,6,9,6,2,L.PLASTERWIN,[1,.93,.8],{flat:1});p(B.wall,90,16,8,1,8,2,L.PLASTER,1);},
@@ -87,7 +87,7 @@ export const MAPS=[
  me:{kind:'t34',mark:'red',paint:[0x4c5a34,0x39452a]},them:{paint:[0x9a8a58,0x5f6a3c],names:DE,mix:{buggy:['sdkfz251','kubel'],tank:['pz4h','pz3','stug'],heavy:['tiger'],turret:['pak40','flak']}},
  sky:{zen:0x3a6da6,hor:0xd6dadb,gnd:0x8a7a58,sun:0xfff0d2,c1:0x8f98a4,c2:0xffffff,cloud:.58,elev:44,az:112,power:3.9,amb:.75,haze:.0025},grade:{ex:.93,sat:1.04,tint:[1,1,1.01]},
  ground:{uG1:0x7f7d3a,uG2:0xb7a254,uD1:0x33291f,uD2:0x5a4835,uR1:0x57524a,uR2:0x8a8276,uPatch:.66},
- flora:{grass:9500,g1:0xa38f3e,g2:0xdcc06a,gs:1.1,rocks:16,rockC:0x8b8478,trees:26,tree:'leaf',t1:0x3f5a20,t2:0x75802f,woods:[[17,-130,64,9,75],[163,128,67,12,80],[176,-34,9,6,16],[20,58,16,7,20]]},wind:[-1.6,1.6],war:.35,bedrock:-14,
+ flora:{bh:.95,grass:9500,g1:0x96803c,g2:0xc8ad68,gs:1.1,rocks:16,rockC:0x8b8478,trees:26,tree:'leaf',t1:0x3f5a20,t2:0x75802f,woods:[[17,-130,64,9,75],[163,128,67,12,80],[176,-34,9,6,16],[20,58,16,7,20]]},wind:[-1.6,1.6],war:.35,bedrock:-14,
  // The railway runs along a bank on the right of the field, and the old anti-tank ditch lies across it.
  height:(x,z)=>{let h=ground('prokhorovka')(x,z)+bump(x,z,8,.8);const r=Math.abs(z-75);h+=smooth(8.5,2.6,r)*3.6*smooth(24,60,x);const c=x-96-Math.sin(z*.05)*5;return h-smooth(5.4,1.6,Math.abs(c))*2.5*smooth(60,54,Math.abs(z))+smooth(5,7,c)*smooth(12,8,c)*.9;},
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[14,-2],[60,0],[150,6],[310,2]],2.8,.4);t.road([[14,74],[310,74]],.5,.5);t.road([[14,76],[310,76]],.5,.5);
@@ -101,21 +101,21 @@ export const MAPS=[
  me:{kind:'churchill',mark:'star',paint:[0x4f5636,0x3c4029]},them:{paint:[0x94845a,0x54633a],names:DE,mix:{buggy:['kubel','sdkfz251'],tank:['pz4h','stug'],heavy:['tiger','panther'],turret:['pak40']}},
  sky:{zen:0x4a6c94,hor:0xc7cfd3,gnd:0x7a7656,sun:0xfff2dc,c1:0x7b8692,c2:0xeef2f4,cloud:.72,elev:38,az:126,power:3,amb:.88,haze:.0033},grade:{ex:.98,sat:1.05,tint:[1,1,1.01]},
  ground:{uG1:0x4f6a2e,uG2:0x8a9148,uD1:0x4a3524,uD2:0x7a5e41,uR1:0x5d574c,uR2:0x958c7c,uPatch:.68},
- flora:{grass:9000,g1:0x8a923e,g2:0xc9b45c,gs:1,rocks:24,rockC:0x9a917f,trees:42,tree:'leaf',t1:0x35521e,t2:0x6f7d30,woods:[[206,-32,15,9,34],[60,38,14,10,30,1],[122,-46,15,8,28,1],[105,132,87,12,80],[25,-134,102,12,82]]},wind:[-1.6,2],war:.55,bedrock:-14,
+ flora:{bh:.85,grass:9000,g1:0x7f8440,g2:0xb9a55e,gs:1,rocks:24,rockC:0x9a917f,trees:42,tree:'leaf',t1:0x35521e,t2:0x6f7d30,woods:[[206,-32,15,9,34],[60,38,14,10,30,1],[122,-46,15,8,28,1],[105,132,87,12,80],[25,-134,102,12,82]]},wind:[-1.6,2],war:.55,bedrock:-14,
  height:(x,z)=>ground('hill112')(x,z)+bump(x,z,4,1),
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[14,6],[40,2],[120,8],[200,-4],[310,-6]],2.8,.42);t.road([[96,-112],[110,-20],[104,40],[116,112]],2.4,.38);
   row(p,56,-30,[[9,2,3],[7,1,4,2],[12,2,0,0,.55]],L.STONEWIN,STONE,{roof:L.SLATE});p(B.church,84,14,15,7);row(p,106,18,[[9,2,3,0,.75],[9,1,0,1]],L.STONEWIN,STONE);p(B.barn,46,18,12,8,[.6,.52,.42]);
   row(p,160,26,[[9,2,3,2],[12,2,4],[7,1,0,1]],L.STONEWIN,STONE,{roof:L.SLATE});p(B.barn,196,24,12,8,[.56,.5,.42]);p(B.house,134,-20,12,6,12,6,2,L.PLASTERWIN,[1,.95,.86],{ruin:.45});p(B.wall,150,-6,8,1,8,2,L.CONCRETE,1);p(B.bunker,182,-10,7,6);},
  silos:[[130,-8],[176,16],[222,14]],turrets:[[-14,-44],[24,46],[156,-24]],launchers:[[118,-32],[178,40],[226,-12]],
  route:[[56,6,'Start line'],[98,4,'Baron farm'],[150,8,'The crest'],[214,-2,'Far slope']],
- waves:[[['tank',1,112],['buggy',2,130]],[['tank',2],['mortar',1]],[['heli',1],['buggy',2],['moto',3]],[['heavy',1],['tank',1]],[['heli',1],['tank',2]]]},
+ waves:[[['tank',1,112],['buggy',2,130]],[['tank',2],['mortar',1]],[['heli',1],['buggy',2],['moto',3]],[['drone',3],['tank',1]],[['heavy',1],['tank',1]],[['heli',1],['tank',2]]]},
 {jeep:'star',id:'peleliu',name:'Peleliu',place:'Peleliu airfield, Palau',date:'15 September 1944',tag:'Stop the tank charge before it reaches the beach',seed:103,zone:[-104,104],goal:'block',let:4,run:['tank'],runZ:0,playerMax:180,par:190,block:'Guard the beach',late:'The tanks are loose among the landing beaches.',
  brief:'The Marines have been ashore since morning. At half past four, Japanese light tanks come racing across the open airfield with soldiers riding on the backs. Keep them off the beach behind you.',
  hist:{real:'About 15 Type 95 tanks charged across the airfield, too late in the day to save the beach defenses. Shermans, bazookas, small anti-tank guns and a dive bomber tore them apart. A few reached the guns behind the line before they burned. The island took more than two months to clear.',best:'Not one tank gets off the airfield. The attack is broken so fast that the Marines take the high ground before its defenders can settle in.',win:'The runway is littered with burning tanks and the beach is safe.',lose:'The tanks reach the crowded beach and the landing is thrown into chaos.'},
  me:{kind:'sherman',mark:'star',paint:[0x59603c,0x4a4c32]},them:{paint:[0x77683c,0x4d5a32],mark:'',names:DE,none:['drone','boss','heli','mortar','launcher','raid'],mix:{buggy:['hago'],tank:['hago'],heavy:['hago'],turret:['type1']}},
  sky:{zen:0x2f78b8,hor:0xd9e6e6,gnd:0xa7a48a,sun:0xfff0cf,c1:0x9fb0bb,c2:0xffffff,cloud:.5,elev:38,az:230,power:4.4,amb:.85,haze:.0024},grade:{ex:.92,sat:1.08,tint:[1,1,1]},
  ground:{uG1:0x8c8c5a,uG2:0xc2b88e,uD1:0xa89a7c,uD2:0xd8cdb2,uR1:0x9a9180,uR2:0xcfc6b2,uPatch:.62},
- flora:{grass:3200,g1:0x5f7a34,g2:0x9fa85a,gs:.9,bare:.55,rocks:150,rockC:0xc4baa4,rs:.9,trees:26,tree:'palm',t1:0x3c6a2c,t2:0x7a9440,bark:0x6e5c46,ts:1.15,woods:[[15,-124,116,16,75],[155,-126,87,18,62],[65,128,188,16,100],[24,-34,14,10,14],[30,34,14,10,14]]},wind:[-2,2],war:.75,mud:1,bedrock:-12,
+ flora:{bd:.5,bh:.5,grass:3200,g1:0x5c7040,g2:0x969c62,gs:.9,bare:.55,rocks:150,rockC:0xc4baa4,rs:.9,trees:26,tree:'palm',t1:0x3c6a2c,t2:0x7a9440,bark:0x6e5c46,ts:1.15,woods:[[15,-124,116,16,75],[155,-126,87,18,62],[65,128,188,16,100],[24,-34,14,10,14],[30,34,14,10,14]]},wind:[-2,2],war:.75,mud:1,bedrock:-12,
  height:(x,z)=>ground('peleliu')(x,z)+bump(x,z,15,1.5),
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[66,-10],[310,14]],9,.12);t.road([[90,-60],[250,52]],5.5,.12);t.road([[-70,3],[66,2]],2.6,.3);
   p(B.house,128,-40,16,9,16,9,2,L.CONCRETE,[.86,.84,.78],{flat:1,ruin:.6});p(B.bunker,150,34,7,6);p(B.bunker,186,-34,7,6);p(B.bunker,106,-30,7,6);p(B.mill,196,30,20,9,20,8,9,[.62,.58,.5]);p(B.wall,46,-12,6,1,6,1,L.WOOD,1);p(B.wall,48,12,6,1,6,1,L.WOOD,1);p(B.wall,72,22,7,1,7,2,L.CONCRETE,1);},
@@ -143,7 +143,7 @@ export const MAPS=[
  me:{kind:'sherman',mark:'star',paint:[0x565b3a,0xb8bcb8]},them:{paint:[0x8f8762,0xb4b8b6],names:DE,mix:{buggy:['kubel','sdkfz251'],tank:['pz4h'],heavy:['panther','kingtiger'],turret:['pak40']}},
  sky:{zen:0x6c7d8e,hor:0xc3cbd2,gnd:0x8f979c,sun:0xf6ece0,c1:0x7e8993,c2:0xd8dde2,cloud:.86,elev:20,az:138,power:2.2,amb:1,haze:.0062,disc:.25},grade:{ex:.96,sat:.96,tint:[.99,1,1.02]},snow:.7,
  ground:{uG1:0xa9b4bd,uG2:0xd9e0e6,uD1:0x4a4037,uD2:0x83776a,uR1:0x4a4b4c,uR2:0x83868a,uSl:[.22,.46],uPatch:.86,uSnow:-50},
- flora:{grass:1500,g1:0x7d7650,g2:0xaaa274,gs:.7,bare:.5,rocks:60,rockC:0x777a7c,trees:70,tree:'pine',t1:0x24402c,t2:0x46603f,ts:1.1,woods:[[15,-132,130,16,138],[185,-124,87,22,112],[15,130,130,18,125],[191,120,87,20,100]]},weather:{kind:2,color:0xffffff,count:1200},wind:[-2,2],war:.3,bedrock:-26,
+ flora:{bd:.4,bh:.42,b1:1.3,b2:1.2,grass:1500,g1:0x7d7650,g2:0xaaa274,gs:.7,bare:.5,rocks:60,rockC:0x777a7c,trees:70,tree:'pine',t1:0x24402c,t2:0x46603f,ts:1.1,woods:[[15,-132,130,16,138],[185,-124,87,22,112],[15,130,130,18,125],[191,120,87,20,100]]},weather:{kind:2,color:0xffffff,count:1200},wind:[-2,2],war:.3,bedrock:-26,
  height:(x,z)=>{const c=x-river(z),cut=smooth(17,9.5,Math.abs(c));return lerp(Math.max(-5,ground('troisponts')(x,z))+bump(x,z,6,1.2),-15,cut);},
  clear:(x,z)=>Math.abs(x-river(z))<18,water:{y:-10.4,color:0x26383c},
  build(t,add){town(this,t,add);t.pad(106,114,-4,4,0,6);t.pad(148,156,-4,4,0,6);t.road([[14,2],[50,2],[112,0]],3,.45);t.road([[150,0],[220,3],[310,-2]],3,.45);add(B.bridge(113,0,36,15));const p=placer(t,add,1,4);
@@ -158,7 +158,7 @@ export const MAPS=[
  me:{kind:'jumbo',wing:'sherman',mark:'star',paint:[0x555b3a,0x9a9d92]},them:{paint:[0xb9bcb8,0x8f8c72],names:DE,none:['drone','boss'],mix:{buggy:['kubel','sdkfz251'],tank:['stug','pz4h'],heavy:['panther'],turret:['pak40','flak','pak40']}},
  sky:{zen:0x5e7596,hor:0xe3bfa4,gnd:0x9aa3ab,sun:0xffd0a4,c1:0x7b8290,c2:0xf0d6c6,cloud:.55,elev:11,az:226,power:3.2,amb:1,haze:.0042,fog:0xc4b4ac},grade:{ex:.98,sat:1,tint:[1,1,1.01]},snow:.8,
  ground:{uG1:0xaeb8c1,uG2:0xdfe5ea,uD1:0x4a4037,uD2:0x83776a,uR1:0x4a4b4c,uR2:0x83868a,uSl:[.24,.5],uPatch:.88,uSnow:-50},
- flora:{grass:2000,g1:0x7d7650,g2:0xaaa274,gs:.7,bare:.5,rocks:20,rockC:0x777a7c,trees:50,tree:'pine',t1:0x24402c,t2:0x46603f,ts:1.1,woods:[[35,-126,145,18,162],[165,-106,58,14,75],[75,130,188,16,162],[70,40,16,8,26],[182,34,18,9,34]]},weather:{kind:2,color:0xffffff,count:400},wind:[-2,2],war:.55,bedrock:-14,
+ flora:{bd:.45,bh:.45,b1:1.3,b2:1.2,grass:2000,g1:0x7d7650,g2:0xaaa274,gs:.7,bare:.5,rocks:20,rockC:0x777a7c,trees:50,tree:'pine',t1:0x24402c,t2:0x46603f,ts:1.1,woods:[[35,-126,145,18,162],[165,-106,58,14,75],[75,130,188,16,162],[70,40,16,8,26],[182,34,18,9,34]]},weather:{kind:2,color:0xffffff,count:400},wind:[-2,2],war:.55,bedrock:-14,
  height:(x,z)=>ground('bastogne')(x,z)+bump(x,z,17,1.1),
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[14,4],[60,2],[120,4],[180,-2],[310,4]],3,.42);
   const g=[[.82,.82,.84],[.92,.9,.88],[.76,.76,.78]];row(p,82,-20,[[9,2,3],[12,2,3,1,.5],[9,2,3],[7,1,0,1]],L.STONEWIN,g,{roof:L.SLATE});row(p,84,14,[[12,2,3],[9,2,3,1],[9,2,0,0,.6]],L.STONEWIN,g,{roof:L.SLATE});p(B.church,104,-42,15,7);p(B.barn,60,16,12,8,[.6,.54,.48]);p(B.barn,130,-18,12,8,[.56,.5,.44]);p(B.wall,74,-8,7,1,7,1,L.STONE,1);p(B.wall,128,10,7,1,7,1,L.STONE,1);p(B.house,176,12,9,6,9,6,2,L.STONEWIN,g[1],{roof:L.SLATE,ruin:.5});p(B.bunker,222,10,7,6);},
@@ -171,7 +171,7 @@ export const MAPS=[
  me:{kind:'pershing',mark:'star',paint:[0x565c38,0x434630]},them:{paint:[0x8d8156,0x4e5a38],names:{...DE,heli:'Dive bomber'},mix:{buggy:['sdkfz251','kubel'],tank:['pz4h','stug'],heavy:['panther'],turret:['pak40','flak']}},
  sky:{zen:0x5a6a78,hor:0xb4b9ba,gnd:0x5c5a56,sun:0xf4e6d2,c1:0x666f78,c2:0xcfd3d6,cloud:.84,elev:28,az:134,power:2.4,amb:1,haze:.0048,disc:.3},grade:{ex:1.03,sat:.96,tint:[1,1,1.02]},
  ground:{uG1:0x625f59,uG2:0x86827a,uD1:0x3d3630,uD2:0x6b6055,uR1:0x55514c,uR2:0x837c73,uPatch:.58,uWet:.6},
- flora:{grass:700,g1:0x4a4a2e,g2:0x77704a,gs:.6,bare:.6,rocks:240,rockC:0x7d766c,trees:18,tree:'dead',bark:0x2b2420},weather:{kind:1,color:0xc0c4c6,count:600},wind:[-2,2],war:.85,bedrock:-14,
+ flora:{bd:.3,bh:.4,grass:700,g1:0x4a4a2e,g2:0x77704a,gs:.6,bare:.6,rocks:240,rockC:0x7d766c,trees:18,tree:'dead',bark:0x2b2420},weather:{kind:1,color:0xc0c4c6,count:600},wind:[-2,2],war:.85,bedrock:-14,
  height:(x,z)=>{const e=235+Math.sin(z*.02)*4,h=ground('cologne')(x,z)*.8+bump(x,z,5,1.2);return lerp(h,-9,smooth(e,e+9,x)*smooth(410,390,x));},water:{y:-4.2,color:0x35433f},clear:(x,z)=>x>228,
  build(t,add){town(this,t,add);const p=placer(t,add,1,3),r=seeded(9);t.road([[14,3],[40,3],[150,4],[232,2]],4.6,.3);t.road([[150,-112],[148,0],[152,112]],4,.28);
   const W=[L.BRICKWIN,L.PLASTERWIN,L.STONEWIN],T=[[.92,.84,.8],[.95,.9,.8],[.8,.76,.72],[1,.94,.86],[.84,.74,.68]];
@@ -181,7 +181,7 @@ export const MAPS=[
  silos:[[118,-4],[206,-6]],turrets:[[-36,-18],[-12,26],[38,-60],[140,8],[206,6]],
  route:[[68,4,'Tram line'],[116,4,'Rubble street'],[156,-8,'Cathedral square'],[218,2,'The Rhine']],
  waves:[[['buggy',2,100],['tank',1,128]],[['tank',2],['mortar',1],['moto',2]],[['heavy',1,190],['buggy',1]],[['heli',1],['tank',2]],[['heavy',1],['tank',2]]]},
-{jeep:'star',id:'remagen',name:'Remagen',place:'Ludendorff Bridge, Remagen, Germany',date:'7 March 1945',tag:'Take the bridge, then hold it for reinforcements',seed:127,zone:[-104,104],start:[-122,14],lead:[[-60,0,"The heights","From here you see the river, and the bridge is still standing."],[18,8,"The valley road","Down the slope and into the town."]],goal:'hold',span:1,mid:z=>rhine(z),time:110,pace:27,par:230,take:'Take the bridge',taken:'The bridge is yours. Hold it for 1:50 until reinforcements cross.',guard:{name:'bridge',lost:'The bridge has gone into the Rhine.',low:.5,hp:320,blow:1},
+{jeep:'star',id:'remagen',name:'Remagen',place:'Ludendorff Bridge, Remagen, Germany',date:'7 March 1945',tag:'Take the bridge, then hold it for reinforcements',seed:127,zone:[-104,104],start:[-122,14],lead:[[-60,0,"The heights","From here you see the river, and the bridge is still standing."],[18,8,"The valley road","Down the slope and into the town."]],goal:'hold',span:1,mid:z=>rhine(z),time:110,pace:27,par:230,take:'Take the bridge',taken:'The bridge is yours. Hold it for 1:50 until reinforcements cross.',guard:{name:'bridge',lost:'The bridge has gone into the Rhine.',low:.34,hp:560,blow:1},
  brief:'One bridge over the Rhine is still standing. Drive down through Remagen, get across before it is blown, then keep guns and dive bombers off it until help arrives.',
  hist:{real:'The Germans set off their charges and the bridge stayed up. Infantry ran across while Pershings and Shermans fired over the river. In ten days hundreds of aircraft, heavy guns and even V-2 rockets were thrown at the bridge. It collapsed on 17 March and killed 33 American engineers, but by then an army was on the far side.',best:'The bridge never falls. Tanks pour over the Rhine from the first night, and the war in the west ends in weeks.',win:'Reinforcements roll across behind you. The last great barrier in the west is broken.',lose:'The bridge drops into the river and the Rhine is a wall again.'},
  me:{kind:'pershing',wing:'sherman',mark:'star',paint:[0x565c38,0x434630]},them:{paint:[0x8d8156,0x4e5a38],names:DE,none:['drone','boss','launcher'],mix:{buggy:['kubel','sdkfz251'],tank:['pz4h','stug'],heavy:['panther'],turret:['flak','pak40']}},

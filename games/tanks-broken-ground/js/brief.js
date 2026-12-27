@@ -52,6 +52,6 @@ export class Command extends Bomber{
   earn(n){super.earn(n*(1+Math.min(4,Math.max(0,(this.streak||0)-1))*.25));}
   kill(u,o){const was=u.dead;if(u.foe&&!was&&this.state==='play'&&(o===this.player||o===undefined||o===null)){this.streak=this.streakT>0?this.streak+1:1;this.streakT=9;const n=this.streak;if(n>1){this.say(this.player,8,n===2?'Double':n===3?'Triple':n+' in a row','#ffd34a',1.1+Math.min(.6,n*.08));this.sfx.streak?.(n);}
       if(this.bonus?.f?.(u))this.tally(1);if(this.bonus?.raid){if(this.bs?.row||this.raidEnd>this.time){this.bonus.got=(this.bonus.rt===this.raidN?this.bonus.got:0);this.bonus.rt=this.raidN;this.tally(1);}}
-      this.charge=Math.min(1,this.charge+.05);if(u.type!=='drone'&&u.type!=='moto')this.stop=.07;}super.kill(u,o);}
+      this.charge=Math.min(1,this.charge+.05);if(u.type==='boss')this.stop=.12;}super.kill(u,o);}
   release(){const b=this.bs,r=b?.row;super.release();if(b&&!r&&b.row){this.raidN=(this.raidN||0)+1;this.raidEnd=this.time+14;}}
 }

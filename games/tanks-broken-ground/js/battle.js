@@ -28,7 +28,7 @@ function plane(friend){const g=new THREE.Group(),P=friend?V.paint(0x5e6a4f,0x394
   const mk=new THREE.MeshStandardMaterial({color:friend?0xe8eadf:0xb8261a,roughness:.6});if(friend)for(const s of[-1,1])add(new THREE.CylinderGeometry(.55,.55,.04,16).translate(-.7,.03,s*4.3),mk);else add(new THREE.BoxGeometry(.5,1.92,.17).translate(-6.4,1,0),mk);
   g.scale.setScalar(1.35);g.userData.fx=true;return g;}
 // A pole and a flag that waves. Nothing bright and nothing wide, so it never hides what is behind it.
-function beacon(){const g=new THREE.Group();g.userData.fx=true;
+export function beacon(){const g=new THREE.Group();g.userData.fx=true;
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,7.5,8).translate(0,3.75,0),dark);pole.castShadow=true;g.add(pole);
   const fg=new THREE.PlaneGeometry(2.4,1.4,12,1).translate(1.2,6.6,0),fm=new THREE.MeshStandardMaterial({color:0xd8dccb,roughness:.8,side:THREE.DoubleSide,emissive:new THREE.Color(GREEN),emissiveIntensity:.2});
   const flag=new THREE.Mesh(fg,fm);flag.castShadow=true;g.add(flag);g.flag=flag;g.base=fg.attributes.position.array.slice();return g;}
@@ -38,7 +38,8 @@ export class Battle extends Chase{
   begin(m,endless){super.begin(m,endless);this.mgOn=false;this.mgHint=false;this.zoomK=0;this.skyK=0;this.allyN=0;this.lastHelp=0;this.helpMsg=null;this.clearT=0;this.nudged=false;this.player.base=this.player.speed;this.raids=[];this.raidT=rand(70,90)*(save.level===0?1.4:1);this.helpT=rand(60,85);
     this.raider={foe:true,type:'raid',x:0,y:0,z:0,ht:0};
     const p=this.player;this.ally(p.x-10,this.flat?0:p.z+7);if(m.jeep&&!endless)this.scout(p.x-8,this.flat?0:p.z-7);if(m.them.none?.includes('raid'))this.raidT=1e9;
-    this.route(m);this.convT=rand(26,40);this.feed=1;this.t=0;if(this.cps[0]&&!endless)this.lurk(this.cps[0],0);}
+    this.route(m);this.convT=rand(26,40);this.feed=1;this.t=0;if(this.cps[0]&&!endless)this.lurk(this.cps[0],0);this.director(m);}
+  paradeMore(g){super.paradeMore?.(g);g.add(plane(true),plane(false),beacon());}
   get allies(){return this.units.filter(u=>u.ally&&!u.dead);}
   // ---- friendly tanks ----
   // A jeep that scouts beside you. No armor and only a machine gun, but it is quick.
@@ -60,7 +61,7 @@ export class Battle extends Chase{
   ally3(u,dt,p,t,td){const c=Math.cos(p.h),s=Math.sin(p.h),sl=[[-10,7.5],[-10,-7.5],[-17,0]][u.slot%3];let gx=p.x+c*sl[0]-s*sl[1],gz=p.z+s*sl[0]+c*sl[1];const dp=Math.hypot(p.x-u.x,p.z-u.z);
     // Too far behind and out of sight: catch up off camera.
     if(dp>(this.bridge&&(u.x<112)!==(p.x<112)&&p.x>150?46:115)){const[x,z]=this.spot(clamp(p.x-c*24,-145,240),clamp(p.z-s*24,this.zone[0]+5,this.zone[1]-4));u.x=x;u.z=z;u.y=this.world.floor(x,60,z);u.vx=u.vz=0;}
-    if(t&&td<48&&dp<38){if(td<15){gx=u.x-(t.x-u.x)/td*8;gz=u.z-(t.z-u.z)/td*8;}else{gx=(gx+u.x*2)/3;gz=(gz+u.z*2)/3;}}
+    if(u.order){gx=u.order.x;gz=u.order.z;}else if(t&&td<48&&dp<38){if(td<15){gx=u.x-(t.x-u.x)/td*8;gz=u.z-(t.z-u.z)/td*8;}else{gx=(gx+u.x*2)/3;gz=(gz+u.z*2)/3;}}
     const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);let want=0,head;u.speed=u.base*(dp>30?1.4:1)*(1+.08*save.up.engine);
     if(d>3.5){head=this.steer(u,Math.atan2(dz,dx),dt);const off=Math.abs(wrap(head-u.h));want=clamp(d/10,.35,1)*(off>1.2?.2:1);
       if(off>2.3&&d<14){want=-.6;head=u.h;}// back up rather than turning on the spot
@@ -76,29 +77,46 @@ export class Battle extends Chase{
     this.drive(u,want,dt);if(u.dead)return;u.face=t?Math.sign(t.x-u.x)||1:want||u.face;
     if(!u.scout&&t&&td<80&&u.cool<=0){const a=this.lob(u,t.x+(t.vx||0)*.8+rand(-2,2),t.y+1,rand(26,40),E.ally);if(a){u.ax=a.ax;u.ay=a.ay;this.shoot(u,E.ally,a.mx,a.my,a.ax*a.v,a.ay*a.v);this.fx.muzzle(a.mx,a.my,a.ax,a.ay,.8);this.sfx.shot(u.x,.5);u.recoil=1;u.cool=rand(3.6,5.2);}else u.cool=.6;}
     else if(t){u.ax=damp(u.ax,u.face*.8,3,dt);u.ay=damp(u.ay,.55,3,dt);}}
-  kill(u,o){const ally=u.ally&&!u.dead,was=u.dead;super.kill(u,o);
+  kill(u,o){if(u.scout)this.scoutDown=true;const ally=u.ally&&!u.dead,was=u.dead;super.kill(u,o);
     if(u.load&&!was&&this.state==='play'){if(u.load==='ammo'){this.fields.push({t:0,T:.35,end:()=>{this.explode(u.x,u.y+1.5,u.z,{R:7.5,depth:1.6,dmg:80},this.player);for(let i=0;i<14;i++)this.fx.debris(u.x,u.y+2,u.z,1);}});this.ammo=this.ammo.map((a,j)=>j&&a<99?a+2:a);this.ui.rack();this.say(u,8,'Ammunition captured','#ffe08a',1.3);}else{this.charge=Math.min(1,this.charge+.35);this.say(u,8,'Air raid +35%','#9fe0ff',1.3);}}if(ally&&this.state==='play'){this.ui.toast(u.name+' is down');this.sfx.radio();}}
   // ---- checkpoints ----
   route(m){this.cps=[];this.cpI=0;if(this.endless)return;for(const[x,z0,name]of[...m.lead||[],...m.route||[]]){let z=this.flat?0:z0;if(!this.flat)for(let k=0;k<8&&this.world.hit(x,this.ter.at(x,z)+1.5,z);k++)z+=2.5;
       const y=Math.max(this.ter.at(x,z),this.map.water?.y??-99),b=beacon();b.position.set(x,y,z);this.scene.add(b);this.cps.push({x,z,y,name,b,done:false});}}
   routeDone(){return!this.cps?.length||this.cpI>=this.cps.length;}
   get cp(){return this.cps?.[this.cpI]||null;}
-  // Where you have to break through or take ground, a checkpoint only counts once the enemy around it is dealt with.
-  contested(c){if(this.map.goal!=='through'&&this.map.goal!=='hold')return false;const n=this.units.filter(u=>u.foe&&!u.dead&&!u.air&&(this.flat?Math.abs(u.x-c.x):Math.hypot(u.x-c.x,u.z-c.z))<27).length;if(n&&this.time>(this.contT||0)){this.contT=this.time+7;this.ui.toast(`Clear the enemy around ${c.name} to take it. ${n} left.`);}return n>0;}
-  reach(c){const p=this.player,i=this.cpI;c.done=true;this.cpI++;const last=this.cpI>=this.cps.length;
+  // A checkpoint counts the moment you drive past it, near or wide, and stays marked off. Passing a later one marks the earlier ones too.
+  passed(i){const c=this.cps[i],p=this.player,d=this.flat?Math.abs(p.x-c.x):Math.hypot(p.x-c.x,p.z-c.z);if(d<16)return true;if(this.flat||this.cps.length<2)return false;
+    const a=this.cps[i-1]||this.from,b=this.cps[i+1]||c;let dx=b.x-a.x,dz=b.z-a.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const s=(p.x-c.x)*dx+(p.z-c.z)*dz,w=Math.abs((p.z-c.z)*dx-(p.x-c.x)*dz);return s>-3&&s<70&&w<(this.map.span&&c.x>95&&c.x<165?30:52);}
+  march(){let j=-1;for(let i=this.cpI;i<this.cps.length;i++)if(this.passed(i))j=i;while(this.cpI<=j){const c=this.cp;this.reach(c,this.cpI<j);}}
+  reach(c,quick){const p=this.player,i=this.cpI;c.done=true;this.due=(this.due||0)+1;if(this.scoutDown&&!this.allies.some(a=>a.scout)&&!quick){this.scoutDown=false;this.scout(p.x-14,(p.z||0)+rand(-8,8));}this.cpI++;const last=this.cpI>=this.cps.length;
     const heal=Math.min(30,p.max-p.hp);p.hp+=heal;this.ammo=this.ammo.map((a,j)=>j>5?Math.min(a+1,99):j>0?a+2:a);this.earn(25);this.ui.rack();
     for(const a of this.allies)a.hp=Math.min(a.max,a.hp+50);
     let extra='';if(this.allies.length<1){const a=this.ally(c.x-16,c.z+rand(-6,6));extra=` ${a.name} joins you.`;this.sfx.reinforce();}
     this.ui.toast(`Checkpoint: ${c.name}.${heal>1?' Armor +'+Math.round(heal)+'.':''}${extra}`);this.say(c,9,'Checkpoint','#9dffc0',1.35);this.sfx.checkpoint();
     for(let k=0;k<26;k++)this.fx.add({x:c.x+rand(-1,1),y:c.y+rand(0,2),z:c.z+rand(-1,1),vx:rand(-3,3),vy:rand(6,15),vz:rand(-3,3),life:rand(.8,1.6),s0:.18,s1:.05,c:[.3,1,.55],a:1,heat:.2,g:9,drag:.5,str:1.2});
     const n=this.cps[this.cpI];
-    // moving up brings the next fight sooner, so you are never left waiting
-    if(this.fighting.filter(u=>u.speed&&!u.dead).length<=1)this.waveT=Math.min(this.waveT,4);
     if(n)this.lurk(n,i+1);
     if(i>=1){this.helpT=Math.min(this.helpT,2.2);this.helpMsg='Allied bombers are hitting the road ahead';}
     if(last&&!this.map.goal)this.ui.toast(`${c.name} taken. Finish off what is left.`);}
   // Enemies hide near a checkpoint, off to its sides and out of your sight, and come out when you get close.
   lurk(c,i){const m=this.map;if(m.goal==='defend'||m.goal==='block'||m.goal==='bridge')return;const k=save.level+(m.goal==='through'?1:0)+(i?0:-1),types=['tank','buggy','tank','moto'].filter(t=>!m.them.none?.includes(t)&&this.kinds(t));for(let j=0;j<k;j++){const q=this.cover(c.x+rand(0,16),c.z,32,40),u=this.foe(types[(i+j)%types.length],q[0],99,q[1]);u.wait=rand(34,48);u.h=Math.atan2(c.z-u.z,c.x-u.x);}}
+  // ---- the director: what sets off the next fight ----
+  // Nothing on screen tells you which of these is armed. Waves come by the clock, when you cross a hidden line, when a certain
+  // building falls or when you pass a checkpoint, and the order and the make-up change every time you play.
+  director(m){this.due=0;this.hush=false;this.from={x:this.player.x,z:this.player.z||0};this.wires=[];this.traps=[];this.whim=rand(35,70);this.W=null;if(this.endless)return;
+    const W=m.waves.map(w=>w.map(g=>[...g])),mid=W.slice(1,-1);for(let i=mid.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[mid[i],mid[j]]=[mid[j],mid[i]];}if(!m.goal||m.goal==='launchers'||m.goal==='boss')for(let i=0;i<2;i++)mid.splice(Math.random()*(mid.length+1)|0,0,pick(m.waves.slice(1,-1)).map(g=>[...g]));this.W=[W[0],...mid,W[W.length-1]];
+    const swap={buggy:'moto',moto:'buggy',tank:'mortar',mortar:'tank'},ok=t=>!m.them.none?.includes(t)&&this.kinds(t);for(const w of this.W.slice(1))for(const g of w)if(!m.run?.includes(g[0])&&swap[g[0]]&&ok(swap[g[0]])&&Math.random()<.3)g[0]=swap[g[0]];
+    const L=this.world.list.filter(s=>!s.bridge&&!s.relay&&s.x>this.from.x+12&&Math.abs(s.z)<70),big=[...L].sort((a,b)=>b.c.length-a.c.length)[0];if(big)this.wires.push({s:big,h:big.health,big:1});for(let i=0;i<5&&L.length;i++){const s=pick(L);if(!this.wires.some(w=>w.s===s))this.wires.push({s,h:s.health});}
+    const pts=[this.from,...this.cps];if(pts.length>2)for(let i=0;i<4;i++){const j=Math.random()*(pts.length-1)|0,k=rand(.25,.85),A=pts[j],B=pts[j+1];this.traps.push({x:A.x+(B.x-A.x)*k,z:A.z+(B.z-A.z)*k,R:rand(16,34)});}}
+  // Arm the next wave. The clock is only the longest it can take.
+  arm(){const m=this.map,on=this.cpI<this.cps.length&&this.cps.length>1,kinds=['time','time',...on?['line','line','cp']:[],...this.wires.length&&m.goal!=='block'?['fall']:[]],k=pick(kinds),p=this.player,c=this.cp;this.trig={k};if(k==='line'&&c)this.trig.at=rand(.3,.8)*Math.hypot(c.x-p.x,c.z-p.z);return k==='time'?rand(16,46):rand(42,66);}
+  // A few enemies who were never on any plan.
+  surprise(x,z,n,msg){if(this.fighting.length>=13)return false;const m=this.map,t=['buggy','moto','tank','tank','mortar'].filter(t=>!m.them.none?.includes(t)&&this.kinds(t)&&!m.run?.includes(t));if(!t.length)return false;for(let i=0;i<n;i++){const q=this.cover(clamp(x+rand(-8,8),-140,245),z,34,38),u=this.foe(pick(t),q[0],99,q[1]);u.cool=rand(1.5,3.5);}if(msg)this.ui.toast(msg);this.sfx.radio();return true;}
+  direct(dt){if(this.endless||this.state!=='play')return;const p=this.player,T=this.trig;
+    if(T&&!T.done&&this.waveT>4){const c=this.cp;if(T.k==='line'&&(!c||Math.hypot(c.x-p.x,c.z-p.z)<T.at)){T.done=true;this.waveT=rand(.5,3);}}
+    for(const w of this.wires)if(!w.off&&w.s.health<w.h*.55){w.off=true;if(T?.k==='fall'&&!T.done){T.done=true;this.waveT=Math.min(this.waveT,rand(1.5,4));}else if(w.big||Math.random()<.6)this.surprise(w.s.x+w.s.nx/2+22,w.s.z+w.s.nz/2,w.big&&save.level?2:1,w.big?'That was heard for miles. They are coming to look.':pick(['Someone was hiding behind that building.','The noise has drawn them out.']));}
+    for(const t of this.traps)if(!t.off&&Math.hypot(p.x-t.x,p.z-t.z)<t.R){t.off=true;if(Math.random()<.75)this.surprise(p.x+Math.cos(p.h)*rand(34,52)*pick([1,1,1,-.9]),p.z+rand(-24,24),save.level===2?2:1,pick(['Contact! They were waiting for us.','Movement on the flank!','Enemy in the side streets!','Watch your back!']));}
+    if((this.whim-=dt)<=0){this.whim=rand(45,95);if(this.fighting.length<4&&!this.holding&&this.map.goal!=='block')this.surprise(p.x+rand(20,50),p.z+rand(-45,45),1,pick(['A patrol has wandered in.','Engines, somewhere close.']));}}
   // Does this army have such a vehicle in this battle?
   kinds(t){return t!=='moto'&&t!=='truck'||this.map.them.mark!=='';}
   // ---- trucks that make a run for it ----
@@ -158,7 +176,7 @@ export class Battle extends Chase{
   step(dt){super.step(dt);const p=this.player;this.gun(dt);this.zoom(dt);
     if(this.state==='play'&&p&&!p.dead&&!this.mgUsed&&!this.mgHint&&this.units.some(u=>u.type==='drone'&&!u.dead&&Math.hypot(u.x-p.x,this.flat?0:u.z-p.z)<45)){this.mgHint=true;this.ui.hint?.('mg');}
     if(this.state==='play'&&p){for(const u of[...this.units])if(u.ally&&!u.dead)this.allyThink(u,dt);
-      const c=this.cp;if(c&&!p.dead&&(this.flat?Math.abs(p.x-c.x)<5:Math.hypot(p.x-c.x,p.z-c.z)<9)&&!this.contested(c))this.reach(c);
+      const c=this.cp;if(c&&!p.dead)this.march();this.direct(dt);
       const live=this.fighting.length,on=this.endless?this.waveI>=2:this.t>60&&(this.cpI>0||!this.cps.length);
       if(on&&(this.raidT-=dt)<=0){this.raidT=rand(95,130)*(save.level===0?1.3:save.level===2?.8:1);this.call('foe');}
       // Help you move along: a faster road march when nothing is close, and a nudge once the area is clear.
@@ -169,5 +187,5 @@ export class Battle extends Chase{
       if(this.endless&&this.waveI>(this.lastHelp||0)+3&&this.allies.length<1){this.lastHelp=this.waveI;const a=this.ally(p.x-14,this.flat?0:p.z+6);this.ui.toast(a.name+' joins you');this.sfx.reinforce();}}
     if(this.state!=='menu')this.raids=this.raids.filter(r=>this.raidStep(r,dt));
     // flags
-    for(const[i,c]of(this.cps||[]).entries()){const b=c.b;b.flag.material.emissive.set(c.done?'#000':GREEN);b.flag.material.color.set(c.done?0x55663f:0xd8dccb);const A=b.flag.geometry.attributes.position,o=b.base;for(let k=0;k<A.count;k++){const x=o[k*3]/2.4;A.array[k*3+2]=Math.sin(x*4-this.time*6+i)*.22*x;}A.needsUpdate=true;}}
+    for(const[i,c]of(this.cps||[]).entries()){const b=c.b;b.flag.material.emissive.set(c.done?'#000':GREEN);b.flag.material.color.set(c.done?0x3b4034:0xd8dccb);const A=b.flag.geometry.attributes.position,o=b.base;for(let k=0;k<A.count;k++){const x=o[k*3]/2.4;A.array[k*3+2]=Math.sin(x*4-this.time*6+i)*.22*x;}A.needsUpdate=true;}}
 }

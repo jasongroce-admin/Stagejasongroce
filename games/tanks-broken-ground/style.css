@@ -219,9 +219,48 @@ body.soft[data-s="play"]:not(.picking) #hud{cursor:none}
 #myrank{align-self:center;font-weight:700;color:#fff;text-shadow:0 1px 5px rgba(0,0,0,.8)}
 #prow button{white-space:nowrap;flex:none}@media(max-width:420px){#pdots i{width:6px;height:6px}#pdots{gap:4px}}
 
-/* Link back to the Games page, on the menu only */
-#home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}
+/* checkpoints passed */
+#pips{display:flex;gap:4px;height:5px}#pips i{flex:1;background:var(--line)}#pips .was{background:#5c7a4e}#pips .on{background:var(--red)}
+
+/* call the engineer */
+#fixb{position:absolute;left:calc(max(12px,env(safe-area-inset-left)) + 120px);top:100px;width:74px;height:44px;min-height:0;padding:2px 4px;font-size:15px;line-height:1.05;background:linear-gradient(90deg,rgba(125,220,150,.95) var(--k,0%),rgba(239,236,226,.9) var(--k,0%));touch-action:none}
+#fixb small{display:block;font-size:12px;font-weight:400}#fixb.wait{color:var(--mute)}#fixb kbd{position:absolute;left:calc(100% + 5px);top:50%;transform:translateY(-50%)}
+[data-ck="1"] #fixb{left:166px;top:124px}[data-bs="1"] #fixb{visibility:hidden}
+@media(max-width:620px),(max-height:480px){#fixb{left:calc(max(12px,env(safe-area-inset-left)) + 90px);top:82px;width:62px;font-size:14px}[data-ck="1"] #fixb{left:112px;top:94px}}
+
+/* Field upgrades in an endless run */
+#offer{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(14,12,9,.45);padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}#offer>div{width:min(820px,100%);max-height:100%;overflow:auto;background:var(--bone);border-radius:4px;padding:18px 20px 20px;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+#offer h2{font-size:34px}#offer p{margin:4px 0 14px;color:var(--mute)}#offers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#offers button{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-content:start;align-items:center;text-align:left;min-height:132px;padding:14px;background:#fff;border:2px solid var(--line);line-height:1.25}#offers button:hover{border-color:var(--red)}#offers b{font-size:19px;line-height:1.1}#offers span{grid-column:1/-1;font-weight:400}#offers em{grid-column:1/-1;color:var(--mute);font-size:14px}#offers kbd{display:inline-block!important;position:static}
+@media not ((hover:hover) and (pointer:fine)){#offers kbd{display:none!important}#offers b{grid-column:1/-1}}
+@media(max-width:620px){#offers{grid-template-columns:minmax(0,1fr)}#offers button{min-height:84px}}
+@media(max-height:480px){#offer>div{padding:12px 14px}#offer h2{font-size:26px}#offer p{margin:2px 0 8px}#offers button{min-height:104px;padding:10px 12px}#offers b{font-size:17px}#offers span{font-size:15px}}
+#runp{margin:0 0 10px;line-height:1.35}
+
+/* the three kinds of air support */
+#airk{position:fixed;z-index:1;width:128px;min-height:44px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;background:rgba(239,236,226,.88);font-size:13px;touch-action:none}
+#airk span{display:flex;justify-content:space-between;padding:4px 5px;border-radius:2px;color:var(--mute)}#airk i{font-style:normal;font-weight:400}#airk .on{background:var(--ink);color:#fff}#airk em{display:none}#airk.mk{background:#fff;align-items:center;justify-content:center;font-size:15px}
+@media (hover:hover) and (pointer:fine){#airk kbd{position:absolute;right:calc(100% + 4px);top:50%;transform:translateY(-50%)}}
+@media not ((hover:hover) and (pointer:fine)){#airk{width:66px;align-items:center;justify-content:center;font-size:12px}#airk span{display:none}#airk em{display:block;font-size:12px}#airk.mk{font-size:13px}}
+#airk.sm span:not(.on){display:none}#airk.sm{justify-content:center}
+[data-bs="1"] #airk{visibility:hidden!important}
+#fixb.act small{display:none}
+.seg [aria-pressed=true]:hover:not(:disabled){background:var(--ink);color:#fff}
+
+/* control settings */
+#opts ul{list-style:none;margin:6px 0;padding:0;display:flex;flex-direction:column}#opts li{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0;border-top:1px solid var(--line)}#opts li strong{display:block}#opts li span{color:var(--mute)}#opts li button{flex:0 0 104px;padding:0 6px}
+@media (hover:hover) and (pointer:fine){#opts .tc{display:none}}
+#edit{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:6;width:min(430px,calc(100% - 24px));background:var(--bone);border-radius:4px;padding:12px;text-align:center}#edit div{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}#edit button{background:#dfdaca;flex:1 0 30%}#edone{background:var(--red)!important;color:#fff}
+.editing #hud button,.editing #stick{outline:2px dashed #fff;outline-offset:2px;touch-action:none}.editing #mid button{outline:0}.editing #mid{pointer-events:auto;outline:2px dashed #fff}
+#fnotes{border-top:1px solid var(--line);padding-top:8px}#fnotes h3{margin:4px 0 0;font-size:17px}#fnotes p{line-height:1.35}
+/* The menu leaves as much of the screen as it can to the town behind it */
+#menu{background:linear-gradient(180deg,rgba(20,17,13,.42),rgba(20,17,13,0) 26%)}
+@media(min-width:1100px) and (min-height:481px){#deck{grid-template-columns:minmax(0,500px) minmax(0,1fr);padding-block:12px}#cards{grid-template-columns:repeat(5,minmax(0,1fr))!important}#cards .card{min-height:62px;padding:7px 10px}#mbrief{margin:3px 0 9px;max-width:none;line-height:1.3}#brief h2{font-size:30px}}
+@media(max-width:620px) and (min-height:481px){#hook{display:none}#menu header{gap:8px;padding-top:max(12px,env(safe-area-inset-top))}#menu h1{font-size:30px}nav button,nav a{min-height:38px!important;padding:0 9px!important;font-size:14px}#mbrief{margin:3px 0 8px;font-size:15px;line-height:1.25}#deck{padding-top:10px;gap:8px}#brief h2{font-size:28px}.card{height:62px;padding:7px 10px}}
+@media(max-height:480px){#hook{display:none}#menu h1{font-size:28px}#menu h1 br{display:none}nav{flex-wrap:nowrap!important}nav button,nav a{min-height:38px!important;padding:0 9px!important;font-size:14px;white-space:nowrap}#mname,#mdate{display:inline}#brief h2{font-size:22px!important;margin-right:10px}#deck{padding-block:6px!important;gap:6px!important}.card{height:52px!important;padding:5px 10px!important}#cards .card em{display:none}}
 
 /* Version label on the menu */
-#ver{display:inline-block;margin:8px 0 0;padding:3px 8px;background:#e03a16;color:#fff;font-size:14px;font-weight:700;line-height:1.2;border-radius:3px}
-@media(max-height:480px){#ver{margin-top:5px;padding:2px 6px;font-size:12px}}
+#ver{color:#fff;font-weight:600;font-size:14px;margin-top:4px;text-shadow:0 1px 5px rgba(0,0,0,.8)}
+
+/* Link back to the Games page, on the menu only */
+#home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}
