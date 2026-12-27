@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111719">
+  <meta name="description" content="Tanks and More Tanks II — a gritty side-view artillery game in development.">
+  <link rel="icon" href="data:,">
+  <title>Tanks and More Tanks II | Warfront</title>
+  <link rel="preload" href="assets/battlefield-dusk.jpg" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/cockpit-m40-line.webp?v=20261009-defeat-flow" as="image">
+  <link rel="stylesheet" href="styles.css?v=20261009-defeat-flow">
+  <link rel="stylesheet" href="cockpit-mechanics.css?v=20261009-defeat-flow">
+  <script src="cockpit-rotary.js?v=20261009-defeat-flow" defer></script>
+  <script src="game.js?v=20261009-defeat-flow" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="../../index.html" aria-label="Jason Groce home"><span class="brand-mark">JG</span><span>FIELD SYSTEMS <small>JASON GROCE // ARMORED DIVISION</small></span></a>
+      <div class="build-stamp"><i></i> V2 // FIELD TEST BUILD</div>
+      <nav aria-label="Game versions">
+        <a href="../tank-games/index.html" title="Browse all three separate Tank Games">TANK GAMES</a>
+        <a href="../tanks-and-more-tank/index.html" title="Original side-view game">ORIGINAL</a>
+        <a href="../tanks-v3-crater-basin/index.html" title="Separate three-dimensional game">V3 // 3D</a>
+      </nav>
+    </header>
+
+    <section class="battlefield-section" aria-label="Battlefield">
+      <div class="view-rim"><span class="rim-label">TACTICAL DISPLAY <b>LIVE</b></span><span class="rim-coords" id="mapReadout">SECTOR 07 // GRID --</span></div>
+      <div class="canvas-wrap">
+        <canvas id="battlefield" width="1400" height="760" aria-label="Side-view tank artillery battlefield"></canvas>
+        <img class="cockpit-skin" id="cockpitSkin" src="assets/cockpit-m40-line.webp?v=20261009-loss-continuation" alt="" aria-hidden="true">
+        <div class="aim-hud" aria-hidden="true"><span id="reticle"></span></div>
+        <div class="mission-card">
+          <span class="eyebrow" id="modeLabel">SKIRMISH / FIELD TEST</span>
+          <strong id="missionTitle">DUSK FRONT</strong>
+          <span id="turnLabel">PLAYER 1 TURN</span>
+        </div>
+        <div class="target-card" id="targetCard"><span class="eyebrow">HOSTILE CONTACT</span><strong id="targetHealth">ARMOR 100%</strong><div class="health-track"><i id="targetHealthFill"></i></div></div>
+        <div class="canvas-toast" id="toast" role="status" aria-live="polite"></div>
+        <section class="battle-continuation" id="battleContinuation" aria-labelledby="battleResultTitle" hidden>
+          <span class="eyebrow">CREW STATUS // ALL FRIENDLY ARMOR LOST</span>
+          <h2 id="battleResultTitle">SECTOR LOST</h2>
+          <p id="battleResultMessage">The crew can redeploy.</p>
+          <div><button class="control-button" id="retryBattle" type="button">RETRY SECTOR</button><button class="control-button" id="nextBattle" type="button">NEW SECTOR</button></div>
+        </section>
+    <section class="console" aria-label="Tank controls">
+      <div class="console-heading"><div class="crew-plate"><span class="eyebrow">GUNNER <b id="activeTankName">HERO-01</b></span><strong id="chassisName">M40 LINE</strong><span id="chassisSpecialty">BREACH CREW · +15% scenery damage</span></div><label class="cockpit-selector" for="cockpitView"><span>OPTICAL STATION</span><select id="cockpitView" aria-label="Cockpit view for this tank"><option value="battlefield">Command deck · wide</option><option value="periscope">Periscope · magnified</option><option value="commander">Turret station</option></select></label><div class="turn-pill"><span class="pulse"></span><span id="consoleTurn">YOUR TURN</span></div></div>
+      <div class="control-grid">
+        <label class="instrument angle-instrument" for="angle" title="Drag the elevation dial; W raises, S lowers the barrel">
+          <span class="dial-face" aria-hidden="true"><span class="dial-ticks"></span><span class="dial-needle elevation-needle"></span><span class="dial-hub"></span></span>
+          <span class="dial-label">ELEVATION <b><span id="angleValue">12</span>°</b><small>W ↑ / S ↓</small></span>
+          <input id="angle" type="range" min="0" max="85" step="0.1" value="12" aria-label="Barrel angle, zero degrees is horizontal">
+          <span class="wheel-handle" aria-hidden="true"><i></i></span>
+        </label>
+        <label class="instrument power-instrument" for="power" title="Drag the charge dial; Q reduces, E increases shot power">
+          <span class="dial-face" aria-hidden="true"><span class="dial-ticks"></span><span class="dial-needle power-needle"></span><span class="dial-hub"></span></span>
+          <span class="dial-label">CHARGE <b><span id="powerValue">63</span>%</b><small>Q − / E +</small></span>
+          <input id="power" type="range" min="20" max="100" value="63" aria-label="Shot power">
+          <span class="charge-lever" aria-hidden="true"><i></i></span>
+        </label>
+        <div class="instrument ammo-instrument">
+          <label class="eyebrow" for="weapon">LOADED ORDNANCE</label>
+          <select id="weapon" aria-label="Select weapon"></select>
+          <div class="weapon-spec"><b id="weaponClass">KINETIC / HE</b><span id="weaponDescription">Standard high-explosive shell</span></div>
+        </div>
+        <div class="instrument quick-instrument">
+          <div class="switch-row night-switch"><button class="toggle" id="nightToggle" type="button" aria-label="Night optics" aria-pressed="false" title="Night optics"><svg aria-hidden="true" viewBox="0 0 32 24"><path d="M4 8h24v13H4zM11 8V4h10v4M15 8v13"/><circle cx="9" cy="14" r="3"/><circle cx="23" cy="14" r="3"/></svg><i class="switch-stem" aria-hidden="true"></i><strong>NIGHT OPTICS</strong><span>OFF</span></button></div>
+          <div class="switch-row assist-switch"><button class="toggle" id="assistToggle" type="button" aria-label="Trajectory assistance" aria-pressed="false" title="Show or hide the dotted shell trajectory preview"><svg aria-hidden="true" viewBox="0 0 32 24"><circle cx="16" cy="12" r="9"/><circle cx="16" cy="12" r="5"/><path d="M16 0v8m0 8v8M4 12h8m8 0h8"/></svg><i class="switch-stem" aria-hidden="true"></i><strong>AIM ASSIST</strong><span>OFF</span></button></div>
+        </div>
+      </div>
+      <div class="ordnance-rack" id="ordnanceRack" role="group" aria-label="Choose the active tank's ordnance"></div>
+      <div class="action-rail">
+        <div class="utility-actions">
+          <button class="control-button slim" id="moveLeft" type="button" aria-label="Move tank left, A or left arrow" title="Reposition tracks left: A or left arrow">◀ <kbd>A / ←</kbd></button>
+          <button class="control-button slim" id="moveRight" type="button" aria-label="Move tank right, D or right arrow" title="Reposition tracks right: D or right arrow"><kbd>D / →</kbd> ▶</button>
+          <button class="control-button slim" id="newMap" type="button" title="Generate a new battlefield">⟳ <span>NEW MAP</span></button>
+          <button class="control-button slim" id="saveGame" type="button" title="Save this battle in this browser">▣ <span>SAVE</span></button>
+          <button class="control-button slim" id="loadGame" type="button" title="Load saved battle">↥ <span>LOAD</span></button>
+          <button class="control-button slim" id="helpButton" type="button">? <span>FIELD MANUAL</span></button>
+        </div>
+        <button class="fire-button" id="fire" type="button"><strong>FIRE<br>MAIN<br>GUN</strong><small>ENTER / SPACE</small></button>
+      </div>
+      <details class="mission-settings">
+        <summary><span>MISSION CONFIGURATION</span><small>MODE · PLAYERS · WEATHER · DIFFICULTY</small></summary>
+        <div class="settings-grid">
+          <label>MISSION<select id="mode"><option value="skirmish">Quick Skirmish</option><option value="campaign">Campaign · 30 Operations</option><option value="night">Night Campaign · 30 Operations</option><option value="endless">Endless War</option><option value="custom">Custom Battlefield</option></select></label>
+          <label>YOUR TANK / COCKPIT<select id="playerChassis" aria-label="Choose your tank and matching cockpit"><option value="m40">M40 Line · Breach</option><option value="r12">R12 Scout · Recon</option><option value="b76">B76 Bulwark · Armor</option><option value="s90">S90 Siege · Heavy fire</option></select></label>
+          <label>OPPONENT<select id="opponent"><option value="cpu">AI Commander</option><option value="local">Local Duel · 2 Players</option></select></label>
+          <label>FORMATION<select id="formation"><option value="2">2 tanks</option><option value="4">4 tanks · 2 per side</option></select></label>
+          <label>DIFFICULTY<select id="difficulty"><option value="recruit">Recruit</option><option value="veteran">Veteran</option><option value="elite">Elite</option></select></label>
+          <label>WEATHER<select id="weather"><option value="clear">Overcast / Dry</option><option value="wind">Crosswind</option><option value="rain">Rain squall</option></select></label>
+          <label>ATMOSPHERIC SMOKE<select id="smoke"><option value="thin">Thin · drifting smoke</option><option value="clear">None · clear air</option><option value="dense">Thick · drifting smoke</option></select></label>
+          <label>SUPPORT<select id="support"><option value="off">No support</option><option value="air">Air strike · once per side</option><option value="repair">Field repair · once per side</option><option value="laser">Laser strike</option><option value="rod">Orbital lightning rod</option><option value="meteor">Meteor drop</option><option value="scanner">Recon scan</option></select></label>
+          <label>GRID SEED · OPTIONAL<input id="mapSeed" type="text" inputmode="text" maxlength="8" pattern="[0-9a-fA-F]{8}" autocomplete="off" spellcheck="false" placeholder="Blank = fresh map" aria-describedby="mapSeedHint"><small id="mapSeedHint" class="seed-hint">Enter an 8-digit grid code to regenerate that same terrain and cover layout.</small></label>
+          <button class="control-button apply-settings" id="applySettings" type="button">DEPLOY CONFIGURATION</button>
+        </div>
+        <div class="mission-records" id="missionRecords" aria-label="Local battle records">
+          <span><small>BATTLES</small><b id="recordBattles">0</b></span>
+          <span><small>VICTORIES</small><b id="recordWins">0</b></span>
+          <span><small>FASTEST WIN</small><b id="recordFastest">—</b></span>
+          <span><small>BEST OPERATION</small><b id="recordOperation">—</b></span>
+          <span class="record-grid"><small>RECENT GRID</small><b id="recordGrid">—</b></span>
+          <em>RECORDS SAVED IN THIS BROWSER</em>
+        </div>
+      </details>
+      <div class="keyline"><span>CREW ARMOR <b id="crewArmor">100%</b></span><span>TRACK RESERVE <b id="moveBudget">180 / 180 m</b></span><span class="keyline-hint">Drag the dials · A / D or ← / → drive · W / S aim · Q / E charge</span></div>
+    </section>
+      </div>
+      <div class="readouts">
+        <span><i class="readout-dot cyan"></i> WIND <b id="windReadout">04 →</b></span>
+        <span><i class="readout-dot amber"></i> RANGE <b id="rangeReadout">-- m</b></span>
+        <span><i class="readout-dot green"></i> SURFACE <b>UNSTABLE</b></span>
+        <span class="weather-readout" id="weatherReadout">OVERCAST // DRIFTING SMOKE</span>
+      </div>
+    </section>
+
+    <footer><span>WARFRONT // INTERNAL FIELD TEST</span><span>2D SIDE-VIEW ARTILLERY · V2 IS SEPARATE FROM THE ORIGINAL AND V3</span><span id="fpsReadout">60 FPS TARGET</span></footer>
+  </main>
+
+  <dialog id="manualDialog" class="manual-dialog">
+    <form method="dialog"><button class="close-dialog" aria-label="Close field manual">×</button></form>
+    <span class="eyebrow">FIELD MANUAL // REV 02</span><h2>Range. Angle. Send it.</h2>
+    <p>Choose your tank and matching cockpit from MISSION MENU before deployment. Drag either dial to set elevation or charge; elevation can be fine-adjusted by a tenth of a degree. Tap a shell on the full-width rack to change the active tank's ordnance, use the track buttons to reposition, and press the red firing button. Each tank keeps its own weapon, charge and optical view; changing your shell never changes the enemy's loadout. A zero-degree elevation is a level shot; increase the angle to clear the ridge. Full charge is tuned to reach across the field with every ordnance; wind still bends shells. Impacts reshape the soil and can uncover firing lanes.</p>
+    <p>Each crew has a distinct cockpit and chassis: M40 Line has 100 armor, 180 m track reserve and 15% stronger scenery impacts. R12 Scout has 90 armor and 240 m reserve. B76 Bulwark has 115 armor, 120 m reserve and takes 10% less direct-hit damage. S90 Siege has 95 armor, 144 m reserve, 10% stronger shell / heavy direct hits and 20% stronger scenery impacts. Reserve refills at the start of that crew's next turn. The CPU follows the same rules.</p>
+    <div class="manual-grid"><div><b>CONTROL</b><span>W / S · barrel elevation</span><span>Q / E · charge output</span><span>A / D or arrows · reposition</span><span>ENTER / SPACE · fire</span><span>Touch or click the shell rack to load.</span></div><div><b>FIELD NOTES</b><span>Each generated grid displays its 8-digit seed.</span><span>Enter a grid seed in MISSION MENU to regenerate that field.</span><span>Landmarks stay on authored, level ground pads.</span><span>Personal records stay in this browser; no account or network service.</span></div></div>
+  </dialog>
+</body>
+</html>
