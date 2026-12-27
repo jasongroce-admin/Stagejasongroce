@@ -221,3 +221,7 @@ body.soft[data-s="play"]:not(.picking) #hud{cursor:none}
 
 /* Link back to the Games page, on the menu only */
 #home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}
+
+/* Version label on the menu */
+#ver{display:inline-block;margin:8px 0 0;padding:3px 8px;background:#e03a16;color:#fff;font-size:14px;font-weight:700;line-height:1.2;border-radius:3px}
+@media(max-height:480px){#ver{margin-top:5px;padding:2px 6px;font-size:12px}}
