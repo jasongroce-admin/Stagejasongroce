@@ -69,7 +69,7 @@ em{display:flex;gap:4px;align-items:center;font-style:normal}em i,.medals i{widt
 #stick i{position:absolute;inset:30%;border-radius:50%;background:rgba(239,236,226,.92);box-shadow:0 2px 8px rgba(0,0,0,.4)}
 [data-v=chase] #gun{display:flex;align-items:center;gap:8px}[data-v=chase]:not([data-ck="1"]) .dial{display:none}
 [data-v=chase] #firebtn{width:104px;height:104px}[data-v=chase] #mid{flex-basis:440px}
-@media(hover:hover) and (pointer:fine){[data-v=chase] #stick{display:none}[data-v=chase]:not([data-ck="1"]) #gun{display:none}[data-v=chase] #over{cursor:none}}
+@media(hover:hover) and (pointer:fine){[data-v=chase] #stick{display:none}[data-v=chase]:not([data-ck="1"]) #gun{display:none}body.held[data-s="play"] #over{cursor:none}}
 @media(max-width:620px){[data-v=chase] #mid{flex:1 0 100%;order:-1}[data-v=chase] #gun{order:2;flex:none}[data-v=chase] #strike{order:1;width:68px;height:68px;font-size:15px;margin-left:auto}[data-v=chase] #firebtn{margin:0 8px}[data-v=chase] .dial{display:none}[data-v=chase] #winfo span{display:none}}
 @media(max-height:480px){[data-v=chase] #stick{width:112px;height:112px}[data-v=chase] #firebtn{width:88px;height:88px}[data-v=chase] #strike{width:62px;height:62px;font-size:14px}[data-v=chase] .dial{display:none}[data-v=chase] #mid{flex-basis:330px}[data-v=chase] #rack svg{width:18px;height:18px}[data-v=chase] #rack button{height:46px;padding:4px 1px}[data-v=chase] #rack span{font-size:11px}{font-size:10px}}
 @media(hover:hover) and (pointer:fine) and (min-width:901px){[data-v=chase]:not([data-ck="1"]) #bottom::before{content:"";width:78px}}
@@ -261,6 +261,37 @@ body.soft[data-s="play"]:not(.picking) #hud{cursor:none}
 
 /* Version label on the menu */
 #ver{color:#fff;font-weight:600;font-size:14px;margin-top:4px;text-shadow:0 1px 5px rgba(0,0,0,.8)}
+
+/* Phones: a quiet screen. Shells are small icons, the top row is bare, and the first screen keeps its extras behind one button. */
+#more,#shtab{display:none}@keyframes tray{from{transform:translateX(60%)}}@media(prefers-reduced-motion:reduce){.pk{animation:none!important}}[data-bs="1"] #shtab{visibility:hidden}
+@media not ((hover:hover) and (pointer:fine)){@media(max-width:620px),(max-height:480px){
+  #winfo,#gprev,#gnext,#gunname,#score,[data-arms=classic] #banks{display:none!important}
+  #mid{gap:4px;align-items:center}#rack,#banks{display:none!important}
+  /* The shells live in a tab on the right edge. It opens a list, and picking one puts the list away. */
+  #shtab{display:block;position:absolute;right:0;top:218px;width:52px;height:50px;min-height:0;padding:0;border-radius:6px 0 0 6px;background:rgba(217,58,20,.88);color:#fff;overflow:hidden}#shtab svg{width:26px;height:26px;margin:15px auto 0 11px;position:relative}#shtab b{position:absolute;top:4px;right:6px;font-size:12px}#shtab u{position:absolute;inset:0;background:rgba(20,17,13,.5);transform:scaleY(0);transform-origin:top}
+  #picker{padding:0;justify-content:flex-end;background:rgba(14,12,9,.25);backdrop-filter:none}
+  .pk{width:min(270px,78vw);height:100%;border-radius:0;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) 12px;animation:tray .16s ease-out}.pk h2{font-size:22px}.pk h3{margin:8px 0 5px}
+  #pkgrid>div{grid-template-columns:minmax(0,1fr)!important;gap:4px}#pkgrid button{min-height:44px;padding:5px 34px 5px 9px}#pkgrid button b{font-size:15px;grid-row:1/3}#pkgrid button em{top:50%;transform:translateY(-50%);font-size:15px}
+  #hpw{width:216px;max-width:100%;height:14px;padding:0 5px;gap:6px;font-size:11px;line-height:1;background:rgba(20,17,13,.5);color:#fff;font-weight:700}#hpw>:first-child:not(div){display:none}#hpw div{height:5px;background:rgba(255,255,255,.28)}#hp{background:#efece2}
+  #goal{background:none;height:auto;min-height:0;padding:4px 2px;gap:4px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.95);max-width:230px}#obj{font-size:13px!important;white-space:normal}#pips,#objbar{height:3px;max-width:150px}
+  #pz,#views button{background:rgba(20,17,13,.38)!important;color:#fff;width:44px;height:44px}#views button{justify-content:center}#views button span{display:none}#pz svg{width:16px}
+  #airk{width:46px;min-height:32px;padding:2px;background:rgba(239,236,226,.6)}#airk em{font-size:11px}
+  #menu header{flex-direction:row!important;align-items:flex-start;position:relative}#menu h1{font-size:22px}#menu h1 br{display:none}#ver{font-size:12px;margin-top:1px}
+  #more{display:block;min-height:40px;padding:0 14px;font-size:14px;background:rgba(239,236,226,.9)}#mnav{display:none}
+  .more #mnav{display:flex;flex-direction:column;flex-wrap:nowrap!important;align-items:stretch;gap:4px;position:absolute;z-index:2;top:calc(100% + 6px);right:max(16px,env(safe-area-inset-right));width:180px;padding:8px;background:var(--bone);border-radius:4px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+  .more #mnav button,.more #mnav a{min-height:44px!important;font-size:16px;justify-content:center;background:#dfdaca}#mnav #myrank{color:var(--ink);text-shadow:none;align-self:center}
+}
+@media(max-height:480px) and (orientation:landscape){.more #mnav{display:grid;grid-template-columns:1fr 1fr;width:330px}#mnav #myrank{grid-column:1/-1}[data-v=chase] #mid{flex:0 1 300px!important}#views,[data-ck="1"] #views{right:62px}#shtab{top:166px}}
+}
+@media not ((hover:hover) and (pointer:fine)){@media(max-height:385px) and (orientation:landscape){#shtab{top:10px;right:112px;width:48px;height:44px;border-radius:4px}#shtab svg{margin:13px auto 0 9px}}
+@media(max-width:620px),(max-height:480px){.pk>p{display:none}}}
+
+/* The pointer is a bullseye wherever it shows. It is hidden only while the battle holds the mouse. */
+@media(hover:hover) and (pointer:fine){:root{--aim:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none'%3E%3Cg stroke='%2314110d' stroke-width='5'%3E%3Ccircle cx='16' cy='16' r='11'/%3E%3Cpath d='M16 1v7M16 24v7M1 16h7M24 16h7'/%3E%3C/g%3E%3Cg stroke='%23fff' stroke-width='2.2'%3E%3Ccircle cx='16' cy='16' r='11'/%3E%3Cpath d='M16 2v6M16 24v6M2 16h6M24 16h6'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='3.6' fill='%23e03a16' stroke='%23fff' stroke-width='1.2'/%3E%3C/svg%3E") 16 16,crosshair}body,body button,body a,body .dial,body #winfo,body #pkgrid button{cursor:var(--aim)}}
+#gonow{background:none;border:1.5px solid var(--ink)}#pgo kbd{margin-left:10px;font:600 13px/1 inherit;opacity:.8}@media not ((hover:hover) and (pointer:fine)){#pgo kbd{display:none}}
+@media(max-width:620px) and (min-height:481px){.row #go{flex:2 0 150px}.row #gonow{flex:1 0 110px;min-height:38px;height:38px;white-space:nowrap}}
+@media(max-height:480px){.row #gonow{min-height:38px;height:38px;padding:0 10px;font-size:14px;white-space:nowrap}}
+#gonow[hidden]{display:none}
 
 /* Link back to the Games page, on the menu only */
 #home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}
