@@ -25,8 +25,11 @@ export class BattleUI {
   updateCamera(dt) {
     const k = this.keys, sp = this.dist * 0.9 * dt; let mx = 0, mz = 0;
     if (k.ArrowLeft) mx -= 1; if (k.ArrowRight) mx += 1; if (k.ArrowUp) mz -= 1; if (k.ArrowDown) mz += 1;
-    if (this.mouse.in && !this.drag && !this.touchPan && matchMedia('(pointer:fine)').matches) { const e = 14, W = innerWidth, H = innerHeight; if (this.mouse.x < e) mx -= 1; if (this.mouse.x > W - e) mx += 1; if (this.mouse.y < e) mz -= 1; if (this.mouse.y > H - e) mz += 1; }
-    const c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.t.x += (mx * c + mz * s) * sp; this.t.z += (-mx * s + mz * c) * sp;
+    // edge scrolling like AoE and Warcraft II: the deeper into the edge band, the faster
+    if (this.mouse.in && !this.drag && !this.pan && !this.miniDrag && this.edgeOn !== false) { const e = Math.max(24, Math.min(48, innerHeight * 0.04)), W = innerWidth, H = innerHeight, x = this.mouse.x, y = this.mouse.y;
+      const f = (d) => Math.min(1, Math.max(0, (e - d) / e)) * 0.6 + 0.4; if (x < e) mx -= f(x); if (x > W - 1 - e) mx += f(W - 1 - x); if (y < e) mz -= f(y); if (y > H - 1 - e) mz += f(H - 1 - y); }
+    if (mx || mz) { this.edgeT = Math.min(1, (this.edgeT || 0) + dt * 2.5); } else this.edgeT = 0;
+    const acc = 0.55 + 0.9 * (this.edgeT || 0), c = Math.cos(this.yaw), s = Math.sin(this.yaw); this.t.x += (mx * c + mz * s) * sp * acc * 1.5; this.t.z += (-mx * s + mz * c) * sp * acc * 1.5;
     this.t.x = Math.max(-HALF + 10, Math.min(HALF - 10, this.t.x)); this.t.z = Math.max(-HALF + 10, Math.min(HALF - 10, this.t.z));
     const gh = Math.max(0, this.g.world.h(this.t.x, this.t.z)); this.t.y += (gh - this.t.y) * Math.min(1, dt * 4);
     const d = this.dist, cp = Math.cos(this.pitch); this.cam.position.set(this.t.x + Math.sin(this.yaw) * d * cp, this.t.y + d * Math.sin(this.pitch), this.t.z + Math.cos(this.yaw) * d * cp); this.cam.lookAt(this.t);
@@ -49,11 +52,13 @@ export class BattleUI {
   bind() {
     const el = this.el;
     el.addEventListener('contextmenu', e => e.preventDefault());
-    el.addEventListener('pointerdown', e => this.down(e)); addEventListener('pointermove', this._mv = e => this.move(e)); addEventListener('pointerup', this._up = e => this.up(e));
+    el.addEventListener('pointerdown', e => this.down(e)); addEventListener('pointermove', this._mv = e => this.move(e)); document.addEventListener('mouseenter', () => this.mouse.in = true); addEventListener('pointerup', this._up = e => this.up(e));
     el.addEventListener('wheel', e => { e.preventDefault(); this.dist = Math.max(28, Math.min(175, this.dist * (1 + Math.sign(e.deltaY) * 0.12))); }, { passive: false });
     addEventListener('keydown', this._kd = e => this.key(e, true)); addEventListener('keyup', this._ku = e => this.key(e, false));
     addEventListener('resize', this._rs = () => this.resize());
-    document.addEventListener('mouseleave', () => this.mouse.in = false);
+    // if the cursor leaves the window through an edge, keep scrolling that way until it comes back
+    document.addEventListener('mouseleave', (e) => { const near = e.clientX <= 2 || e.clientY <= 2 || e.clientX >= innerWidth - 3 || e.clientY >= innerHeight - 3; if (near) { this.mouse.x = Math.max(0, Math.min(innerWidth - 1, e.clientX)); this.mouse.y = Math.max(0, Math.min(innerHeight - 1, e.clientY)); } else this.mouse.in = false; });
+    addEventListener('blur', this._bl = () => { this.mouse.in = false; this.keys = {}; });
     this.mini.addEventListener('pointerdown', e => { e.preventDefault(); const r = this.mini.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * SIZE - HALF, z = (e.clientY - r.top) / r.height * SIZE - HALF;
       if (e.button === 2 && this.g.sel.some(u => u.side === 'p' && u.cls === 'unit')) this.g.order(this.mine(), this.mode === 'amove' ? 'amove' : 'move', { x, z }); else { this.centerOn(x, z); this.miniDrag = true; } });
     this.mini.addEventListener('pointermove', e => { if (!this.miniDrag) return; const r = this.mini.getBoundingClientRect(); this.centerOn((e.clientX - r.left) / r.width * SIZE - HALF, (e.clientY - r.top) / r.height * SIZE - HALF); });

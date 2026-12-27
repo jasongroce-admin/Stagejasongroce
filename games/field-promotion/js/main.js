@@ -90,7 +90,7 @@ function startBattle(b, enemy) {
   hooks.toast(`${b.name}, ${b.date}`); setTimeout(() => hooks.toast(g.defendTime ? 'Hold the line. Relief is coming.' : 'Your orders: take the enemy command post.'), 1500);
   setTimeout(() => hooks.toast('Tip: select engineers and right-click a drop point to haul supplies.'), 6000);
   const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }; addEventListener('resize', resize); battle.resize = resize;
-  $('btnPause').onclick = () => pause(!battle.paused); $('btnMenu').onclick = () => pause(true);
+  $('btnPause').onclick = () => pause(!battle.paused); $('btnFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }; $('btnMenu').onclick = () => pause(true);
   $('btnSpeed').onclick = () => { battle.speed = battle.speed === 1 ? 1.5 : battle.speed === 1.5 ? 2 : 1; $('btnSpeed').textContent = battle.speed + 'x'; };
   $('pausecard').onclick = (e) => { const a = e.target.closest('button')?.dataset.act; if (a === 'resume') pause(false); if (a === 'quit') { if (confirm('Leave this battle? It will count as a retreat.')) endBattle(); else pause(false); } if (a === 'sound') { snd.on = !snd.on; e.target.textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); } if (a === 'voice') { snd.voice = !snd.voice; e.target.textContent = 'Voices: ' + (snd.voice ? 'on' : 'off'); } };
   if (!$('pausecard').querySelector('[data-act=sound]')) $('pausecard').querySelector('.row').insertAdjacentHTML('beforeend', '<button class="ghost" data-act="sound">Sound: on</button><button class="ghost" data-act="voice">Voices: on</button>');
