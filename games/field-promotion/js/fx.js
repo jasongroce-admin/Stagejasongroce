@@ -95,7 +95,7 @@ export class Sound {
     const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
     if (pitch) { const o = c.createOscillator(), og = c.createGain(); o.frequency.setValueAtTime(pitch, t); o.frequency.exponentialRampToValueAtTime(pitch * 0.4, t + dur); og.gain.setValueAtTime(vol * 0.9, t); og.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(og).connect(this.master); o.start(t); o.stop(t + dur); } }
-  play(kind, dist = 0) { if (!this.ctx || !this.on) return; const now = this.ctx.currentTime, gap = { rifle: 0.04, mg: 0.05, cannon: 0.06, boom: 0.08, click: 0.03 }[kind] || 0.05; if (now - (this.last[kind] || 0) < gap) return; this.last[kind] = now;
+  play(kind, dist = 0) { if (!this.ctx || !this.on) return; const now = this.ctx.currentTime, gap = { flame: 0.12, rifle: 0.04, mg: 0.05, cannon: 0.06, boom: 0.08, click: 0.03 }[kind] || 0.05; if (now - (this.last[kind] || 0) < gap) return; this.last[kind] = now;
     const v = Math.max(0, 1 - dist / 170) ** 1.6;
     switch (kind) {
       case 'rifle': this.burst(0.35 * v, 1600, 0.8, 0.14); break;
@@ -109,6 +109,8 @@ export class Sound {
       case 'radio': this.tone(1200, 0.08, 0.06); setTimeout(() => this.tone(900, 0.08, 0.06), 90); break;
       case 'done': this.tone(660, 0.12, 0.1); setTimeout(() => this.tone(990, 0.16, 0.1), 120); break;
       case 'alarm': for (let i = 0; i < 3; i++) setTimeout(() => this.tone(520, 0.18, 0.12, 'sawtooth'), i * 260); break;
+      case 'flame': this.burst(0.25 * v, 600, 0.4, 0.3, 'lowpass'); break;
+      case 'sniper': this.burst(0.5 * v, 1900, 0.7, 0.25); break;
       case 'plane': this.burst(0.35 * v, 200, 1, 1.6, 'lowpass', 110); break;
     } }
   tone(f, dur, vol, type = 'sine') { const c = this.ctx; if (!c || !this.on) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02); }

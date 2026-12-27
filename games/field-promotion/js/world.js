@@ -1,7 +1,7 @@
 // Battlefield: height map, ground, water, scenery, path grid and fog of war.
 import * as THREE from 'three';
 import { THEMES } from './data.js';
-import { treeGeo, houseGeo, hedgeGeo, hedgehogGeo, rubbleGeo, mix } from './models.js';
+import { treeGeo, houseGeo, hedgeGeo, hedgehogGeo, rubbleGeo, grassGeo, mix } from './models.js';
 
 export const SIZE = 256, HALF = 128, CELL = 2, N = SIZE / CELL;
 
@@ -43,7 +43,7 @@ export class World {
     this.pBase = new THREE.Vector3(0, 0, 92); this.eBase = new THREE.Vector3(0, 0, -92);
     if (this.seaSouth === 1) this.pBase.z = 88; if (this.seaSouth === -1) this.eBase.z = -88;
     this.road = []; this.makeRoad(); this.heights(); this.blockStatic();
-    this.spots = this.placeSpots();
+    this.spots = this.placeSpots(); this.trees = this.genTrees();
     this.fogData = new Uint8Array(N * N * 4); this.seen = new Uint8Array(N * N); this.vis = new Uint8Array(N * N);
   }
   makeRoad() { const r = this.r; let x = this.pBase.x, z = this.pBase.z; const pts = [];
@@ -116,6 +116,14 @@ export class World {
     for (let i = 0; i < 7; i++) out.loot.push(pick((r() - 0.5) * 170, (r() - 0.5) * 110, 20, 2));
     return out;
   }
+  genTrees() { const th = this.theme, r = rng(this.b.id.length * 53 + 5), out = [], n = th.treeN;
+    const ok = (x, z) => !this.nearSpots(x, z, 4) && !this.water(x, z) && this.h(x, z) > 0.4 && Math.abs(x) < 120 && Math.abs(z) < 120;
+    // clumps everywhere, plus two woods near each base so engineers have timber close by
+    const clumps = []; for (let k = 0; k < n; k++) clumps.push([(r() - 0.5) * 240, (r() - 0.5) * 240, th.jungle ? 5 : 3]);
+    for (const b of [this.pBase, this.eBase]) for (const sx of [-1, 1]) clumps.push([b.x + sx * (46 + r() * 10), b.z + (r() - 0.5) * 20, 14]);
+    for (const [cx, cz, cnt] of clumps) for (let j = 0; j < cnt; j++) { const x = cx + (r() - 0.5) * (cnt > 6 ? 22 : 16), z = cz + (r() - 0.5) * (cnt > 6 ? 22 : 16); if (ok(x, z)) { const t = { x, z, ry: r() * 6.28, s: 0.8 + r() * 0.5, i: out.length }; out.push(t); const [ci, cj] = this.cellOf(x, z); if (th.jungle || th.trees === 'pine') { this.grid[cj * N + ci] = 2; t.cell = cj * N + ci; } } }
+    return out; }
+  cutTree(t) { if (t.cell != null && this.grid[t.cell] === 2) this.grid[t.cell] = 0; if (this.treeMesh) { this.treeMat.makeScale(0, 0, 0); this.treeMesh.setMatrixAt(t.i, this.treeMat); this.treeMesh.instanceMatrix.needsUpdate = true; } }
   nearSpots(x, z, d) { const s = this.spots; for (const p of [this.pBase, this.eBase]) if (Math.hypot(x - p.x, z - p.z) < 40 + d) return true; for (const p of [...s.ammo, ...s.fuel]) if (Math.hypot(x - p.x, z - p.z) < 9 + d) return true; return this.roadDist(x, z) < 6 + d; }
 
   // -------- visuals --------
@@ -166,9 +174,12 @@ export class World {
     const free = (x, z, d) => !this.nearSpots(x, z, d) && !this.water(x, z) && this.h(x, z) > 0.4;
     const block = (x, z, rad) => { const [a, b] = this.cellOf(x - rad, z - rad), [c, d] = this.cellOf(x + rad, z + rad); for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) this.grid[j * N + i] = 2; };
     // trees, in clumps
-    const trees = [], n = Math.round(th.treeN * (quality < 1 ? 0.6 : 1));
-    for (let k = 0; k < n; k++) { const cx = (r() - 0.5) * 240, cz = (r() - 0.5) * 240, cnt = th.jungle ? 5 : 3; for (let j = 0; j < cnt; j++) { const x = cx + (r() - 0.5) * 16, z = cz + (r() - 0.5) * 16; if (free(x, z, 4)) { trees.push({ x, z }); if (th.jungle || th.trees === 'pine') block(x, z, 0.5); } } }
-    inst(treeGeo(th.trees), trees, mat);
+    this.treeMesh = inst(treeGeo(th.trees), this.trees, mat); this.treeMat = new THREE.Matrix4();
+    // ground clutter: grass tufts and stones, thinned on low quality
+    if (!th.snow) { const gr = [], rk = [], n2 = quality < 1 ? 900 : 2200; for (let k = 0; k < n2; k++) { const x = (r() - 0.5) * 250, z = (r() - 0.5) * 250; if (this.water(x, z) || this.roadDist(x, z) < 3) continue; (r() < (th.desert || th.city ? 0.6 : 0.12) ? rk : gr).push({ x, z, s: 0.7 + r() * 0.8 }); }
+      inst(grassGeo(th.desert ? 'dry' : 'grass'), gr, mat, false); inst(grassGeo('rock'), rk, mat, false); }
+    // distant hills on the horizon so the world does not end at the map edge
+    { const hills = new THREE.Group(), hm = new THREE.MeshStandardMaterial({ color: mix(th.ground[0], th.fog, 0.55), roughness: 1, flatShading: true }); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, d = 330 + r() * 90; const m = new THREE.Mesh(new THREE.ConeGeometry(60 + r() * 70, 25 + r() * 45, 6), hm); m.position.set(Math.cos(a) * d, -4, Math.sin(a) * d); hills.add(m); } if (!this.seaSouth) scene.add(hills); }
     if (th.jungle || th.trees === 'palm') { const sc = []; for (let k = 0; k < 160; k++) { const x = (r() - 0.5) * 240, z = (r() - 0.5) * 240; if (free(x, z, 2)) sc.push({ x, z }); } inst(treeGeo('scrub'), sc, mat, false); }
     // houses and ruins
     const houses = []; const hk = th.houses;

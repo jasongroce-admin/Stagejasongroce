@@ -1,6 +1,6 @@
 // Battle simulation: units, buildings, economy, combat, enemy commander, and the 3D view of it all.
 import * as THREE from 'three';
-import { NATIONS, UNITS, BUILDINGS, TECH, DMG } from './data.js';
+import { NATIONS, UNITS, BUILDINGS, TECH, DMG, CAMP } from './data.js';
 import { World, HALF, patchFog } from './world.js';
 import * as M from './models.js';
 import { FX } from './fx.js';
@@ -12,7 +12,7 @@ const wrap = (a) => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TA
 const LOOT = [
   { k: 'ammo', text: 'Ammunition cache: +150 munitions' }, { k: 'fuel', text: 'Fuel drums: +120 fuel' }, { k: 'food', text: 'Ration crates: +150 food' },
   { k: 'weapons', text: 'Captured weapons: this unit is now a veteran' }, { k: 'medkit', text: 'Medical supplies: nearby troops healed' }, { k: 'intel', text: 'Enemy maps found: their base is revealed' },
-  { k: 'mg42', text: 'Captured machine gun: this unit fires faster' },
+  { k: 'mg42', text: 'Captured machine gun: this unit fires faster' }, { k: 'dozer', text: 'Air drop: a bulldozer has landed for you' }, { k: 'wood', text: 'Lumber stack: +150 lumber' },
 ];
 
 export class Game {
@@ -21,7 +21,7 @@ export class Game {
     this.attacker = this.b.attacker === o.side ? 'p' : 'e'; this.diff = o.difficulty ?? 1; this.rank = o.rank ?? 0;
     this.world = new World(this.b, o.seed ?? (this.b.id.length * 131 + 7), this.attacker === 'p');
     this.ents = []; this.nextId = 1; this.time = 0; this.sel = []; this.groups = {}; this.proj = []; this.over = null;
-    this.res = { p: { food: 0, ammo: 0, fuel: 0 }, e: { food: 0, ammo: 0, fuel: 0 } }; this.tech = { p: new Set(), e: new Set() };
+    this.res = { p: { food: 0, wood: 0, ammo: 0, fuel: 0 }, e: { food: 0, wood: 0, ammo: 0, fuel: 0 } }; this.tech = { p: new Set(), e: new Set() };
     this.hooks = o.hooks || {}; this.stats = { kills: 0, lost: 0, built: 0, loot: 0 };
     this.defendTime = this.attacker === 'e' ? [11, 14, 17][this.diff] * 60 : 0;
     this.strikeCd = 0; this.rallyCd = 0; this.rallyT = 0;
@@ -32,8 +32,8 @@ export class Game {
   // ---------------- setup ----------------
   setup() {
     const w = this.world, P = w.pBase, E = w.eBase, attackP = this.attacker === 'p', beach = !!(this.b.beach && w.seaSouth);
-    this.res.p = attackP ? { food: 350, ammo: 260, fuel: 160 } : { food: 300, ammo: 320, fuel: 160 };
-    this.res.e = { food: 120, ammo: 120, fuel: 80 };
+    this.res.p = attackP ? { food: 300, wood: 260, ammo: 220, fuel: 140 } : { food: 300, wood: 220, ammo: 280, fuel: 140 };
+    this.res.e = { food: 120, wood: 200, ammo: 120, fuel: 80 };
     const sP = Math.sign(P.z), toward = -sP; // player looks toward -z (enemy is north)
     this.spawnB('hq', 'p', P.x, P.z, true);
     if (!attackP) { this.spawnB('barracks', 'p', P.x - 22, P.z + 4, true); this.spawnB('farm', 'p', P.x + 22, P.z + 6, true);
@@ -44,7 +44,8 @@ export class Game {
     U('worker', 4, P.x - 10, P.z + toward * 9); this.officer = this.spawnU('officer', 'p', P.x, front - toward * 2);
     U('rifle', beach ? 8 : attackP ? 5 : 6, P.x - 6, front); U('mg', attackP ? 1 : 2, P.x + 6, front); if (!attackP || beach) U('at', 1, P.x + 10, front);
     if (!beach && this.b.year >= 1940 && !this.world.theme.jungle) U('jeep', 1, P.x + 14, front + 4);
-    if (this.b.id === 'kursk' || this.b.id === 'alamein') { U('tank', 2, P.x - 14, front + 4); this.tech.p.add('tier2'); }
+    if (attackP && this.b.year >= 1943) U('dozer', 1, P.x - 16, P.z + toward * 4);
+    if (this.b.id === 'kursk' || this.b.id === 'alamein') { U('tank', 2, P.x - 14, front + 4); this.tech.p.add('tier2'); this.view?.hqLevel?.(); }
     // enemy base
     this.spawnB('hq', 'e', E.x, E.z, true);
     const eT = -toward; const place = (t, dx, dz) => { const p = this.findSpot(t, E.x + dx, E.z + eT * dz); if (p) this.spawnB(t, 'e', p.x, p.z, true); };
@@ -53,6 +54,9 @@ export class Game {
     for (let i = 0; i < nb; i++) place('bunker', (i - (nb - 1) / 2) * 26, 30 + (i % 2) * 6);
     if (attackP) { for (let i = 0; i < 4; i++) place('sandbags', -45 + i * 30, 36); if (this.b.year >= 1941) place('atgun', 14, 26); }
     if (this.b.year >= 1941) place('flak', -8, 12);
+    place('tower', -40, 24); place('tower', 40, 24); if (attackP && this.diff > 0) place('mortar', 0, 16);
+    // man the enemy bunkers and towers
+    for (const bb of this.ents.filter(e => e.side === 'e' && e.cls === 'bldg' && e.d.garrison)) for (let i = 0; i < Math.min(2, bb.d.garrison); i++) { const u = this.spawnU(i ? 'mg' : 'rifle', 'e', bb.x, bb.z); (bb.inside ||= []).push(u); u.inside = bb; }
     if (this.diff >= 1 && this.b.year >= 1940) place('airfield', 0, -30);
     const EU = (t, n, x, z) => { for (let i = 0; i < n; i++) this.spawnU(t, 'e', x + (i % 4) * 2.4, z + Math.floor(i / 4) * 2.4); };
     const ef = E.z + eT * 20;
@@ -62,6 +66,7 @@ export class Game {
     // resources and loot
     for (const p of w.spots.ammo) this.spawnR('ammo', p.x, p.z, 1600);
     for (const p of w.spots.fuel) this.spawnR('fuel', p.x, p.z, 1300);
+    for (const t of w.trees) { const e = this.spawnR('wood', t.x, t.z, 80); e.tree = t; e.r = 1.4; }
     for (const p of w.spots.loot) { const L = LOOT[(rnd() * LOOT.length) | 0]; this.add({ cls: 'loot', side: 'n', type: L.k, text: L.text, x: p.x, z: p.z, hp: 1, maxHp: 1, r: 1 }); }
     this.view?.initCamera(P); this.revealAt(P.x, P.z); this.revealAt(P.x, P.z - Math.sign(P.z) * 24);
   }
@@ -80,25 +85,26 @@ export class Game {
     this.world.footprint(x, z, d.size, 1); return e;
   }
   spawnR(type, x, z, amount) { return this.add({ cls: 'res', side: 'n', type, x, z, amount, hp: 1, maxHp: 1, r: 3.5 }); }
-  remove(e) { e.gone = true; if (e.cls === 'bldg') this.world.footprint(e.x, e.z, e.d.size, -1); this.view?.drop(e); }
+  remove(e) { e.gone = true; if (e.tree) this.world.cutTree(e.tree); if (e.cls === 'bldg') this.world.footprint(e.x, e.z, e.d.size, -1); this.view?.drop(e); }
   // ---------------- queries ----------------
   mine(side) { return this.ents.filter(e => e.side === side && !e.dead && !e.gone); }
-  hash() { const H = new Map(); for (const e of this.ents) { if (e.dead || e.gone || e.cls === 'res' || e.cls === 'loot') continue; const k = ((e.x + HALF) >> 4) * 64 + ((e.z + HALF) >> 4); let a = H.get(k); if (!a) H.set(k, a = []); a.push(e); } this.H = H; }
+  hash() { const H = new Map(); for (const e of this.ents) { if (e.dead || e.gone || e.cls === 'res' || e.cls === 'loot' || e.inside) continue; const k = ((e.x + HALF) >> 4) * 64 + ((e.z + HALF) >> 4); let a = H.get(k); if (!a) H.set(k, a = []); a.push(e); } this.H = H; }
   near(x, z, r, fn) { const r16 = Math.ceil(r / 16), cx = (x + HALF) >> 4, cz = (z + HALF) >> 4, r2 = r * r; for (let i = -r16; i <= r16; i++) for (let j = -r16; j <= r16; j++) { const a = this.H.get((cx + i) * 64 + cz + j); if (a) for (const e of a) { const dd = (e.x - x) ** 2 + (e.z - z) ** 2; if (dd <= (r + e.r) ** 2) fn(e, dd); } } }
   enemyOf(s) { return s === 'p' ? 'e' : 'p'; }
   canSee(side, e) { if (side === 'e') return true; return e.side === 'p' || this.world.visible(e.x, e.z) || (e.cls === 'bldg' && this.world.explored(e.x, e.z)); }
   popUsed(side) { let n = 0; for (const e of this.ents) if (e.side === side && e.cls === 'unit' && !e.dead && !e.gone) n += e.d.pop; for (const e of this.ents) if (e.side === side && e.cls === 'bldg' && !e.gone) for (const q of e.queue) if (UNITS[q.type]) n += UNITS[q.type].pop; return n; }
   popCap(side) { if (side === 'e') return 200; let n = 0; for (const e of this.ents) if (e.side === side && e.cls === 'bldg' && !e.gone && e.built >= 1 && e.d.pop) n += e.d.pop; return Math.min(200, n); }
   has(side, type) { return this.ents.some(e => e.side === side && e.cls === 'bldg' && e.type === type && !e.gone && e.built >= 1); }
-  tier(side) { return this.tech[side].has('tier3') ? 3 : this.tech[side].has('tier2') ? 2 : 1; }
-  canAfford(side, c) { const r = this.res[side]; return (r.food >= (c.food || 0)) && (r.ammo >= (c.ammo || 0)) && (r.fuel >= (c.fuel || 0)); }
-  pay(side, c, k = 1) { const r = this.res[side]; r.food -= (c.food || 0) * k; r.ammo -= (c.ammo || 0) * k; r.fuel -= (c.fuel || 0) * k; }
+  tier(side) { const t = this.tech[side]; return t.has('tier4') ? 4 : t.has('tier3') ? 3 : t.has('tier2') ? 2 : 1; }
+  canAfford(side, c) { const r = this.res[side]; return (r.food >= (c.food || 0)) && (r.wood >= (c.wood || 0)) && (r.ammo >= (c.ammo || 0)) && (r.fuel >= (c.fuel || 0)); }
+  pay(side, c, k = 1) { const r = this.res[side]; r.food -= (c.food || 0) * k; r.wood -= (c.wood || 0) * k; r.ammo -= (c.ammo || 0) * k; r.fuel -= (c.fuel || 0) * k; }
   // Why something cannot be made yet ('' when it can).
   why(side, kind, key) {
     const d = kind === 'unit' ? UNITS[key] : kind === 'bldg' ? BUILDINGS[key] : TECH[key];
-    if (d.tier && this.tier(side) < d.tier) return d.tier === 2 ? 'Needs Battalion Command (research at the HQ)' : 'Needs Regimental Command (research at the HQ)';
-    if (d.tech && !this.tech[side].has(d.tech)) return `Needs ${TECH[d.tech].name} (Workshop)`;
+    if (d.tier && this.tier(side) < d.tier) return `Needs camp level ${d.tier}: ${CAMP[d.tier - 1]} (upgrade at the Command Post)`;
+    if (kind === 'tech' && key === 'airstrike' && !this.has(side, 'signals')) return 'Needs a Signals Post';
     if (d.need && kind === 'bldg' && !this.has(side, d.need)) return `Needs a ${BUILDINGS[d.need].name}`;
+    if (d.dozer && !this.ents.some(e => e.side === side && e.type === 'dozer' && !e.dead && !e.gone)) return 'Needs a bulldozer (build one at the Motor Pool)';
     if (d.need && kind === 'tech' && !this.tech[side].has(d.need)) return `Needs ${TECH[d.need].name}`;
     if (kind === 'tech' && (this.tech[side].has(key) || this.ents.some(e => e.side === side && e.queue?.some(q => q.type === key)))) return 'Already researched';
     if (kind === 'unit' && this.popUsed(side) + d.pop > this.popCap(side)) return 'Not enough room. Build a supply house.';
@@ -110,7 +116,8 @@ export class Game {
     units = units.filter(u => u.cls === 'unit' && !u.dead); if (!units.length) return;
     if (cmd === 'stop') { for (const u of units) { u.order = null; u.path = []; u.target = null; } return; }
     if (cmd === 'hold') { for (const u of units) { u.order = { t: 'hold' }; u.path = []; } return; }
-    if (target && target.cls === 'bldg' && target.side === units[0].side && target.built < 1) { for (const u of units.filter(u => u.type === 'worker')) this.setBuild(u, target); return; }
+    if (target && target.cls === 'bldg' && target.side === units[0].side && target.built >= 1 && target.d.garrison && units.some(u => u.kind === 'inf' && u.type !== 'worker')) { for (const u of units.filter(u => u.kind === 'inf' && u.type !== 'worker')) { u.order = { t: 'enter', b: target }; u.target = null; u.path = this.world.findPath(u.x, u.z, target.x, target.z); } return; }
+    if (target && target.cls === 'bldg' && target.side === units[0].side && target.built < 1) { for (const u of units.filter(u => u.type === 'worker' || u.type === 'dozer')) this.setBuild(u, target); return; }
     if (target && target.cls === 'res' || (target && target.cls === 'bldg' && target.side === units[0].side && target.d.farm)) { const ws = units.filter(u => u.type === 'worker'); for (const u of ws) this.gather(u, target); units = units.filter(u => u.type !== 'worker'); if (!units.length) return; }
     if (target && target.side && target.side !== units[0].side && target.side !== 'n') { for (const u of units) { u.order = { t: 'attack', e: target }; u.target = target; u.path = []; u.repath = 0; } this.view?.marker(target.x, target.z, 'attack'); return; }
     if (!pt) return; const cols = Math.ceil(Math.sqrt(units.length)), cx = units.reduce((s, u) => s + u.x, 0) / units.length, cz = units.reduce((s, u) => s + u.z, 0) / units.length, yaw = Math.atan2(pt.x - cx, pt.z - cz);
@@ -156,14 +163,16 @@ export class Game {
     u.cd -= dt; u.cd2 -= dt; u.rt -= dt; u.moving = false;
     if (u.kind === 'inf' && this.tech[u.side].has('medics') && this.time - (u.hitT || 0) > 8 && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + 2 * dt);
     if (u.type === 'officer' && this.time - (u.hitT || 0) > 6) u.hp = Math.min(u.maxHp, u.hp + 4 * dt);
+    if (u.inside) return this.garrisoned(u, dt);
     const o = u.order;
+    if (o?.t === 'enter') { const b = o.b; if (b.gone || b.inside?.length >= b.d.garrison) { u.order = null; return; } if (this.reach(u, b)) { (b.inside ||= []).push(u); u.inside = b; u.order = null; u.path = []; this.sel = this.sel.filter(s => s !== u); if (u.side === 'p') this.hooks.sound?.('click'); return; } if (!u.path.length) u.path = this.world.findPath(u.x, u.z, b.x, b.z); this.follow(u, dt); u.y = this.world.h(u.x, u.z); return; }
     if (o?.t === 'gather') return this.worker(u, dt);
     if (o?.t === 'build') return this.builder(u, dt);
     // pick a target
     if (u.rt <= 0) { u.rt = 0.35 + rnd() * 0.2;
       if (u.target && (u.target.dead || u.target.gone || (u.side === 'p' && !this.canSee('p', u.target)))) u.target = null;
       if (o?.t === 'attack' && (o.e.dead || o.e.gone)) { u.order = null; }
-      if (!u.target && o?.t !== 'move' && !(o?.t === 'attack')) u.target = this.acquire(u);
+      if (!u.target && o?.t !== 'move' && !(o?.t === 'attack') && u.d.w.dmg > 0) u.target = this.acquire(u);
       if (o?.t === 'attack') u.target = o.e; }
     const t = u.target, w = u.d.w;
     if (t && !t.dead && !t.gone) {
@@ -180,6 +189,13 @@ export class Game {
     }
     u.y = this.world.h(u.x, u.z);
   }
+  garrisoned(u, dt) {
+    const b = u.inside; if (b.gone) { this.eject(b); return; } u.x = b.x; u.z = b.z; u.y = b.y + (b.d.perch || 2) - 1.2; u.cd -= dt; u.rt -= dt; u.moving = false;
+    const range = u.d.w.range + (b.d.perch || 2);
+    if (u.rt <= 0) { u.rt = 0.4; let best = null, bd = 1e18; const vehOnly = u.d.w.wclass === 'at'; this.near(b.x, b.z, range, (e, dd) => { if (e.side !== this.enemyOf(u.side) || e.dead || e.gone || e.cls !== 'unit' || e.inside || e.kind === 'air') return; if (u.side === 'p' && !this.canSee('p', e)) return; const sc = dd + (vehOnly && e.kind === 'inf' ? 3000 : 0) + (!vehOnly && e.kind === 'armor' ? 3000 : 0); if (sc < bd) { bd = sc; best = e; } }); u.target = best; }
+    const t = u.target; if (t && !t.dead && !t.gone && u.cd <= 0) { u.rot = angTo(u, t); u.cd = u.d.w.cd * (0.9 + rnd() * 0.2) * (u.type === 'rifle' && this.tech[u.side].has('auto') ? 0.65 : 1); this.fire(u, t, u.d.w); }
+  }
+  eject(b) { const list = b.inside || []; b.inside = []; list.forEach((u, i) => { if (u.dead) return; u.inside = null; const a = i / Math.max(1, list.length) * TAU; const f = this.world.freeNear(b.x + Math.cos(a) * (b.r + 2), b.z + Math.sin(a) * (b.r + 2), 6); u.x = f.x; u.z = f.z; u.y = this.world.h(u.x, u.z); u.order = null; u.path = []; if (b.gone) u.hp = Math.max(5, u.hp * 0.7); }); }
   acquire(u, small) {
     const s = this.enemyOf(u.side), sight = (u.d.sight + (u.type === 'arty' ? 45 : 0)) * (u.side === 'p' && this.tech.p.has('radio') ? 1.25 : 1); let best = null, bs = 1e18; const vehOnly = u.d.w.wclass === 'at' && !small;
     this.near(u.x, u.z, sight, (e, dd) => { if (e.side !== s || e.dead || e.gone || (e.cls === 'bldg' && e.built <= 0)) return; if (u.side === 'p' && !this.canSee('p', e)) return; if (e.kind === 'air' && (DMG[(small ? u.d.w2 : u.d.w).wclass].air || 0) < 0.2) return;
@@ -192,13 +208,14 @@ export class Game {
     if (u.kind === 'inf') { u.rot += wrap(want - u.rot) * Math.min(1, dt * 8); u.aim = 1; }
     else if (u.view?.turret || u.type === 'tank' || u.type === 'heavy') { u.tur += wrap(want - u.rot - u.tur) * Math.min(1, dt * 2.5); if (Math.abs(wrap(want - u.rot - u.tur)) > 0.25) return; }
     else { u.rot += Math.sign(wrap(want - u.rot)) * Math.min(Math.abs(wrap(want - u.rot)), (u.d.turn || 2) * dt); if (Math.abs(wrap(want - u.rot)) > 0.3) return; }
-    if (u.cd <= 0) { let cd = u.d.w.cd; if (u.mgBoost) cd *= 0.7; u.cd = cd * (0.9 + rnd() * 0.2); this.fire(u, t, u.d.w); }
+    if (u.cd <= 0) { let cd = u.d.w.cd; if (u.mgBoost) cd *= 0.7; if (u.type === 'rifle' && this.tech[u.side].has('auto')) cd *= 0.65; u.cd = cd * (0.9 + rnd() * 0.2); this.fire(u, t, u.d.w); }
   }
   muzzle(u) { const v = u.view; if (u.kind === 'inf') return { x: u.x + Math.sin(u.rot) * 0.6, y: u.y + 1.4, z: u.z + Math.cos(u.rot) * 0.6 };
     const a = u.rot + (u.tur || 0), gz = v?.gunZ ?? 2, gy = v?.gunY ?? 1.6; return { x: u.x + Math.sin(a) * gz, y: u.y + gy, z: u.z + Math.cos(a) * gz }; }
   fire(u, t, w, secondary) {
     const m = secondary ? { x: u.x, y: u.y + (u.kind === 'inf' ? 1.4 : 1.8), z: u.z } : this.muzzle(u), ty = t.y + (t.kind === 'inf' ? 1.0 : t.cls === 'bldg' ? 1.5 : t.kind === 'air' ? 0 : 1.2);
     const dmg = w.dmg * this.mult(u) * (w.wclass === 'small' && u.mgBoost ? 1.1 : 1);
+    if (w.flame) { this.damage(t, dmg, w.wclass, u); this.near(t.x, t.z, 2.2, (e) => { if (e !== t && e.side === t.side && !e.dead) this.damage(e, dmg * 0.4, w.wclass, u); }); this.view?.flame(u, m, t); return; }
     if (w.proj) { const sp = w.proj === 'arc' ? 0 : w.proj === 'rocket' ? 55 : 160; const spread = w.proj === 'arc' ? 4 + Math.sqrt(dist2(u, t)) * 0.05 : t.kind === 'inf' ? 1.2 : 0.3;
       this.proj.push({ x: m.x, y: m.y, z: m.z, sx: m.x, sy: m.y, sz: m.z, tx: t.x + (rnd() - 0.5) * spread, ty, tz: t.z + (rnd() - 0.5) * spread, t: 0, T: w.proj === 'arc' ? 2.6 : Math.sqrt(dist2(m, t)) / sp, kind: w.proj, dmg, w, src: u, target: t });
       this.view?.shot(u, m, w); return; }
@@ -227,11 +244,11 @@ export class Game {
     if (src && !src.dead && src.cls === 'unit') { src.kills++; const v = src.kills >= 12 ? 3 : src.kills >= 7 ? 2 : src.kills >= 3 ? 1 : 0; if (v > src.vet) { src.vet = v; if (src.side === 'p') this.toast(`${this.unitName(src)} is now a veteran (${'★'.repeat(v)})`, 'good'); } }
     if (t.side === 'e') this.stats.kills++; else if (t.cls === 'unit') this.stats.lost++;
     if (t === this.officer) { t.hp = 0; t.dead = true; t.deadT = 0; this.toast('You are wounded and carried back to the command post. You will return shortly.', 'bad'); this.officerBack = this.time + 40; this.view?.die(t); this.sel = this.sel.filter(s => s !== t); return; }
-    if (t.cls === 'bldg') { this.view?.collapse(t); this.remove(t); }
+    if (t.cls === 'bldg') { this.view?.collapse(t); this.remove(t); if (t.inside?.length) { this.eject(t); if (t.side === 'p') this.toast(`The ${t.d.name} fell. The men inside fight on.`, 'bad'); } }
     else { t.dead = true; t.deadT = 0; this.view?.die(t); }
     this.sel = this.sel.filter(s => s !== t);
   }
-  unitName(u) { return NATIONS[this.nat[u.side]].names[u.type] || u.type; }
+  unitName(u) { return NATIONS[this.nat[u.side]].names[u.type] || { dozer: 'Bulldozer' }[u.type] || u.type; }
   follow(u, dt) {
     const p = u.path[0]; if (!p) return; const dx = p.x - u.x, dz = p.z - u.z, d = Math.hypot(dx, dz);
     let sp = u.d.speed * (this.world.roadDist(u.x, u.z) < 4 ? 1.2 : 1) * (u.side === 'p' && this.rallyT > 0 && this.officer && dist2(u, this.officer) < 26 * 26 ? 1.3 : 1);
@@ -247,7 +264,7 @@ export class Game {
     u.stuck = (u.stuck || 0) + (step < sp * dt * 0.2 ? dt : -dt); if (u.stuck > 2) { u.stuck = 0; const last = u.path[u.path.length - 1]; if (last) u.path = this.world.findPath(u.x, u.z, last.x, last.z); }
   }
   separate(dt) {
-    for (const a of this.ents) { if (a.cls !== 'unit' || a.dead || a.gone || a.kind === 'air') continue;
+    for (const a of this.ents) { if (a.cls !== 'unit' || a.dead || a.gone || a.kind === 'air' || a.inside) continue;
       this.near(a.x, a.z, a.r + 2.6, (b) => { if (b === a || b.cls !== 'unit' || b.dead || b.kind === 'air') return; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 0.01, min = a.r + b.r; if (d < min) { const push = (min - d) * 0.5 * Math.min(1, dt * 8), wa = b.kind !== 'inf' && a.kind === 'inf' ? 1.6 : 1; a.x += dx / d * push * wa; a.z += dz / d * push * wa; } });
       const [cx, cz] = this.world.cellOf(a.x, a.z); if (this.world.blocked(cx, cz)) { const f = this.world.freeNear(a.x, a.z, 4); a.x += (f.x - a.x) * Math.min(1, dt * 4); a.z += (f.z - a.z) * Math.min(1, dt * 4); } }
   }
@@ -259,10 +276,10 @@ export class Game {
       if (alt && dist2(alt, u) < 80 * 80 && !(u.carry && u.carry.n >= cap)) { o.node = alt; u.path = this.world.findPath(u.x, u.z, alt.x, alt.z); return; }
       if (!u.carry || !u.carry.n) { u.order = null; return; } u.phase = 'back'; }
     if (u.phase === 'to') { if (this.reach(u, n)) { u.phase = 'work'; u.path = []; u.work = 0; } else { if (!u.path.length) u.path = this.world.findPath(u.x, u.z, n.x, n.z); this.follow(u, dt); } }
-    else if (u.phase === 'work') { u.work += dt; u.aim = 0; u.digging = true; const rate = n.cls === 'bldg' ? 0.3 : 0.5; const kind = n.cls === 'bldg' ? 'food' : n.type;
+    else if (u.phase === 'work') { u.work += dt; u.aim = 0; u.digging = true; const rate = n.cls === 'bldg' ? 0.3 : n.type === 'wood' ? 0.55 / (this.tech[u.side].has('saws') ? 1.4 : 1) : 0.5; const kind = n.cls === 'bldg' ? 'food' : n.type;
       if (!u.carry || u.carry.k !== kind) u.carry = { k: kind, n: 0 };
       while (u.work > rate && u.carry.n < cap) { u.work -= rate; if (n.cls === 'bldg') { if (n.stock >= 1) { n.stock -= 1; u.carry.n++; } else break; } else { if (n.amount > 0) { n.amount--; u.carry.n++; } else break; } }
-      if (n.cls === 'res' && n.amount <= 0 && !n.gone) { this.remove(n); if (u.side === 'p') this.toast(`A ${n.type === 'ammo' ? 'munitions' : 'fuel'} drop point has run dry`); }
+      if (n.cls === 'res' && n.amount <= 0 && !n.gone) { this.remove(n); if (u.side === 'p' && n.type !== 'wood') this.toast(`A ${n.type === 'ammo' ? 'munitions' : 'fuel'} drop point has run dry`); }
       u.rot = angTo(u, n); if (u.carry.n >= cap || (n.cls === 'res' && n.amount <= 0)) { u.phase = 'back'; u.digging = false; const d = this.dropOff(u); if (d) u.path = this.world.findPath(u.x, u.z, d.x, d.z); } }
     else if (u.phase === 'back') { const d = this.dropOff(u); if (!d) { u.order = null; return; }
       if (this.reach(u, d)) { if (u.carry) { this.res[u.side][u.carry.k] += u.carry.n; if (u.side === 'p') this.view?.floatText(d, `+${u.carry.n} ${u.carry.k}`); u.carry = null; } u.phase = 'to'; u.path = this.world.findPath(u.x, u.z, n.x, n.z); }
@@ -271,7 +288,7 @@ export class Game {
   }
   builder(u, dt) {
     const s = u.order.site; if (s.gone || s.built >= 1) { u.order = null; u.digging = false; if (s.built >= 1 && s.d.farm && !s.gone) this.gather(u, s); else this.autoNext(u); return; }
-    if (this.reach(u, s)) { u.path = []; u.digging = true; u.rot = angTo(u, s); const k = dt / s.d.time * (u.side === 'e' ? 1.5 : 1); s.built = Math.min(1, s.built + k); s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.9 * k);
+    if (this.reach(u, s)) { u.path = []; u.digging = true; u.rot = angTo(u, s); const k = dt / s.d.time * (u.side === 'e' ? 1.5 : 1) * (u.type === 'dozer' ? 2 : 1); s.built = Math.min(1, s.built + k); s.hp = Math.min(s.maxHp, s.hp + s.maxHp * 0.9 * k);
       if (s.built >= 1) { this.stats.built++; if (s.side === 'p') { this.toast(`${s.d.name} complete`, 'good'); this.hooks.sound?.('done'); } this.view?.finish(s); } }
     else { if (!u.path.length) u.path = this.world.findPath(u.x, u.z, s.x, s.z); this.follow(u, dt); }
     u.y = this.world.h(u.x, u.z);
@@ -282,16 +299,17 @@ export class Game {
     if (b.built < 1) return; const d = b.d;
     if (d.farm) b.stock = Math.min(200, b.stock + dt * 2 * (this.tech[b.side].has('rations') ? 1.4 : 1));
     if (d.drop && b.type === 'hq' && b.side === 'p') this.res.p.food += dt * 0.4; // field kitchen ration trickle
+    if (d.heal && (this._healT = (this._healT || 0) + dt) > 0.5) { this._healT = 0; this.near(b.x, b.z, d.heal, (e) => { if (e.side === b.side && e.cls === 'unit' && e.kind === 'inf' && !e.dead && e.hp < e.maxHp) { e.hp = Math.min(e.maxHp, e.hp + 2.5); if (rnd() < 0.05) this.view?.floatText(e, '+'); } }); }
     if (d.w) { b.cd -= dt; b.rt = (b.rt || 0) - dt; if (b.rt <= 0) { b.rt = 0.4; b.target = null; let best = null, bd = 1e18;
-        this.near(b.x, b.z, d.w.range, (e, dd) => { if (e.side !== this.enemyOf(b.side) || e.dead || e.gone || e.cls !== 'unit') return; if (d.w.vehOnly && e.kind === 'inf') return; if (e.kind === 'air' && !d.w.air && rnd() < 0.7) return; if (b.side === 'p' && !this.canSee('p', e)) return; const sc = dd - (d.w.air && e.kind === 'air' ? 1e4 : 0); if (sc < bd) { bd = sc; best = e; } }); b.target = best; }
-      if (b.target && b.cd <= 0 && !b.target.dead) { b.cd = d.w.cd; b.tur = angTo(b, b.target) - b.rot; const w = { ...d.w, dmg: d.w.dmg }; if (w.proj) { this.proj.push({ x: b.x, y: b.y + 1.2, z: b.z, sx: b.x, sy: b.y + 1.2, sz: b.z, tx: b.target.x, ty: b.target.y + 1, tz: b.target.z, t: 0, T: Math.sqrt(dist2(b, b.target)) / 160, kind: 'shell', dmg: w.dmg, w, src: b, target: b.target }); this.view?.shot(b, { x: b.x, y: b.y + 1.2, z: b.z }, w); }
+        this.near(b.x, b.z, d.w.range, (e, dd) => { if (e.side !== this.enemyOf(b.side) || e.dead || e.gone || e.cls !== 'unit') return; if (d.w.min && dd < d.w.min ** 2) return; if (d.w.proj === 'arc' && e.kind === 'air') return; if (d.w.vehOnly && e.kind === 'inf') return; if (e.kind === 'air' && !d.w.air && rnd() < 0.7) return; if (b.side === 'p' && !this.canSee('p', e)) return; const sc = dd - (d.w.air && e.kind === 'air' ? 1e4 : 0); if (sc < bd) { bd = sc; best = e; } }); b.target = best; }
+      if (b.target && b.cd <= 0 && !b.target.dead) { b.cd = d.w.cd; b.tur = angTo(b, b.target) - b.rot; const w = { ...d.w, dmg: d.w.dmg }; if (w.proj) { const arc = w.proj === 'arc', sp = arc ? 5 : 0.3; this.proj.push({ x: b.x, y: b.y + 1.2, z: b.z, sx: b.x, sy: b.y + 1.2, sz: b.z, tx: b.target.x + (rnd() - 0.5) * sp, ty: b.target.y + 1, tz: b.target.z + (rnd() - 0.5) * sp, t: 0, T: arc ? 2.4 : Math.sqrt(dist2(b, b.target)) / 160, kind: arc ? 'arc' : 'shell', dmg: w.dmg, w, src: b, target: b.target }); this.view?.shot(b, { x: b.x, y: b.y + 1.2, z: b.z }, w); }
         else { const m = { x: b.x + Math.sin(angTo(b, b.target)) * 2.6, y: b.y + (b.type === 'flak' ? 2 : 1.4), z: b.z + Math.cos(angTo(b, b.target)) * 2.6 }; const ty = b.target.kind === 'air' ? b.target.y + (rnd() - 0.5) * 3 : b.target.y + 1; if (rnd() < (b.target.kind === 'air' ? 0.55 : 0.8)) this.damage(b.target, w.dmg, w.wclass, b); this.view?.tracer(b, m, { x: b.target.x + (rnd() - 0.5) * 2, y: ty, z: b.target.z + (rnd() - 0.5) * 2 }, w); if (b.type === 'flak') this.view?.flakBurst(b.target); } } }
     const q = b.queue[0]; if (q) { const ud = UNITS[q.type]; if (ud && this.popUsed(b.side) > this.popCap(b.side)) { q.wait = true; return; } q.wait = false;
       q.t += dt; if (q.t >= q.T) { b.queue.shift();
         if (ud) { const fwd = b.rot, sx = b.x + Math.sin(fwd) * (b.r + 3), sz = b.z + Math.cos(fwd) * (b.r + 3); const u = this.spawnU(q.type, b.side, sx, sz);
           if (b.rally) { if (b.rally.node) { if (u.type === 'worker') this.gather(u, b.rally.node); } else this.order([u], 'move', b.rally); } else this.order([u], 'move', { x: sx + Math.sin(fwd) * 6, z: sz + Math.cos(fwd) * 6 });
           if (b.side === 'p') { this.hooks.sound?.('radio'); this.hooks.say?.(['Ready for orders, sir.', 'Reporting for duty.', 'Unit ready.', 'Standing by.'][(rnd() * 4) | 0]); } }
-        else { this.tech[b.side].add(q.type); if (b.side === 'p') { this.toast(`Research complete: ${TECH[q.type].name}`, 'good'); this.hooks.sound?.('done'); } if (q.type === 'plating') for (const e of this.mine(b.side)) if (e.cls === 'unit' && (e.kind === 'light' || e.kind === 'armor')) { e.maxHp *= 1.2; e.hp *= 1.2; } if (q.type === 'concrete') for (const e of this.mine(b.side)) if (e.cls === 'bldg' && e.d.fort) { e.maxHp *= 1.5; e.hp *= 1.5; } } } }
+        else { this.tech[b.side].add(q.type); if (b.side === 'p') { this.toast(TECH[q.type].level ? `Camp level ${TECH[q.type].level}: ${TECH[q.type].name}. New units and defences unlocked.` : `Research complete: ${TECH[q.type].name}`, 'good'); this.hooks.sound?.('done'); } if (TECH[q.type].level) this.view?.hqLevel?.(); if (q.type === 'plating') for (const e of this.mine(b.side)) if (e.cls === 'unit' && (e.kind === 'light' || e.kind === 'armor')) { e.maxHp *= 1.2; e.hp *= 1.2; } if (q.type === 'concrete') for (const e of this.mine(b.side)) if (e.cls === 'bldg' && e.d.fort) { e.maxHp *= 1.5; e.hp *= 1.5; } } } }
     if (b.side === 'p' && this.officer?.dead && this.officerBack && this.time > this.officerBack && b.type === 'hq') { const o = this.officer; o.dead = false; o.hp = o.maxHp; o.x = b.x + 4; o.z = b.z - Math.sign(b.z) * 10; o.order = null; o.path = []; o.target = null; this.officerBack = 0; this.view?.revive(o); this.toast('You are back on your feet and ready to lead.', 'good'); }
   }
   lootCheck(l) { if (l.gone) return; this.near(l.x, l.z, 2.5, (e) => { if (l.gone || e.cls !== 'unit' || e.dead || e.kind === 'air' || e.side === 'n') return; this.takeLoot(l, e); }); }
@@ -301,7 +319,7 @@ export class Game {
     else if (l.type === 'weapons') { u.vet = Math.max(u.vet, 2); u.maxHp *= 1.25; u.hp = u.maxHp; }
     else if (l.type === 'medkit') this.near(u.x, u.z, 20, (e) => { if (e.side === s && e.cls === 'unit' && !e.dead) e.hp = e.maxHp; });
     else if (l.type === 'intel' && s === 'p') { for (const e of this.ents) if (e.side === 'e' && e.cls === 'bldg' && !e.gone) this.revealAt(e.x, e.z); }
-    else if (l.type === 'mg42') u.mgBoost = true;
+    else if (l.type === 'mg42') u.mgBoost = true; else if (l.type === 'dozer') { const dz = this.spawnU('dozer', s, l.x + 3, l.z + 3); this.view?.fx.dust(dz.x, dz.y + 1, dz.z, 12); } else if (l.type === 'wood') r.wood += 150;
     if (s === 'p') { this.stats.loot++; this.toast(l.text, 'good'); this.hooks.sound?.('done'); }
   }
   revealAt(x, z) { const w = this.world, [cx, cz] = w.cellOf(x, z); for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) { const a = cx + i, b = cz + j; if (a >= 0 && b >= 0 && a < 128 && b < 128 && i * i + j * j < 100) w.seen[b * 128 + a] = 1; } }
@@ -323,10 +341,9 @@ class AI {
   constructor(g) { this.g = g; this.t = 0; this.wave = 0; this.next = [420, 300, 220][g.diff] * (g.attacker === 'e' ? 0.75 : 1); this.prodT = 0; this.tierT = 0; this.defT = 0; this.buildT = 30; }
   update(dt) {
     const g = this.g, s = 'e', r = g.res.e, k = [0.7, 1, 1.35][g.diff] * (g.attacker === 'e' ? 1.35 : 1) * (1 + g.time / 900);
-    r.food += 2.1 * k * dt; r.ammo += 1.8 * k * dt; r.fuel += 1.2 * k * dt; this.t += dt;
-    if (g.time > [360, 260, 200][g.diff] && !g.tech.e.has('tier2')) g.tech.e.add('tier2');
-    if (g.time > [900, 660, 480][g.diff] && !g.tech.e.has('tier3') && g.b.year >= 1942) { g.tech.e.add('tier3'); g.tech.e.add('heavyArmor'); }
-    if (g.time > 300 && !g.tech.e.has('artillery') && g.diff > 0) g.tech.e.add('artillery');
+    r.food += 2.1 * k * dt; r.wood += 2 * k * dt; r.ammo += 1.8 * k * dt; r.fuel += 1.2 * k * dt; this.t += dt;
+    const lv = (t, at) => { if (g.time > at && !g.tech.e.has(t)) { g.tech.e.add(t); g.view?.hqLevel?.(); } };
+    lv('tier2', [360, 260, 200][g.diff]); lv('tier3', [780, 600, 450][g.diff]); if (g.b.year >= 1942) lv('tier4', [1300, 1000, 760][g.diff]);
     if (g.time > 500 && g.diff > 1) { g.tech.e.add('apRounds'); g.tech.e.add('rifles'); }
     // production
     this.prodT -= dt; if (this.prodT <= 0) { this.prodT = 3;
@@ -372,7 +389,7 @@ class View {
     this.soldiers(); this.time = 0; this.strikes = [];
     this.ringGeo = M.ringGeo(); this.ringMat = [new THREE.MeshBasicMaterial({ color: 0x7cff6a, transparent: true, opacity: 0.85, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.85, depthWrite: false })];
   }
-  sky(th) { const g = new THREE.SphereGeometry(900, 24, 12), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(th.sky[0]) }, b: { value: new THREE.Color(th.sky[1]) } },
+  sky(th) { const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 8), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false })); sunDisc.position.set(320, 420, 240); this.scene.add(sunDisc); this.sunDisc = sunDisc; const g = new THREE.SphereGeometry(900, 24, 12), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(th.sky[0]) }, b: { value: new THREE.Color(th.sky[1]) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 a; uniform vec3 b; varying vec3 vP; void main(){ float t = clamp(vP.y*1.6, 0.0, 1.0); gl_FragColor = vec4(mix(b, a, t), 1.0); }' }); this.skyMesh = new THREE.Mesh(g, m); this.scene.add(this.skyMesh); }
   initCamera(p) { this.camStart = p; }
@@ -381,7 +398,7 @@ class View {
     const key = type + side; if (this.cache[key]) return this.cache[key]; const n = NATIONS[this.g.nat[side]], col = this.natCol(side); let m;
     if (type === 'tank') m = M.tankModel(n.tank, col, n.emblem); else if (type === 'heavy') m = M.tankModel(n.heavy, col, n.emblem);
     else if (type === 'jeep') m = M.lightModel(n.jeep, col, n.emblem); else if (type === 'ht') m = M.lightModel(n.ht, col, n.emblem); else if (type === 'arty') m = M.lightModel('arty', col, n.emblem);
-    else if (type === 'fighter') m = M.planeModel(n.plane.spec, n.plane.col, n.plane.emblem);
+    else if (type === 'fighter') m = M.planeModel(n.plane.spec, n.plane.col, n.plane.emblem); else if (type === 'dozer') m = M.lightModel('dozer', col, n.emblem);
     return (this.cache[key] = m);
   }
   make(e) {
@@ -395,7 +412,8 @@ class View {
       if (e.type === 'flak') { const gun = new THREE.Mesh(this.cache.flakgun || (this.cache.flakgun = M.flakGunGeo()), this.vmat); gun.position.y = 1.8; gun.rotation.x = -0.7; const piv = new THREE.Group(); piv.add(gun); piv.position.y = 0; obj.add(piv); e.tobj = piv; }
       if (m.flag) { const f = this.flag(e.side); f.position.set(m.flag.x, m.flag.y, m.flag.z); obj.add(f); e.flag = f; }
       if (e.built < 1) mesh.scale.y = 0.12; if (e.type === 'hq' || e.type === 'workshop') this.fx?.emit({ kind: 'smoke', x: e.x + (e.side === 'p' ? -2.6 : 2.6), y: e.y + 6.5, z: e.z + (e.side === 'p' ? 1 : -1), rate: 0.5, spread: 0.3 }); }
-    else if (e.cls === 'res') { obj = new THREE.Mesh(this.cache['r' + e.type] || (this.cache['r' + e.type] = M.dropModel(e.type)), this.bmat); obj.castShadow = true; e.flare = this.fx?.emit({ kind: 'flare', x: e.x + 1, y: e.y + 0.6, z: e.z, rate: 0.35, col: e.type === 'ammo' ? 0xd04040 : 0xd0b040 }); }
+    else if (e.cls === 'res' && e.type === 'wood') { return; }
+    else if (e.cls === 'res') { const der = e.type === 'fuel' && e.id % 2 === 0, key = der ? 'rderrick' : 'r' + e.type; obj = new THREE.Mesh(this.cache[key] || (this.cache[key] = der ? M.derrickModel() : M.dropModel(e.type)), this.bmat); obj.castShadow = true; e.flare = this.fx?.emit({ kind: 'flare', x: e.x + 1, y: e.y + 0.6, z: e.z, rate: 0.35, col: e.type === 'ammo' ? 0xd04040 : 0xd0b040 }); }
     else if (e.cls === 'loot') { obj = new THREE.Group(); const c = new THREE.Mesh(this.cache.loot || (this.cache.loot = M.lootModel()), this.vmat); c.castShadow = true; obj.add(c); const glow = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd060, transparent: true, opacity: 0.7, depthWrite: false })); glow.position.y = 0.08; obj.add(glow); e.glow = glow; }
     if (obj) { obj.position.set(e.x, e.y, e.z); obj.rotation.y = e.rot; this.scene.add(obj); e.obj = obj; }
   }
@@ -422,49 +440,61 @@ class View {
   revive(u) { u.fall = null; }
   // ----- instanced soldiers -----
   soldiers() {
-    const parts = M.soldierParts(), mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: color ?? 0xffffff, vertexColors: !color && !!geo.attributes.color, roughness: 0.9 }), SOLDIER_MAX); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); return m; };
-    this.sp = { torso: mk(parts.torso), legL: mk(parts.leg), legR: mk(parts.leg), armL: mk(parts.arm), armR: mk(parts.arm), head: mk(parts.head, 0xc89a78) };
-    this.helmets = {}; for (const s of ['p', 'e']) { const st = NATIONS[this.g.nat[s]].helmet; if (!this.helmets[st]) this.helmets[st] = mk(M.helmetGeo(st), 0xffffff); }
-    this.helmets.cap = mk(M.helmetGeo('cap'), 0xffffff);
-    this.weps = {}; for (const w of ['rifle', 'mg', 'at', 'shovel', 'smg']) this.weps[w] = mk(M.weaponGeo(w));
+    const parts = M.soldierParts(), mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: color ?? 0xffffff, vertexColors: !color && !!geo.attributes.color, roughness: 0.88 }), SOLDIER_MAX); m.count = 0; m.castShadow = true; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(m); return m; };
+    this.sp = { torso: mk(parts.torso), legL: mk(parts.leg), legR: mk(parts.leg), armL: mk(parts.arm), armR: mk(parts.arm), head: mk(parts.head, 0xffffff) };
+    this.helmets = {}; for (const st of new Set([NATIONS[this.g.nat.p].helmet, NATIONS[this.g.nat.e].helmet, 'cap', 'fieldcap', 'hood'])) this.helmets[st] = mk(M.helmetGeo(st), 0xffffff);
+    this.weps = {}; for (const w of ['rifle', 'mg', 'at', 'shovel', 'smg', 'axe', 'sniper', 'flamer']) this.weps[w] = mk(M.weaponGeo(w));
+    this.backs = {}; for (const b of ['pack', 'ammo', 'tanks', 'radio', 'log', 'can', 'crate', 'sack', 'map']) this.backs[b] = mk(M.backGeo(b));
     this.slots = []; this.freeSlots = []; for (let i = SOLDIER_MAX - 1; i >= 0; i--) this.freeSlots.push(i);
-    this.uniCol = {}; for (const s of ['p', 'e']) { const n = NATIONS[this.g.nat[s]]; let c = n.uni; if (this.g.world.theme.desert && (this.g.nat[s] === 'uk' || this.g.nat[s] === 'germany' || this.g.nat[s] === 'italy')) c = 0xb09a6a; if (this.g.world.theme.snow && this.g.nat[s] === 'ussr') c = 0xc8ccc8; this.uniCol[s] = new THREE.Color(c); }
+    this.uniCol = {}; for (const s of ['p', 'e']) { const n = NATIONS[this.g.nat[s]]; let c = n.uni; if (this.g.world.theme.desert && ['uk', 'germany', 'italy'].includes(this.g.nat[s])) c = 0xb09a6a; if (this.g.world.theme.snow && this.g.nat[s] === 'ussr') c = 0xc8ccc8; if (this.g.world.theme.jungle && this.g.nat[s] === 'us') c = 0x5a6440; this.uniCol[s] = new THREE.Color(c); }
+    this.skins = [0xe8c4a0, 0xd8a880, 0xc8946c, 0xb07a52, 0x8a5a3a, 0xe0b890].map(c => new THREE.Color(c));
+    if (['japan', 'china'].includes(this.g.nat.p) || ['japan', 'china'].includes(this.g.nat.e)) this.skinsAsia = [0xe6c49a, 0xd8b088, 0xcca078].map(c => new THREE.Color(c));
   }
-  allocSoldier(e) { const i = this.freeSlots.pop(); if (i == null) return null; this.slots[i] = e; return i; }
+  // how each role looks: headgear, what is on the back, uniform tint
+  look(u) { const nat = NATIONS[this.g.nat[u.side]], asia = ['japan', 'china'].includes(this.g.nat[u.side]); const pal = asia && this.skinsAsia ? this.skinsAsia : this.skins;
+    const r = (u.id * 9301 + 49297) % 233280 / 233280, base = this.uniCol[u.side];
+    const tint = { worker: 0x9a9070, mg: 0x3a3a2a, at: 0x5a5a44, sniper: 0x4a5a2e, flamer: 0x2e2e28, officer: 0x6a5a40 }[u.type];
+    const uni = base.clone(); if (tint) uni.lerp(new THREE.Color(tint), u.type === 'worker' ? 0.35 : 0.22); uni.multiplyScalar(0.94 + r * 0.12);
+    const head = { worker: 'fieldcap', officer: 'cap', sniper: 'hood' }[u.type] || nat.helmet;
+    const back = { mg: 'ammo', flamer: 'tanks', officer: 'map', at: 'pack', rifle: 'pack', sniper: null, worker: null }[u.type];
+    const wep = { mg: 'mg', at: 'at', worker: 'shovel', officer: 'smg', sniper: 'sniper', flamer: 'flamer' }[u.type] || 'rifle';
+    return { skin: pal[Math.floor(r * 997) % pal.length], h: 0.94 + ((u.id * 7) % 13) / 100, uni, head, back, wep, helm: uni.clone().multiplyScalar(u.type === 'worker' ? 0.9 : 0.8) }; }
+  allocSoldier(e) { const i = this.freeSlots.pop(); if (i == null) return null; this.slots[i] = e; e.look = this.look(e); return i; }
   freeSoldier(i) { this.slots[i] = null; this.freeSlots.push(i); }
   updateSoldiers(dt) {
     const m4 = new THREE.Matrix4(), root = new THREE.Matrix4(), tmp = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
-    const parts = Object.values(this.sp), all = [...parts, ...Object.values(this.helmets), ...Object.values(this.weps)]; let max = 0;
-    const set = (mesh, i, mat) => { mesh.setMatrixAt(i, mat); };
+    const all = [...Object.values(this.sp), ...Object.values(this.helmets), ...Object.values(this.weps), ...Object.values(this.backs)]; let max = 0;
     for (let i = 0; i < SOLDIER_MAX; i++) { const u = this.slots[i];
-      if (!u || (u.side === 'e' && !u.dead && !this.g.world.visible(u.x, u.z)) || (u.side === 'e' && u.dead && !this.g.world.explored(u.x, u.z))) { for (const m of all) m.setMatrixAt(i, hide); if (u) max = i + 1; continue; }
-      max = i + 1; let fallen = 0, sink = 0; if (u.dead) { u.fall = Math.min(1, (u.fall || 0) + dt * 2.2); fallen = u.fall; if (u.deadT > 9) sink = (u.deadT - 9) * 0.25; }
-      const sc = u.type === 'officer' ? 1.04 : 1; e3.set(-fallen * Math.PI / 2, u.rot, 0, 'YXZ'); q.setFromEuler(e3); root.compose(v.set(u.x, u.y - sink + fallen * 0.15, u.z), q, one.set(sc, sc, sc));
+      if (!u || u.inside || (u.side === 'e' && !u.dead && !this.g.world.visible(u.x, u.z)) || (u.side === 'e' && u.dead && !this.g.world.explored(u.x, u.z))) { if (u || i < this._max) for (const m of all) m.setMatrixAt(i, hide); if (u) max = i + 1; continue; }
+      max = i + 1; const L = u.look; let fallen = 0, sink = 0; if (u.dead) { u.fall = Math.min(1, (u.fall || 0) + dt * 2.2); fallen = u.fall; if (u.deadT > 9) sink = (u.deadT - 9) * 0.25; }
+      const sc = L.h; e3.set(-fallen * Math.PI / 2, u.rot, 0, 'YXZ'); q.setFromEuler(e3); root.compose(v.set(u.x, u.y - sink + fallen * 0.15, u.z), q, one.set(sc, sc, sc));
       const walk = u.moving ? Math.sin(u.anim * 2.3) : 0, aiming = !u.moving && u.aim && u.target && !u.dead, dig = u.digging && !u.moving ? Math.sin(this.time * 7 + i) : 0;
-      const leg = (side, mesh) => { e3.set(walk * 0.55 * side, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.11 * side, 0.88, 0), q, one.set(1, 1, 1)); m4.multiplyMatrices(root, tmp); set(mesh, i, m4); };
-      leg(1, this.sp.legL); leg(-1, this.sp.legR); set(this.sp.torso, i, root); set(this.sp.head, i, root);
-      for (const k in this.helmets) this.helmets[k].setMatrixAt(i, hide); const hk = u.type === 'officer' ? 'cap' : NATIONS[this.g.nat[u.side]].helmet; set(this.helmets[hk], i, root);
-      const arm = (side, mesh) => { let rx = -walk * 0.5 * side, rz = 0; if (aiming) { rx = -1.45; rz = side * -0.25; } if (dig) rx = -0.9 + dig * 0.5; e3.set(rx, 0, rz); q.setFromEuler(e3); tmp.compose(v.set(0.28 * side, 1.47, 0), q, one.set(1, 1, 1)); m4.multiplyMatrices(root, tmp); set(mesh, i, m4); };
+      const leg = (side, mesh) => { e3.set(walk * 0.55 * side, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.11 * side, 0.88, 0), q, one.set(1, 1, 1)); m4.multiplyMatrices(root, tmp); mesh.setMatrixAt(i, m4); };
+      leg(1, this.sp.legL); leg(-1, this.sp.legR); this.sp.torso.setMatrixAt(i, root); this.sp.head.setMatrixAt(i, root);
+      for (const k in this.helmets) this.helmets[k].setMatrixAt(i, k === L.head ? root : hide);
+      const arm = (side, mesh) => { let rx = -walk * 0.5 * side, rz = 0; if (aiming) { rx = -1.45; rz = side * -0.25; } if (dig) rx = -0.9 + dig * 0.5; e3.set(rx, 0, rz); q.setFromEuler(e3); tmp.compose(v.set(0.28 * side, 1.47, 0), q, one.set(1, 1, 1)); m4.multiplyMatrices(root, tmp); mesh.setMatrixAt(i, m4); };
       arm(1, this.sp.armR); arm(-1, this.sp.armL);
-      const wk = u.type === 'mg' ? 'mg' : u.type === 'at' ? 'at' : u.type === 'worker' ? (u.digging ? 'shovel' : 'rifle') : u.type === 'officer' ? 'smg' : 'rifle';
-      for (const k in this.weps) this.weps[k].setMatrixAt(i, hide);
+      const wk = u.type === 'worker' ? (u.digging ? (u.order?.node?.type === 'wood' ? 'axe' : 'shovel') : u.carry?.n ? null : 'rifle') : L.wep;
       if (aiming) { e3.set(0, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.12, wk === 'at' ? 1.55 : 1.42, 0.35), q, one.set(1, 1, 1)); }
       else if (dig) { e3.set(-0.8 + dig * 0.4, 0, 0); q.setFromEuler(e3); tmp.compose(v.set(0.1, 1.0, 0.45), q, one.set(1, 1, 1)); }
       else { e3.set(-1.1, 0.5, 0.2); q.setFromEuler(e3); tmp.compose(v.set(0.05, 1.2, 0.18), q, one.set(1, 1, 1)); }
-      m4.multiplyMatrices(root, tmp); set(this.weps[wk], i, m4);
-      const c = u.dead ? this.uniCol[u.side].clone().multiplyScalar(0.7) : this.uniCol[u.side];
+      m4.multiplyMatrices(root, tmp); for (const k in this.weps) this.weps[k].setMatrixAt(i, k === wk ? m4 : hide);
+      const bk = u.carry?.n ? { wood: 'log', fuel: 'can', ammo: 'crate', food: 'sack' }[u.carry.k] : L.back; for (const k in this.backs) this.backs[k].setMatrixAt(i, k === bk ? root : hide);
+      const c = u.dead ? L.uni.clone().multiplyScalar(0.7) : L.uni;
       for (const m of [this.sp.torso, this.sp.legL, this.sp.legR, this.sp.armL, this.sp.armR]) m.setColorAt(i, c);
-      this.helmets[hk].setColorAt(i, u.type === 'officer' ? c.clone().multiplyScalar(0.8) : c.clone().multiplyScalar(0.85));
+      this.sp.head.setColorAt(i, L.skin); this.helmets[L.head].setColorAt(i, L.helm);
     }
-    for (const m of all) { m.count = max; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+    this._max = max; for (const m of all) { m.count = max; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
+  flame(u, m, t) { if (!this.g.world.visible(m.x, m.z)) return; const dx = t.x - m.x, dz = t.z - m.z; for (let i = 0; i < 4; i++) { const k = 0.7 + rnd() * 0.5; this.fx.p(this.fx.fire, m.x, m.y - 0.2, m.z, { vx: dx * k * 1.8, vy: 1 + rnd() * 1.5, vz: dz * k * 1.8, drag: 1.6, life: 0.45, s0: 0.6, s1: 2.6, c0: [1, 0.85, 0.4], c1: [0.8, 0.2, 0.02] }); } if (rnd() < 0.2) this.fx.p(this.fx.smoke, t.x, t.y + 1, t.z, { vy: 2, life: 2, s0: 1, s1: 4, c0: [0.15, 0.13, 0.1], a: 0.5 }); this.g.hooks.sound?.('flame', u); }
+  hqLevel() { for (const s of ['p', 'e']) { const lv = this.g.tier(s); for (const b of this.g.ents) { if (b.type !== 'hq' || b.side !== s || b.gone || !b.obj) continue; if (b.hqLv === lv) continue; b.hqLv = lv; if (b.extras) b.obj.remove(b.extras); const geo = M.hqExtras(lv, s); if (geo) { b.extras = new THREE.Mesh(geo, this.bmat); b.extras.castShadow = true; b.extras.receiveShadow = true; b.obj.add(b.extras); } if (s === 'p' && lv > 1) this.fx.dust(b.x, b.y + 2, b.z, 14); } } }
   // ----- effects hooks -----
   shot(u, m, w) { const d = this.camDist(m); if (w.proj === 'shell') { this.fx.flash(m.x, m.y, m.z, 1.4); this.fx.dust(m.x, m.y - 1, m.z, 4); this.g.hooks.sound?.('cannon', u); }
     else if (w.proj === 'rocket') { this.fx.flash(m.x, m.y, m.z, 0.8); this.g.hooks.sound?.('rocket', u); } else if (w.proj === 'arc') { this.fx.flash(m.x, m.y, m.z, 2); this.fx.dust(m.x, m.y - 1, m.z, 8); this.g.hooks.sound?.('cannon', u); } }
   tracer(u, a, b, w) { const small = w.wclass === 'small'; if (!this.g.world.visible(a.x, a.z) && !this.g.world.visible(b.x, b.z)) return;
     if (small && rnd() < (w.cd < 0.5 ? 0.6 : 0.25)) this.fx.tracer(a.x, a.y, a.z, b.x, b.y, b.z, 0xffd070, 0.12); else if (!small) this.fx.tracer(a.x, a.y, a.z, b.x, b.y, b.z, w.wclass === 'flak' ? 0xffa040 : 0xfff0b0, 0.1);
     if (rnd() < 0.5) this.fx.flash(a.x, a.y, a.z, small ? 0.35 : 0.6); if (rnd() < 0.3) this.fx.hit(b.x, Math.max(b.y, this.g.world.h(b.x, b.z) + 0.2), b.z, 'ground');
-    this.g.hooks.sound?.(w.cd < 0.5 ? 'mg' : w.wclass === 'flak' ? 'flak' : 'rifle', u); }
+    this.g.hooks.sound?.(w.cd < 0.5 ? 'mg' : w.wclass === 'flak' ? 'flak' : u.type === 'sniper' ? 'sniper' : 'rifle', u); }
   flakBurst(t) { if (t.kind === 'air') { const x = t.x + (rnd() - 0.5) * 8, y = t.y + (rnd() - 0.5) * 5, z = t.z + (rnd() - 0.5) * 8; this.fx.p(this.fx.smoke, x, y, z, { life: 2.5, s0: 2, s1: 5, c0: [0.12, 0.11, 0.1], a: 0.8, drag: 1 }); this.fx.flash(x, y, z, 0.6); } }
   impact(p) { const big = p.kind === 'arc' ? 1.3 : p.kind === 'bomb' ? 1.8 : p.kind === 'rocket' ? 0.6 : 0.8; const y = this.g.world.h(p.x, p.z); if (this.g.world.visible(p.x, p.z) || p.kind === 'bomb') { this.fx.explode(p.x, Math.max(y, p.y - 1), p.z, big); if (p.target?.kind === 'armor') this.fx.hit(p.x, p.y, p.z, 'metal'); } this.g.hooks.sound?.('boom', p); }
   marker(x, z, kind) { const m = new THREE.Mesh(this.ringGeo, kind === 'attack' ? this.ringMat[1] : this.ringMat[0]); m.position.set(x, this.g.world.h(x, z) + 0.15, z); m.scale.setScalar(2.5); this.scene.add(m); this.markers.push({ m, t: 0 }); }
@@ -479,7 +509,7 @@ class View {
       if (e.cls === 'unit') { if (e.kind === 'air') { if (e.dead) { e.crashY = (e.crashY ?? e.y); e.crashY -= dt * 18; e.obj.position.set(e.x += Math.sin(e.rot) * 20 * dt, Math.max(w.h(e.x, e.z), e.crashY), e.z += Math.cos(e.rot) * 20 * dt); e.obj.rotation.z += dt * 3; } else { e.obj.position.set(e.x, e.y, e.z); e.obj.rotation.set(-(e.pitch || 0), e.rot, -(e.bank || 0), 'YXZ'); } if (e.prop) e.prop.rotation.z += dt * 50; continue; }
         const n = w.normalAt(e.x, e.z); e.obj.position.set(e.x, e.y + (e.dead ? -Math.max(0, e.deadT - 25) * 0.15 : 0), e.z); e.obj.rotation.set(0, e.rot, 0); e.obj.rotation.x = -n.z * 0.6; e.obj.rotation.z = n.x * 0.6;
         if (e.tobj) e.tobj.rotation.y = e.tur || 0; if (e.moving && rnd() < 0.15 && !w.theme.jungle) this.fx.dust(e.x - Math.sin(e.rot) * 2, e.y + 0.3, e.z - Math.cos(e.rot) * 2, 1, w.theme.snow ? 0xe8ecf0 : w.theme.desert ? 0xc8b080 : 0x8a7a5a); }
-      else if (e.cls === 'bldg') { if (e.built < 1 && e.mesh) e.mesh.scale.y = 0.12 + 0.88 * e.built; if (e.tobj) e.tobj.rotation.y = (e.tur || 0); if (e.flag) { const p = e.flag.geometry.attributes.position, b = e.flag.userData.base; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 2.2 - this.time * 5) * 0.18 * x / 2.4); } p.needsUpdate = true; } }
+      else if (e.cls === 'bldg') { if (e.type === 'hq' && e.hqLv !== this.g.tier(e.side) && e.built >= 1) this.hqLevel(); if (e.built < 1 && e.mesh) e.mesh.scale.y = 0.12 + 0.88 * e.built; if (e.tobj) e.tobj.rotation.y = (e.tur || 0); if (e.flag) { const p = e.flag.geometry.attributes.position, b = e.flag.userData.base; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 2.2 - this.time * 5) * 0.18 * x / 2.4); } p.needsUpdate = true; } }
       else if (e.cls === 'loot') { e.obj.position.y = e.y + 0.1 + Math.sin(this.time * 2 + e.id) * 0.1; e.obj.rotation.y += dt * 0.6; e.glow.material.opacity = 0.4 + Math.sin(this.time * 4) * 0.3; }
       else if (e.cls === 'res') { if (e.flare) e.flare.paused = false; const k = Math.max(0.35, Math.min(1, e.amount / 1600 + 0.2)); e.obj.scale.set(1, k, 1); }
     }
@@ -491,5 +521,5 @@ class View {
     this.updateSoldiers(dt); this.fx.update(dt); this.rings_();
   }
   rings_() { const sel = this.g.sel; let i = 0; for (const e of sel) { if (e.dead || e.gone) continue; let r = this.rings[i]; if (!r) { r = new THREE.Mesh(this.ringGeo, this.ringMat[0]); this.scene.add(r); this.rings.push(r); } r.visible = true; r.material = this.ringMat[e.side === 'p' ? 0 : 1]; r.position.set(e.x, (e.kind === 'air' ? this.g.world.h(e.x, e.z) : e.y) + 0.12, e.z); r.scale.setScalar(e.cls === 'bldg' ? e.r * 1.15 : e.r + 0.4); i++; } for (; i < this.rings.length; i++) this.rings[i].visible = false; }
-  follow(t, d) { this.camTarget = t; this.sun.position.set(t.x + 80, 140, t.z + 60); this.sun.target.position.set(t.x, 0, t.z); this.skyMesh.position.set(t.x, 0, t.z); const half = Math.min(140, Math.max(60, d * 0.9)); const S = this.sun.shadow.camera; if (S.right !== half) { S.left = -half; S.right = half; S.top = half; S.bottom = -half; S.updateProjectionMatrix(); } }
+  follow(t, d) { this.camTarget = t; this.sun.position.set(t.x + 80, 140, t.z + 60); this.sun.target.position.set(t.x, 0, t.z); this.skyMesh.position.set(t.x, 0, t.z); this.sunDisc?.position.set(t.x + 320, 420, t.z + 240); const half = Math.min(140, Math.max(60, d * 0.9)); const S = this.sun.shadow.camera; if (S.right !== half) { S.left = -half; S.right = half; S.top = half; S.bottom = -half; S.updateProjectionMatrix(); } }
 }

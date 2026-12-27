@@ -73,6 +73,10 @@ export function emblemAtlas() {
 
 const DARK = 0x262420, STEEL = 0x3a3b38, RUBBER = 0x1d1c1b, WOOD = 0x6b4a2c, CANVAS = 0x857a58, GLASS = 0x5f7480;
 
+// grime: darker and dustier towards the ground, with a little noise, so vehicles look used
+export function weather(geo, top, dust = 0x6a5a40) { const p = geo.attributes.position, c = geo.attributes.color, d = C(dust), t = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = Math.max(0, 1 - y / top), n = (Math.sin(p.getX(i) * 7.1 + p.getZ(i) * 3.3) * 0.5 + 0.5) * 0.08;
+    t.setRGB(c.getX(i), c.getY(i), c.getZ(i)); t.lerp(d, k * 0.45 + n); t.multiplyScalar(1 - k * 0.15 - n * 0.6); c.setXYZ(i, t.r, t.g, t.b); } c.needsUpdate = true; return geo; }
 // ---------- tanks ----------
 export function tankModel(key, col, emblem) {
   const s = TANKS[key] || TANKS.sherman;
@@ -145,7 +149,7 @@ export function tankModel(key, col, emblem) {
   }
   const ex = W / 2 + 0.03; if (emblem !== 'none') { hull.decal(EMBLEM_SLOT[emblem] ?? 15, 0.6, 0.6, ex, (top + trackTop) / 2, -L * 0.2, Math.PI / 2); hull.decal(EMBLEM_SLOT[emblem] ?? 15, 0.6, 0.6, -ex, (top + trackTop) / 2, -L * 0.2, -Math.PI / 2); }
   const turretY = s.turret === 'none' ? top : top - 0.02, turretZ = s.tz || 0;
-  return { hull: hull.geo(), hullDecal: hull.decalGeo(), turret: s.turret === 'none' ? null : tur.geo(), turretDecal: tur.decalGeo(), turretPos: [0, turretY, turretZ], gunLen: s.gun, gunY: turretY + gunY, gunZ: turretZ + gunZ + s.gun, radius: Math.max(L, W) * 0.55, height: top + th };
+  return { hull: weather(hull.geo(), top), hullDecal: hull.decalGeo(), turret: s.turret === 'none' ? null : weather(tur.geo(), th * 3), turretDecal: tur.decalGeo(), turretPos: [0, turretY, turretZ], gunLen: s.gun, gunY: turretY + gunY, gunZ: turretZ + gunZ + s.gun, radius: Math.max(L, W) * 0.55, height: top + th };
 }
 
 // ---------- wheeled and light vehicles ----------
@@ -199,13 +203,19 @@ export function lightModel(kind, col, emblem) {
     } else { k.prof([[-L / 2, 0.6], [-L / 2, 1.25], [L * 0.3, 1.25], [L / 2, 0.95], [L / 2, 0.6]], W - 0.3, col, 0, 0, 0); k.box(W - 0.6, 0.06, L * 0.6, DARK, 0, 1.24, -0.2); k.cyl(0.04, 0.04, 0.9, 6, DARK, 0.3, 1.45, L * 0.38, Math.PI / 2, 0, 0); gunZ = L * 0.5; gunY = 1.45; }
     if (emblem !== 'none') { k.decal(EMBLEM_SLOT[emblem] ?? 15, 0.55, 0.55, W / 2 - 0.03, 1.3, -L * 0.2, Math.PI / 2); k.decal(EMBLEM_SLOT[emblem] ?? 15, 0.55, 0.55, -W / 2 + 0.03, 1.3, -L * 0.2, -Math.PI / 2); }
     radius = L * 0.55; height = 2.1;
+  } else if (kind === 'dozer') { const trk = 0x2b2924, L = 4.2, W = 2.6;
+    for (const sx of [-1, 1]) { const x = sx * (W / 2 - 0.3); k.prof(stad(-L / 2, L / 2, 0.02, 1.0), 0.5, trk, x, 0, 0, [stad(-L / 2 + 0.13, L / 2 - 0.13, 0.15, 0.87)]); for (let i = 0; i < 4; i++) k.cyl(0.28, 0.28, 0.4, 10, shade(col, 0.6), x, 0.4, -L / 2 + 0.6 + i * 0.95, 0, 0, Math.PI / 2); }
+    k.box(1.5, 1.1, L * 0.62, col, 0, 1.4, 0.5); for (let i = 0; i < 5; i++) k.box(1.3, 0.04, 0.1, DARK, 0, 1.97, 1.5 - i * 0.25); k.cyl(0.07, 0.08, 1.0, 8, 0x3d3329, 0.45, 2.4, 1.2);
+    k.box(1.6, 0.25, 1.4, shade(col, 0.85), 0, 0.95, -1.3); for (const [a, b] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, -1.9], [0.7, -1.9]]) k.box(0.08, 1.5, 0.08, DARK, a, 1.8, b); k.box(1.6, 0.08, 1.4, shade(col, 0.8), 0, 2.55, -1.3); k.box(0.5, 0.6, 0.5, 0x5a5a48, 0, 1.4, -1.3);
+    const blade = new THREE.CylinderGeometry(1.1, 1.1, W + 0.6, 12, 1, true, -0.9, 1.8); k.add(blade, shade(col, 0.8), 0, 0.85, L / 2 + 0.35, 0, Math.PI / 2, Math.PI / 2, 1, 1, 0.45); for (const sx of [-1, 1]) k.box(0.12, 0.15, 1.6, DARK, sx * 1.15, 0.65, L / 2 - 0.4, 0.2, 0, 0); k.box(W + 0.5, 0.08, 0.08, 0x9a9a90, 0, 0.12, L / 2 + 0.7);
+    gunZ = 1; gunY = 2; radius = 2.6; height = 2.6;
   } else if (kind === 'arty') {
     for (const sx of [-1, 1]) { wheel(k, sx * 0.9, 0.55, 0, 0.55, 0.2); k.box(0.12, 0.12, 3.0, dk, sx * 0.4, 0.4, -1.6, 0.12, sx * 0.25, 0); }
     k.box(1.7, 0.9, 0.06, col, 0, 1.05, 0.25, -0.15, 0, 0); k.box(0.5, 0.4, 1.0, dk, 0, 0.95, 0);
     k.cyl(0.09, 0.11, 3.2, 10, STEEL, 0, 1.25, 1.2, Math.PI / 2 - 0.25, 0, 0); k.cyl(0.16, 0.16, 1.0, 10, dk, 0, 1.1, 0.3, Math.PI / 2 - 0.25, 0, 0);
     radius = 2.2; height = 1.8; gunZ = 2.8; gunY = 1.7;
   }
-  return { hull: k.geo(), hullDecal: k.decalGeo(), turret: turret ? t.geo() : null, turretDecal: turret ? t.decalGeo() : null, turretPos: tp, gunZ, gunY, radius, height };
+  return { hull: weather(k.geo(), 1.6), hullDecal: k.decalGeo(), turret: turret ? t.geo() : null, turretDecal: turret ? t.decalGeo() : null, turretPos: tp, gunZ, gunY, radius, height };
 }
 
 // ---------- planes ----------
@@ -270,8 +280,24 @@ export function helmetGeo(style) {
   else if (style === 'adrian') g = mergeGeometries([lathe([[0, 0.14], [0.1, 0.12], [0.14, 0.04], [0.17, -0.0], [0.19, -0.02]]).toNonIndexed(), new THREE.BoxGeometry(0.03, 0.05, 0.22).translate(0, 0.15, 0).toNonIndexed()]);
   else if (style === 'jp') g = lathe([[0, 0.135], [0.1, 0.12], [0.135, 0.05], [0.15, -0.02], [0.16, -0.03]]);
   else if (style === 'cap') g = mergeGeometries([new THREE.CylinderGeometry(0.15, 0.125, 0.09, 14).translate(0, 0.06, 0).toNonIndexed(), new THREE.BoxGeometry(0.2, 0.015, 0.1).translate(0, 0.02, 0.13).toNonIndexed()]);
+  else if (style === 'fieldcap') g = mergeGeometries([new THREE.CylinderGeometry(0.135, 0.13, 0.08, 12).translate(0, 0.03, 0).toNonIndexed(), new THREE.BoxGeometry(0.18, 0.02, 0.09).translate(0, 0.0, 0.12).toNonIndexed()]);
+  else if (style === 'hood') g = lathe([[0, 0.16], [0.11, 0.14], [0.15, 0.06], [0.16, -0.05], [0.15, -0.16]]);
   else g = lathe([[0, 0.14], [0.1, 0.125], [0.14, 0.06], [0.155, -0.01], [0.16, -0.03]]); // m1
   g.translate(0, 1.7, 0); return g;
+}
+// things soldiers carry on their back: 'pack', 'ammo' box, flamethrower 'tanks', 'radio', and supply loads
+export function backGeo(kind) {
+  const k = new Kit();
+  if (kind === 'ammo') { k.box(0.3, 0.32, 0.18, 0x4a4a30, 0, 1.22, -0.24); k.box(0.31, 0.04, 0.19, 0x2a2a20, 0, 1.39, -0.24); }
+  else if (kind === 'tanks') { k.cyl(0.09, 0.09, 0.55, 10, 0x3a3a32, -0.1, 1.2, -0.24); k.cyl(0.09, 0.09, 0.55, 10, 0x3a3a32, 0.1, 1.2, -0.24); k.cyl(0.05, 0.05, 0.3, 8, 0x555548, 0, 1.25, -0.3); }
+  else if (kind === 'radio') { k.box(0.34, 0.42, 0.2, 0x4a5032, 0, 1.24, -0.25); k.cyl(0.008, 0.008, 1.4, 3, 0x222, 0.12, 1.95, -0.28); }
+  else if (kind === 'log') { k.cyl(0.11, 0.11, 0.9, 7, 0x7a5a38, 0, 1.5, -0.18, 0, 0, Math.PI / 2); k.cyl(0.09, 0.09, 0.85, 7, 0x6a4a2c, 0, 1.68, -0.2, 0, 0, Math.PI / 2); }
+  else if (kind === 'can') { k.box(0.17, 0.3, 0.1, 0x3d5030, 0.13, 1.15, -0.24); k.box(0.17, 0.3, 0.1, 0x3d5030, -0.13, 1.15, -0.24); k.box(0.05, 0.05, 0.05, 0x222, 0.13, 1.33, -0.24); }
+  else if (kind === 'crate') { k.box(0.42, 0.3, 0.3, WOOD, 0, 1.25, -0.28); k.box(0.44, 0.04, 0.32, 0x4a3a20, 0, 1.3, -0.28); }
+  else if (kind === 'sack') { k.sph(0.2, 0xb8a878, 0, 1.25, -0.27, 1.1, 1.3, 0.8, 8, 6); }
+  else if (kind === 'map') { k.box(0.06, 0.24, 0.2, 0x5a4028, 0.24, 0.98, 0.05); }
+  else { k.box(0.34, 0.38, 0.17, 0x6a6448, 0, 1.24, -0.22); k.cyl(0.07, 0.07, 0.36, 8, 0x5a5a3c, 0, 1.45, -0.22, 0, 0, Math.PI / 2); }
+  return k.geo();
 }
 export function weaponGeo(kind) {
   const k = new Kit();
@@ -279,6 +305,9 @@ export function weaponGeo(kind) {
   else if (kind === 'at') { k.cyl(0.07, 0.07, 1.4, 10, 0x3b4030, 0, 0.12, 0.1, Math.PI / 2, 0, 0); k.box(0.06, 0.14, 0.12, 0x222, 0, 0.0, 0.1); }
   else if (kind === 'shovel') { k.box(0.04, 0.04, 0.9, WOOD, 0, 0, 0.1); k.box(0.16, 0.02, 0.22, STEEL, 0, 0, 0.6); }
   else if (kind === 'smg') { k.box(0.05, 0.1, 0.65, 0x2a2622, 0, 0, 0.15); k.box(0.04, 0.16, 0.05, 0x2a2622, 0, -0.1, 0.18); }
+  else if (kind === 'axe') { k.box(0.04, 0.04, 0.85, WOOD, 0, 0, 0.1); k.box(0.03, 0.18, 0.14, STEEL, 0, 0.06, 0.52); }
+  else if (kind === 'sniper') { k.box(0.05, 0.07, 1.2, 0x5a4a30, 0, 0, 0.1); k.box(0.03, 0.03, 0.45, 0x2a2622, 0, 0.03, 0.8); k.cyl(0.035, 0.035, 0.32, 8, 0x1a1a1a, 0, 0.1, 0.25, Math.PI / 2, 0, 0); }
+  else if (kind === 'flamer') { k.box(0.05, 0.08, 0.8, 0x3a3a32, 0, 0, 0.25); k.cyl(0.04, 0.05, 0.3, 8, STEEL, 0, 0.02, 0.7, Math.PI / 2, 0, 0); }
   else { k.box(0.05, 0.07, 1.1, WOOD, 0, 0, 0.1); k.box(0.03, 0.03, 0.4, 0x2a2622, 0, 0.03, 0.75); }
   return k.geo();
 }
@@ -342,12 +371,32 @@ export function buildingModel(type, side, theme) {
     k.box(3.6, 0.15, 0.4, 0x4a503a, 0, 0.2, 0); k.box(0.4, 0.15, 3.6, 0x4a503a, 0, 0.2, 0); k.cyl(0.4, 0.5, 0.8, 10, 0x4a503a, 0, 0.7, 0);
     k.box(1.2, 0.8, 1, 0x4a503a, 0, 1.3, 0); h = 2;
   }
-  if (type === 'hq' || type === 'barracks') {} // flag handled by view
+  else if (type === 'depot') { k.box(4, 0.15, 4, 0x6a5a44, 0, 0.08, 0); for (const [a, b] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) k.cyl(0.08, 0.08, 2.6, 5, wood, a, 1.3, b); k.box(4.4, 0.08, 4.4, CANVAS, 0, 2.65, 0, 0.12, 0, 0); crates(k, -0.8, 0, 6, 2); barrels(k, 1.2, 0.8, 4); for (let i = 0; i < 4; i++) k.cyl(0.14, 0.14, 2.2, 7, 0x7a5a38, -2.6, 0.2 + i * 0.27, -1 + (i % 2) * 0.2, 0, 0, Math.PI / 2); h = 3;
+  } else if (type === 'hospital') { k.box(8, 0.1, 6, 0x6a5a44, 0, 0.05, 0); k.add(new THREE.CylinderGeometry(3, 3, 8, 3, 1, false), 0xd8d4c4, 0, 2.2, 0, 0, 0, Math.PI / 2, 1, 1, 1); k.box(1.6, 0.5, 0.05, 0xc0262e, 0, 2.3, 3.02); k.box(0.5, 1.6, 0.05, 0xc0262e, 0, 2.3, 3.03); k.box(1.6, 0.05, 0.5, 0xc0262e, 0, 4.25, 0.5); k.box(0.5, 0.05, 1.6, 0xc0262e, 0, 4.26, 0.5); for (let i = 0; i < 3; i++) k.box(0.6, 0.4, 1.9, 0xb8b0a0, -3 + i * 3, 0.3, 4); crates(k, 3.5, -3.5, 3, 4); h = 4.4;
+  } else if (type === 'signals') { k.box(4, 2.6, 3.4, 0x7a7262, 0, 1.3, 0); k.box(4.4, 0.25, 3.8, 0x5a5444, 0, 2.7, 0); bags(k, 0, 2.4, 4, 0, 2); k.cyl(0.08, 0.16, 16, 6, STEEL, 1.6, 8, -1.2); for (let i = 0; i < 4; i++) k.box(2.4 - i * 0.5, 0.05, 0.05, STEEL, 1.6, 10 + i * 1.8, -1.2); k.cyl(0.9, 0.9, 0.1, 12, 0x8a8a80, -1.5, 3.2, 0, 0.6, 0, 0); h = 3;
+  } else if (type === 'berm') { for (let i = 0; i < 4; i++) k.add(new THREE.IcosahedronGeometry(1.5, 1), mix(0x7a6244, 0x6a5438, i / 4), -2.2 + i * 1.5, 0.15, (i % 2) * 0.2, 0, i, 0, 1.2, 0.75, 1.5); k.box(6, 0.6, 2.4, 0x6e5a3e, 0, 0.3, 0); h = 1.4;
+  } else if (type === 'wire') { for (let i = 0; i < 3; i++) for (const sx of [-1, 1]) k.box(0.08, 1.2, 0.08, wood, -1.6 + i * 1.6, 0.6, sx * 0.4, sx * 0.3, 0, 0); for (let i = 0; i < 9; i++) k.add(new THREE.TorusGeometry(0.45, 0.02, 3, 10), 0x5a5550, -1.8 + i * 0.45, 0.45, 0, 0, Math.PI / 2 + 0.3, 0); h = 1;
+  } else if (type === 'tanktrap') { for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = -1.4 + i * 0.95, z = -0.8 + (j * 0.8) + (i % 2) * 0.3; k.box(0.12, 1.3, 0.12, 0x3a3532, x, 0.45, z, 0.95, 0, 0); k.box(0.12, 1.3, 0.12, 0x3a3532, x, 0.45, z, 0, 0, 0.95); k.box(0.12, 1.3, 0.12, 0x3a3532, x, 0.45, z, 0.6, 0.8, 0.6); } h = 1;
+  } else if (type === 'tower') { for (const [a, b] of [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]]) k.cyl(0.1, 0.13, 6, 6, wood, a, 3, b, a * 0.03, 0, -b * 0.03); for (let i = 0; i < 3; i++) { k.box(2.8, 0.08, 0.08, wood, 0, 1 + i * 1.8, 1.3, 0, 0, 0.5); k.box(2.8, 0.08, 0.08, wood, 0, 1 + i * 1.8, -1.3, 0, 0, -0.5); }
+    k.box(3.4, 0.15, 3.4, 0x7a5a3a, 0, 6, 0); for (const r of [0, 1, 2, 3]) { const a = r * Math.PI / 2; k.box(3.4, 0.9, 0.08, 0x8a6a48, Math.sin(a) * 1.68, 6.5, Math.cos(a) * 1.68, 0, a, 0); } k.add(new THREE.ConeGeometry(2.6, 1.2, 4), 0x5a4a32, 0, 8.1, 0, 0, Math.PI / 4, 0); for (const [a, b] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) k.cyl(0.06, 0.06, 1.6, 4, wood, a, 7.3, b); k.cyl(0.03, 0.03, 0.9, 5, DARK, 0, 7.0, 1.9, Math.PI / 2, 0, 0); h = 8.6;
+  } else if (type === 'mortar') { for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; bags(k, Math.sin(a) * 2.1, Math.cos(a) * 2.1, 1.4, a + Math.PI / 2, 2); } k.cyl(0.08, 0.09, 1.3, 8, STEEL, 0, 0.75, 0.2, 0.75, 0, 0); k.cyl(0.25, 0.3, 0.06, 10, STEEL, 0, 0.25, -0.2); k.box(0.04, 0.8, 0.04, STEEL, 0.25, 0.4, 0.4, -0.3, 0, 0.2); k.box(0.04, 0.8, 0.04, STEEL, -0.25, 0.4, 0.4, -0.3, 0, -0.2); crates(k, 1, -1, 2, 6); h = 1.3;
+  } else if (type === 'pillbox') { k.cyl(2.6, 3.1, 1.9, 6, 0x8f8c82, 0, 0.95, 0); k.cyl(2.85, 2.75, 0.5, 6, 0x7a786f, 0, 2.1, 0); for (const a of [0, 1.05, -1.05]) { k.box(1.5, 0.28, 0.4, 0x15140f, Math.sin(a) * 2.7, 1.25, Math.cos(a) * 2.7, 0, a, 0); k.cyl(0.06, 0.06, 1.1, 6, DARK, Math.sin(a) * 3.1, 1.25, Math.cos(a) * 3.1, Math.PI / 2, a, 0); } k.cyl(0.6, 0.7, 0.6, 8, 0x7a786f, 0, 2.6, -0.5); for (let i = 0; i < 6; i++) k.add(new THREE.IcosahedronGeometry(0.8, 0), 0x4a5a32, Math.cos(i) * 2, 2.3, Math.sin(i) * 2, 0, 0, 0, 1.3, 0.35, 1); h = 2.9;
+  } else if (type === 'howitzer') { for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; if (i === 0) continue; bags(k, Math.sin(a) * 3.6, Math.cos(a) * 3.6, 2.2, a + Math.PI / 2, 3); } for (const sx of [-1, 1]) { k.cyl(0.6, 0.6, 0.25, 12, RUBBER, sx * 1.1, 0.6, 0, 0, 0, Math.PI / 2); k.box(0.15, 0.15, 3.4, 0x4a503a, sx * 0.5, 0.35, -1.7, 0.1, sx * 0.3, 0); }
+    k.box(2, 1.1, 0.08, 0x4a503a, 0, 1.2, 0.4, -0.15, 0, 0); k.cyl(0.14, 0.17, 4.6, 10, STEEL, 0, 1.6, 2.0, Math.PI / 2 - 0.45, 0, 0); k.cyl(0.22, 0.22, 1.4, 10, 0x4a503a, 0, 1.2, 0.4, Math.PI / 2 - 0.45, 0, 0); crates(k, -2.2, -2.2, 4, 7); h = 3;
+  }
   return { geo: k.geo(), flag, height: h };
 }
 export function flakGunGeo() { const k = new Kit(); k.cyl(0.09, 0.1, 4.2, 8, STEEL, 0, 0, 2.0, Math.PI / 2, 0, 0); k.box(0.3, 0.3, 0.3, STEEL, 0, 0, 4.1); k.box(1.0, 0.7, 0.06, 0x4a503a, 0, 0.2, 0.6); return k.geo(); }
 
 // ---------- resources, loot and scenery ----------
+export function hqExtras(level, side) {
+  const k = new Kit(), tin = 0x6b6e66, wood = 0x7a5a3a;
+  if (level >= 2) { for (const [x, z] of [[-9, -5], [-9, 3]]) { k.add(new THREE.CylinderGeometry(1.6, 1.6, 3.4, 3, 1, false), 0x7d7454, x, 1.1, z, 0, 0, Math.PI / 2); } k.cyl(0.07, 0.07, 3, 5, wood, 8.5, 1.5, -6); k.box(1.8, 0.1, 1.8, CANVAS, 8.5, 3, -6); }
+  if (level >= 3) { for (let i = -3; i <= 3; i++) { k.box(2.2, 1.6, 0.6, 0x8f8c82, i * 2.3, 0.8, 9); } k.cyl(0.1, 0.2, 18, 6, STEEL, 5, 9, -6); for (let i = 0; i < 4; i++) k.box(2 - i * 0.4, 0.05, 0.05, STEEL, 5, 12 + i * 2, -6); }
+  if (level >= 4) { k.box(5, 2.5, 4, 0x8f8c82, -2, 1.25, -9); k.box(5.4, 0.4, 4.4, 0x77756c, -2, 2.6, -9); for (let i = 0; i < 5; i++) k.add(new THREE.IcosahedronGeometry(0.9, 0), 0x4a5a32, -4 + i * 1.1, 2.9, -9, 0, 0, 0, 1.2, 0.4, 1); k.cyl(0.08, 0.08, 12, 6, 0xcfcab8, 9, 6, 8); }
+  return k.parts.length ? k.geo() : null;
+}
+export function derrickModel() { const k = new Kit(); for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) k.box(0.16, 9, 0.16, 0x4a3a2a, a * 0.55, 4.5, b * 0.55, b * 0.15, 0, -a * 0.15); for (let i = 0; i < 5; i++) k.box(2.6 - i * 0.45, 0.08, 0.08, 0x4a3a2a, 0, 1 + i * 1.8, 1.2 - i * 0.2); k.box(1.4, 0.8, 1, 0x3a3a34, 2, 0.4, 0); barrels(k, -2.2, 1.5, 8); k.cyl(0.1, 0.1, 3, 6, 0x2a2a26, 1.2, 0.3, 0, 0, 0, Math.PI / 2); return k.geo(); }
 export function dropModel(kind) {
   const k = new Kit();
   if (kind === 'ammo') { crates(k, 0, 0, 9, 1); crates(k, 2.5, 1.5, 4, 3); k.sph(2.2, 0xd8d0b0, -2.2, 0.2, -1.6, 1.2, 0.35, 1, 12, 6, 0, Math.PI / 2); for (let i = 0; i < 5; i++) k.cyl(0.01, 0.01, 2.6, 3, 0xbab4a0, -1.2 + i * 0.3, 0.6, -0.8, 0.9, i * 0.3, 0); }
@@ -376,6 +425,10 @@ export function houseGeo(kind, i) {
   else { const h = 3.4, c = [0xd8cfb8, 0xb8a888, 0xc4b496][i % 3]; k.box(w, h, d, c, 0, h / 2, 0); gable(k, w, d, 2.2, [0x6a3a2a, 0x4a4040, 0x5a4a3a][i % 3], 0, h, 0, Math.PI / 2); for (let j = 0; j < 2; j++) k.box(0.9, 1, 0.1, 0x2a3036, -w / 4 + j * w / 2, 2, d / 2 + 0.02); k.box(1, 2, 0.1, 0x4a3020, 0, 1, -d / 2 - 0.02); k.box(0.8, 1.8, 0.8, shade(c, 0.85), w / 3, h + 1.4, 0); }
   return k.geo();
 }
+export function grassGeo(kind) { const k = new Kit();
+  if (kind === 'rock') { k.add(new THREE.IcosahedronGeometry(0.5, 0), 0x7a7468, 0, 0.15, 0, 0, 0, 0, 1.3, 0.6, 1); k.add(new THREE.IcosahedronGeometry(0.3, 0), 0x6a645a, 0.5, 0.1, 0.2); }
+  else for (let i = 0; i < 5; i++) { const a = i * 1.26; k.add(new THREE.ConeGeometry(0.07, 0.6 + (i % 3) * 0.15, 3), kind === 'dry' ? 0xa89a5a : 0x5a7a30, Math.cos(a) * 0.15, 0.3, Math.sin(a) * 0.15, Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3); }
+  return k.geo(); }
 export function hedgeGeo() { const k = new Kit(); k.add(new THREE.BoxGeometry(4.2, 2.4, 1.6, 3, 2, 1), 0x3a5428, 0, 1.2, 0); k.add(new THREE.IcosahedronGeometry(1.1, 0), 0x46602e, -1.2, 2.2, 0); k.add(new THREE.IcosahedronGeometry(1.0, 0), 0x34502a, 1.1, 2.3, 0.2); return k.geo(); }
 export function hedgehogGeo() { const k = new Kit(); for (let i = 0; i < 3; i++) k.box(0.18, 2.2, 0.18, 0x3a3532, 0, 0.75, 0, i === 0 ? 0.95 : 0, i * 2.094, i === 0 ? 0 : 0.95); return k.geo(); }
 export function rubbleGeo() { const k = new Kit(); for (let i = 0; i < 7; i++) k.box(0.6 + (i % 3) * 0.5, 0.3 + (i % 2) * 0.4, 0.8, mix(0x7a7268, 0x5a544c, i / 7), Math.cos(i * 2.3) * 1.2, 0.2, Math.sin(i * 2.3) * 1.2, i * 0.4, i, 0.2 * i); return k.geo(); }
