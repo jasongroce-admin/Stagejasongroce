@@ -42,6 +42,10 @@ function facadeTextures(){
   }
   const t=new THREE.DataArrayTexture(data,S,S,LAYERS);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.anisotropy=4;t.needsUpdate=true;return t;
 }
+// Cut-away: pieces of wall and rubble between the camera and the tank shrink out of the picture. uCa: camera and radius
+// (0 turns it off), uCb: the tank. Shadows stay as they are.
+export const CUT={uCa:{value:new THREE.Vector4()},uCb:{value:new THREE.Vector3()}};
+const CUTV='{if(uCa.w>0.){vec3 cc=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz,ab=uCb-uCa.xyz;float cl=max(length(ab),.01),ct=clamp(dot(cc-uCa.xyz,ab)/cl,0.,max(cl-3.,0.));transformed*=smoothstep(uCa.w*.6,uCa.w,distance(cc,uCa.xyz+ab/cl*ct));}}',CUTU='uniform vec4 uCa;uniform vec3 uCb;\n';
 const nightU={value:0},snowU={value:0},warU={value:0},mudU={value:0};
 // Broken pieces are pulled in on the sides where a neighbour is gone, so intact neighbours never show a gap.
 // aK: x piece number, y kind (see KIND), 3 for a steel bar, z height of the course.
@@ -55,11 +59,12 @@ const CHIPV=`{int bk=int(aInfo.y+.5)>>6;vec3 p0=position,cl=floor(aCell);float h
   else{if(p0.x>.49&&aK.z>.5)transformed.x+=BK(0)?.02+h2*.3:-.3;if(p0.x<-.49&&aK.z>.5)transformed.x-=BK(1)?.02+h3*.3:-.3;if(p0.z>.49&&aK.z<.5)transformed.z+=BK(4)?.02+hk*.3:-.3;if(p0.z<-.49&&aK.z<.5)transformed.z-=BK(5)?.02+h2*.3:-.3;}}`;
 function chipDepth(){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});m.onBeforeCompile=s=>{s.vertexShader='attribute vec3 aCell,aK;attribute vec4 aInfo;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+CHIPV);};return m;}
 function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});m.defines={...m.defines,...(chip?{CHIP:1}:{})};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uNight:nightU,uSnowy:snowU,uWar:warU,uMud:mudU});
-    s.vertexShader='attribute vec3 aCell;attribute vec4 aInfo;\n#ifdef CHIP\nattribute vec3 aK;flat varying float vK;\n#endif\nvarying vec3 vC,vL,vUp,vEye;flat varying vec4 vI;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uNight:nightU,uSnowy:snowU,uWar:warU,uMud:mudU},CUT);
+    s.vertexShader=CUTU+'attribute vec3 aCell;attribute vec4 aInfo;\n#ifdef CHIP\nattribute vec3 aK;flat varying float vK;\n#endif\nvarying vec3 vC,vL,vUp,vEye;flat varying vec4 vI;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       #ifdef CHIP
       vK=aK.y;${CHIPV}
       #endif
+      ${CUTV}
       vC=aCell+transformed;vL=normal;vI=aInfo;vUp=normalize((modelMatrix*instanceMatrix*vec4(normal,0.)).xyz);vEye=transpose(mat3(instanceMatrix))*(cameraPosition-(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz);`);
     s.fragmentShader=`precision highp sampler2DArray;uniform sampler2DArray uT;uniform sampler2D uN;uniform float uNight,uSnowy,uWar,uMud;varying vec3 vC,vL,vUp,vEye;flat varying vec4 vI;float gG,gW,gVar,gM;vec3 gB3;
       #ifdef CHIP
@@ -146,7 +151,7 @@ const M2=new THREE.Matrix4(),M=new THREE.Matrix4(),Q=new THREE.Quaternion(),V=ne
 // Each piece hangs on one block; when that block goes, the piece breaks off and tumbles to the ground.
 const TC=new THREE.Color(),EU=new THREE.Euler();
 class Trim{
-  constructor(scene,n){this.n=n;const m=new THREE.MeshStandardMaterial({roughness:.78,metalness:.04});m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uSnowy=snowU;s.vertexShader='varying vec3 vTp;varying float vTu;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTp=(instanceMatrix*vec4(position,1.)).xyz;vTu=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz)))).y;');
+  constructor(scene,n){this.n=n;const m=new THREE.MeshStandardMaterial({roughness:.78,metalness:.04});m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uSnowy=snowU;Object.assign(s.uniforms,CUT);s.vertexShader=CUTU+'varying vec3 vTp;varying float vTu;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvTp=(instanceMatrix*vec4(position,1.)).xyz;vTu=normalize(mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz)))).y;\n'+CUTV);
       s.fragmentShader='varying vec3 vTp;varying float vTu;uniform sampler2D uN;uniform float uSnowy;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nvec4 tn=texture2D(uN,vTp.xy*.35+vTp.zx*.21);diffuseColor.rgb*=.78+.34*tn.g;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.55,.5,.45),smoothstep(.6,.85,tn.b)*.5);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),uSnowy*smoothstep(.6,.9,vTu+(tn.r-.5)*.4));');};
     this.mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),m,n);this.mesh.castShadow=this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;this.mesh.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);this.mesh.count=0;scene.add(this.mesh);this.reset();}
   reset(){this.items=[];this.open=[];this.fall=[];this.mesh.count=0;this.d=true;}

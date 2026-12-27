@@ -6,7 +6,7 @@ import {wrap} from './chase.js';
 import {G} from './weapons.js';
 import {Rigs,POSES} from './rig.js';
 const PI=Math.PI,M=new THREE.Matrix4(),T=new THREE.Matrix4(),R=new THREE.Matrix4(),hyp=Math.hypot;
-const NADE={R:2.5,depth:.3,dmg:9,v:1,g:1,small:1},OURS={...NADE,R:2.9,dmg:24},HEAL=9,REST=35;
+const NADE={R:2.5,depth:.3,dmg:9,v:1,g:1,small:1},OURS={...NADE,R:2.9,dmg:24},HEAL=9,REST=20,CRAWL=2.4;
 const LIMBS=['hip'],NUM=['lean','twist','look','nod','aim','tyaw'];
 // Ease a figure from its last pose into the next one, so nobody snaps from standing to kneeling.
 function ease(o,P,k){const q=o.pose;if(!q||k>=1)return o.pose=P;const mix=(a,b)=>a.map((v,i)=>v+(b[i]-v)*k),n={...P};for(const j of LIMBS)n[j]=mix(q[j]||P[j],P[j]);n.hands=P.hands.map((h,i)=>mix(q.hands[i],h));if(P.feet)n.feet=P.feet.map((f,i)=>mix(q.feet?.[i]||f,f));for(const j of NUM)n[j]=(q[j]||0)+((P[j]||0)-(q[j]||0))*k;return o.pose=n;}
@@ -77,17 +77,17 @@ export class Troops extends Battle{
   get busy(){return this.fix?.ph==='work';}
   // For the button: what it says and how far along it is. Null hides it.
   mending(){const p=this.player,f=this.fix;if(!p||p.dead||this.state!=='play')return null;if(f)return{t:f.ph==='work'?'Mending':f.ph==='back'?'Done':'Coming',k:f.ph==='work'?clamp(p.hp/p.max):f.ph==='back'?1:clamp(f.t/8)*.5};if(p.hp>=p.max*.75&&!this.broken)return null;return this.fixT>0?{t:Math.ceil(this.fixT)+' s',k:0,wait:1}:{t:'Repair',k:clamp(this.callT/.5)};}
-  call4(){const p=this.player;if(this.fix)return;if(this.fixT>0)return this.ui.toast(`The engineer needs ${Math.ceil(this.fixT)} more seconds.`);if(p.hp>p.max-2&&!this.broken)return this.ui.toast('Your armor is whole.');const j=this.units.find(u=>u.scout&&!u.dead)||null;this.fix={ph:'come',t:0,j,m:null};this.sfx.radio();this.ui.toast(j?'The engineer is driving over. Find a quiet spot and stop.':'A rifleman with tools is coming. Find a quiet spot and stop.');}
+  call4(){const p=this.player;if(this.fix)return;if(this.fixT>0)return this.ui.toast(`The engineer needs ${Math.ceil(this.fixT)} more seconds.`);if(p.hp>p.max-2&&!this.broken)return this.ui.toast('Your armor is whole.');const j=this.units.find(u=>u.scout&&!u.dead)||null;this.fix={ph:'come',t:0,j,m:null};this.sfx.radio();this.ui.toast(j?'The engineer is driving over. Find a quiet spot and slow down.':'A rifleman with tools is coming. Find a quiet spot and slow down.');}
   endFix(msg,rest=REST){const f=this.fix;if(!f)return;if(msg)this.ui.toast(msg);if(f.j)f.j.order=null;this.fixT=rest;if(f.m&&!f.m.dead&&f.ph!=='back'){f.ph='back';f.t=0;}else if(f.m?.dead||!f.m)this.fix=null;}
-  mendStep(dt){const p=this.player,f=this.fix;this.fixT=Math.max(0,this.fixT-dt);if(this.calling&&!this.fix&&!this.bs){if((this.callT+=dt)>=.5&&!this.called){this.called=true;this.call4();}}else if(!this.calling){this.callT=0;this.called=false;}
-    if(!f)return;f.t+=dt;const c=Math.cos(p.h),s=Math.sin(p.h),j=f.j&&!f.j.dead?f.j:null;f.sd??=j&&(j.z-p.z)*c-(j.x-p.x)*s<0?-1:1;const sx=p.x-s*f.sd*(p.hw+.8)-c*.4,sz=p.z+c*f.sd*(p.hw+.8)-s*.4,v=hyp(p.vx,p.vz);
+  mendStep(dt){const p=this.player,f=this.fix;this.fixT=Math.max(0,this.fixT-dt);if(this.calling&&!this.fix&&!this.bs){if((this.callT+=dt)>=.5&&!this.called){this.called=true;this.call4();}}else if(this.calling&&this.fix?.ph==='work'&&!this.called){if((this.callT+=dt)>=.5){this.called=true;this.endFix('You sent the engineer away.',8);}}else if(!this.calling){this.callT=0;this.called=false;}
+    if(!f)return;if(f!==this.fix)return;f.t+=dt;const c=Math.cos(p.h),s=Math.sin(p.h),j=f.j&&!f.j.dead?f.j:null;f.sd??=j&&(j.z-p.z)*c-(j.x-p.x)*s<0?-1:1;const sx=p.x-s*f.sd*(p.hw+.8)-c*.4,sz=p.z+c*f.sd*(p.hw+.8)-s*.4,v=hyp(p.vx,p.vz);
     if(j&&f.ph!=='back')j.order={x:p.x-s*f.sd*8.5-c*2,z:p.z+c*f.sd*8.5-s*2};
     if(f.ph==='come'){if(!j||hyp(j.x-p.x,j.z-p.z)<13||f.t>7){let m=null;if(!j){m=this.men.filter(q=>!q.foe&&!q.medic&&!q.dead&&q.st!=='down').sort((a,b)=>hyp(a.x-p.x,a.z-p.z)-hyp(b.x-p.x,b.z-p.z))[0];if(m)m.lent=true;}
         if(!m){const a=j||{x:p.x-c*20,z:p.z-s*20},[x,z]=j?[j.x+Math.cos(j.h+PI/2)*1.4,j.z+Math.sin(j.h+PI/2)*1.4]:this.spot(a.x,a.z);m=this.man(false,x,z);}m.job=1;m.hp=8;m.st='go';f.m=m;f.ph='run';f.t=0;}return;}
     const m=f.m;if(!m||m.dead){this.fix=null;if(j)j.order=null;return;}
-    if(f.ph==='run'){if(this.walk(m,sx,sz,6,dt)||hyp(sx-m.x,sz-m.z)<.9){if(v<1.2){f.ph='work';f.t=0;this.ui.toast('Hold still and hold fire while he works.');this.sfx.breech?.(1);}else if(!f.told){f.told=1;this.ui.toast('Stop so that the engineer can work.');}}if(f.t>20)this.endFix('The engineer could not reach you.',12);}
+    if(f.ph==='run'){if(this.walk(m,sx,sz,6,dt)||hyp(sx-m.x,sz-m.z)<.9){if(v<CRAWL+.8){f.ph='work';f.t=0;this.ui.toast(`Hold fire while he works. You can still crawl. Hold ${this.ctl.touch?'the button':'H'} to send him away.`);this.sfx.breech?.(1);}else if(!f.told){f.told=1;this.ui.toast('Slow down so that the engineer can reach you.');}}if(f.t>20)this.endFix('The engineer could not reach you.',12);}
     else if(f.ph==='work'){m.x=damp(m.x,sx,12,dt);m.z=damp(m.z,sz,12,dt);m.h=Math.atan2(p.z-m.z,p.x-m.x);p.hp=Math.min(p.max,p.hp+HEAL*dt);if(this.broken&&f.t>2.4)this.mended();if(Math.random()<dt*14)this.fx.spark(m.x+Math.cos(m.h)*.6,m.y+.95,m.z+Math.sin(m.h)*.6,3,3.5,.5);if(this.sfx.gate('weld',170))this.sfx.noise(rand(3800,6200),1600,.12,.07,'bandpass',1.4,0,this.sfx.place(m.x,m.z));
-      if(v>1.7&&f.t>.4)this.endFix('You drove off, so the repair stopped.',18);else if(p.hp>=p.max&&!this.broken||f.t>9.5){this.sfx.pickup();this.endFix('Repairs done. Good to go.');}}
+      if(p.hp>=p.max&&!this.broken||f.t>9.5){this.sfx.pickup();this.endFix('Repairs done. Good to go.');}}
     else if(f.ph==='back'){const g=m.lent?null:j,d=g?hyp(g.x-m.x,g.z-m.z):9;if(m.lent){m.job=0;m.lent=false;m.hp=m.max;this.fix=null;}else if(g?d<2.6||f.t>6:f.t>1){if(g||this.hid(m)||f.t>8){this.men=this.men.filter(q=>q!==m);this.fix=null;}else{m.job=0;m.hp=m.max;this.fix=null;}}else if(g)this.walk(m,g.x,g.z,5,dt);}}
   fire(){if(this.busy){this.pending=false;if(this.time>(this.noT||0)){this.noT=this.time+2.5;this.ui.toast('Hold fire. The engineer is on the hull.');}return;}super.fire();}
   // ---- machine guns against infantry ----
@@ -112,7 +112,7 @@ export class Troops extends Battle{
     // The roof gun and friendly vehicles keep infantry off by themselves
     if((this.mgM=(this.mgM||0)-dt)<=0&&!this.busy&&!p.dead){this.mgM=.13;for(const m of this.men)if(m.foe&&!m.dead&&m.seen){const d=hyp(m.x-p.x,m.z-p.z);if(d<12){this.mg(p,m,d,.55);break;}}}
     if((this.mgA=(this.mgA||0)-dt)<=0){this.mgA=.16;for(const u of this.units)if(u.ally&&!u.dead&&!(u.scout&&this.fix)){const m=this.rival({x:u.x,z:u.z,foe:false},q=>q.seen,24);if(m)this.mg(u,m,20,.45);}}
-    this.mendStep(dt);this.commander(dt);
+    this.mendStep(dt);{const f=this.fix;if(f&&(f.ph==='work'||f.ph==='run'&&f.m&&hyp(f.m.x-p.x,f.m.z-p.z)<9))p.speed=Math.min(p.speed,CRAWL);}this.commander(dt);
     for(const u of this.units)if(u.ally&&!u.dead&&u.v.crew){const v=u.v;v.crewY??=v.crew.position.y;const hot=u.tgt&&!u.tgt.dead&&hyp(u.tgt.x-u.x,u.tgt.z-u.z)<60||this.time-(u.hitAt??-9)<3;v.crew.position.y=damp(v.crew.position.y,v.crewY-(hot?1.05:0),hot?9:2.4,dt);if(v.head)v.head.rotation.y=Math.sin(this.time*.6+u.ph)*.8;}}
   nadeStep(dt){if(this.nades.length)this.nades=this.nades.filter(n=>{n.t+=dt;n.vy-=G*dt;n.x+=n.vx*dt;n.y+=n.vy*dt;n.z+=n.vz*dt;const g=this.ter.at(n.x,n.z)+.12;if(n.y<g){n.y=g;n.vy=-n.vy*.25;n.vx*=.35;n.vz*=.35;}else if(this.world.hit(n.x,n.y,n.z)){n.x-=n.vx*dt;n.z-=n.vz*dt;n.vx*=-.2;n.vz*=-.2;}if(n.t<n.F)return true;this.explode(n.x,n.y+.2,n.z,n.w,n.o);return false;});}
   stance(m){const t=this.time+m.ph;if(m.st==='dead'||m.st==='down'||m.st==='prone')return POSES.lie();if(m.job)return this.busy?POSES.fix(t):m.mv?{...POSES.run(m.run),tool:'torch'}:{...POSES.stand(t),tool:'torch'};if(m.st==='care')return{...POSES.fix(t),tool:null};if(m.medic)return m.mv?POSES.carry(m.run):{...POSES.carry(0),hip:[0,.87,0]};

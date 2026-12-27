@@ -308,5 +308,21 @@ body.picking #vstrip,.editing #vstrip,[data-bs="1"] #vstrip,[data-mk="1"] #vstri
 @media not ((hover:hover) and (pointer:fine)){@media(max-width:620px) and (min-height:481px){#hint{left:12px;right:66px;top:170px;max-width:none}}}
 #views #vlab kbd{position:static;transform:none}
 
+/* The first tip sits in the bottom left corner on a computer */
+@media (hover:hover) and (pointer:fine){[data-v=chase] #hint{position:fixed;left:12px;right:auto;top:auto;bottom:14px;margin:0;width:min(250px,calc(50vw - 250px));min-width:190px;font-size:14px;line-height:1.3;padding:9px 12px}}
+@media (hover:hover) and (pointer:fine) and (max-width:900px){[data-v=chase] #hint{bottom:auto;top:210px;width:200px}}
+/* Help: badges over the buttons and the other keys in a list */
+#helpo{position:fixed;inset:0;z-index:7;pointer-events:none;display:none}.help[data-s=play] #helpo{display:block}
+#helpo i{position:absolute;transform:translate(-6px,-6px);min-width:20px;padding:3px 5px;border-radius:3px;background:#ffd34a;color:#1c1712;font:700 14px/1 "Saira Semi Condensed",sans-serif;text-align:center;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.5)}#helpo i.mid{transform:translate(-50%,-50%);font-size:12px}
+.help #hud kbd{visibility:hidden}.picking #helpo,.picking #hkeys,.editing #helpo,.editing #hkeys,[data-bs="1"] #helpo,[data-bs="1"] #hkeys,[data-mk="1"] #helpo,[data-mk="1"] #hkeys{display:none!important}
+#hkeys{display:none}.help[data-s=play] #hkeys{display:block;position:fixed;z-index:5;left:12px;bottom:14px;max-width:240px;padding:8px 10px;border-radius:3px;background:rgba(20,17,13,.74);color:#fff;font-size:13px;line-height:1.3;pointer-events:none}.help #hint{display:none}
+#hkeys p{margin:0}#hkeys dl,#klist{margin:0}#hkeys dl div{display:flex;gap:8px}#hkeys dt{flex:0 0 74px;font-weight:700;color:#ffd34a}#hkeys dd{margin:0}
+@media not ((hover:hover) and (pointer:fine)){#hkeys,#kbox{display:none!important}}
+.help #keys{visibility:hidden}#hkeys dl div,#klist div{justify-content:flex-start!important;border:0!important}#hkeys dd,#klist dd{text-align:left!important;font-weight:400}
+#kbox h3{margin:14px 0 6px;font-size:18px}#klist{columns:2;column-gap:24px;margin-bottom:14px}#klist div{display:flex;gap:10px;padding:3px 0;break-inside:avoid;text-align:left;font-size:15px}#klist dt{flex:0 0 78px;font-weight:700}#klist dd{margin:0}
+@media(max-width:560px){#klist{columns:1}}
+/* On a phone held sideways the tip takes the corner where the tank picture goes, so messages stay readable */
+@media not ((hover:hover) and (pointer:fine)){@media(max-height:480px) and (orientation:landscape){#hint{left:max(12px,env(safe-area-inset-left));right:auto;top:38px;margin:0;width:190px;font-size:12px}}}
+
 /* Link back to the Games page, on the menu only */
 #home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}
