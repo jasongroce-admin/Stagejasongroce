@@ -6,8 +6,9 @@ Static files, no build step. Copy this folder to a new path on the site, for exa
 - `js/shells.js` holds the exotic and outrageous shells.
 - `js/maps.js` holds the thirteen battles: ground, buildings, forces, waves and the history shown before and after.
 - `js/dem.js` holds real elevation for each site (Terrain Tiles by Mapzen on AWS), packed as 16-bit heights.
+- `js/streets.js` holds the real street plans (Overture Maps, © OpenStreetMap contributors, ODbL) and where the houses stand. `town()` in `js/maps.js` builds them; `lead` in each battle lists the checkpoints of the first half of the field.
 - `js/weapons.js` holds shell, enemy and difficulty numbers.
-- `js/structures.js` holds the building blueprints and the collapse rules.
+- `js/structures.js` holds the building blueprints and the collapse rules. Buildings near you are drawn block by block; the rest use one light merged shape each (`World.focus`).
 - Progress is saved only in the player's browser.
 
 Uses three.js 0.180.0 (MIT, licence in `lib/`). Fonts load from Google Fonts.
