@@ -81,6 +81,13 @@ export class Chase extends Game{
   // Turn the sight so that it rests on a point, whatever view is in use.
   repoint(A){const p=this.player,c=this.ctl;if(!A||!p)return;c.tx=A.x-p.x;c.tz=A.z-p.z;c.sx=c.tx;c.sz=c.tz;if(this.top){this.rein();return;}for(let i=0;i<4;i++){const s=this.sight(),x=A.x-s[0],z=A.z-s[2];c.cam=Math.atan2(z,x);c.pitch=clamp(Math.atan2(A.y-s[1],Math.hypot(x,z)),VIEWS[c.zoom?0:save.view].low,.62);}}
   // Keep the top view's reticle on the screen.
+  // Aim help: the sight holds on to an enemy it touches and follows it while you drive, whatever you steer with.
+  // A flick lets go. After a kill it swings on to the next one, unless you move the mouse.
+  get sticky(){return this.ctl.touch||save.assist;}
+  // The nearest enemy to where you look, for swinging the sight round.
+  next(max=1.15,far=100){let b=null,m=max;for(const u of this.marksFor()){if(u.pier)continue;const q=this.gap(u),a=q.a+q.l*.003;if(q.l<far&&a<m&&this.clear(u)){m=a;b=u;}}return b;}
+  // Ease the sight towards a target.
+  lean(u,k,dt){const c=this.ctl,p=this.player,f=1-Math.exp(-k*dt);if(this.top){c.tx+=(u.x-p.x-c.tx)*f;c.tz+=(u.z-p.z-c.tz)*f;this.rein();return;}const q=this.gap(u);c.cam=wrap(c.cam+wrap(q.yaw-c.cam)*f);c.pitch=clamp(c.pitch+(q.el-c.pitch)*f,VIEWS[c.zoom?0:save.view].low,.62);}
   rein(){const c=this.ctl,H=VIEWS[3].top,X=H*(this.tall?.52:.44),Z=H*.5*Math.min(1.5,Math.max(.5,this.asp||1)),a=c.tx<0?X*.7:X,l=Math.hypot(c.tx/a,c.tz/Z);if(l>1){c.tx/=l;c.tz/=l;}}
   setView(v){const A=this.sol?.A;save.view=v;const c=this.ctl;if(!this.player||this.state==='menu')return;c.zoom=0;if(A&&Math.hypot(A.x-this.player.x,A.z-this.player.z)<120)this.repoint(A);else c.pitch=VIEWS[v].pitch;c.dist=null;}
   sight(){const p=this.player,c=this.ctl;if(this.top){const o=this.overhead(),X=p.x+c.tx,Z=p.z+c.tz,Y=Math.max(this.ter.at(X,Z),this.map.water?.y??-99)+1,l=Math.hypot(X-o[0],Y-o[1],Z-o[2]);return[...o,(X-o[0])/l,(Y-o[1])/l,(Z-o[2])/l];}
@@ -93,21 +100,22 @@ export class Chase extends Game{
   gap(u,s=this.sight()){const x=u.x-s[0],y=u.y+u.ht*.5-s[1],z=u.z-s[2],l=Math.hypot(x,y,z)||1;return{a:Math.acos(clamp((x*s[3]+y*s[4]+z*s[5])/l,-1,1)),l,yaw:Math.atan2(z,x),el:Math.asin(y/l)};}
   clear(u){if(this.top)return true;const s=this.sight(),q=this.gap(u,s),f=Math.cos(q.el),h=this.cast(s[0],s[1],s[2],Math.cos(q.yaw)*f,Math.sin(q.el),Math.sin(q.yaw)*f,0,0,q.l);return!h.hit||h.u||q.l-h.d<5;}
   // Auto-aim. With a mouse it is switched on and off; on a touch screen it takes hold when the reticle passes over an enemy.
-  auto(){const c=this.ctl;if(c.lock){c.lock=null;return;}let b=null,m=.2;for(const u of this.marksFor()){const q=this.gap(u);if(q.a<m&&q.l<130){m=q.a;b=u;}}if(b){c.lock=b;c.lost=0;this.sfx.click();}}
-  track(p,dt){const c=this.ctl;if(this.top)c.cam=Math.atan2(c.tz,c.tx);const all=this.marksFor();if(c.lock&&!all.includes(c.lock))c.lock=null;
+  auto(){const c=this.ctl;if(c.lock&&(c.hard||!save.assist)){c.lock=null;c.hard=false;c.off2=.8;return;}if(save.assist){const b=c.lock||this.next(3.2,130);if(b){c.lock=b;c.hard=true;c.lost=0;c.quiet=9;this.sfx.click();}return;}let b=null,m=.2;for(const u of this.marksFor()){const q=this.gap(u);if(q.a<m&&q.l<130){m=q.a;b=u;}}if(b){c.lock=b;c.lost=0;this.sfx.click();}}
+  track(p,dt){const c=this.ctl;if(this.top)c.cam=Math.atan2(c.tz,c.tx);const all=this.marksFor();c.quiet=(c.quiet??9)+dt;c.off2=Math.max(0,(c.off2||0)-dt);if(c.lock&&!all.includes(c.lock)){if(c.lock.dead&&save.assist){c.swing=1.6;c.keep=c.hard;}c.lock=null;c.hard=false;}
+    if(c.swing>0){c.swing-=dt;if(c.quiet<.25||c.lock)c.swing=0;else if(c.quiet>.3){const n=c.nx&&all.includes(c.nx)?c.nx:c.nx=this.next();if(n){this.lean(n,3.4,dt);if(c.keep){c.lock=n;c.hard=true;c.lost=0;c.was=null;c.swing=0;}}else c.swing=0;}}else c.nx=null;
     const hold=u=>Math.atan(((u.hl||2.5)+1.4)/Math.max(6,this.gap(u).l))+(c.zoom?.004:.02);
-    if(c.lock){const q=this.gap(c.lock);if((c.seek=(c.seek||0)-dt)<=0){c.seek=.25;c.lost=this.clear(c.lock)?0:c.lost+.25;}if(c.lost>1.6||q.l>135||c.touch&&q.a>hold(c.lock)*1.7)c.lock=null;
-      else if(c.was===c.lock&&this.top){c.tx+=c.lock.x-p.x-c.lx;c.tz+=c.lock.z-p.z-c.lz;}else if(c.touch&&c.was===c.lock){c.cam=wrap(c.cam+wrap(q.yaw-c.wy));c.pitch=clamp(c.pitch+q.el-c.we,VIEWS[c.zoom?0:save.view].low,.62);}if(c.lock){c.wy=q.yaw;c.we=q.el;c.lx=c.lock.x-p.x;c.lz=c.lock.z-p.z;}}
-    if(c.touch&&!c.lock){let b=null,m=1;for(const u of all){const q=this.gap(u),k=q.a/hold(u)*(u.pier?1.6:1);if(q.l<115&&k<m){m=k;b=u;}}if(b&&this.clear(b)){const q=this.gap(b);c.lock=b;c.lost=0;c.wy=q.yaw;c.we=q.el;c.lx=b.x-p.x;c.lz=b.z-p.z;}}
+    if(c.lock){const q=this.gap(c.lock);if((c.seek=(c.seek||0)-dt)<=0){c.seek=.25;c.lost=this.clear(c.lock)?0:c.lost+.25;}if(c.lost>1.6||q.l>135||this.sticky&&!c.hard&&q.a>hold(c.lock)*1.7){c.lock=null;c.hard=false;}else if(c.hard&&save.assist&&c.quiet>.35)this.lean(c.lock,4.5,dt);
+      if(!c.lock);else if(c.was===c.lock&&this.top){c.tx+=c.lock.x-p.x-c.lx;c.tz+=c.lock.z-p.z-c.lz;}else if(this.sticky&&!c.hard&&c.was===c.lock){c.cam=wrap(c.cam+wrap(q.yaw-c.wy));c.pitch=clamp(c.pitch+q.el-c.we,VIEWS[c.zoom?0:save.view].low,.62);}if(c.lock){const q=this.gap(c.lock);c.wy=q.yaw;c.we=q.el;c.lx=c.lock.x-p.x;c.lz=c.lock.z-p.z;}}
+    if(this.sticky&&!c.lock&&!(c.off2>0)){let b=null,m=1;for(const u of all){const q=this.gap(u),k=q.a/hold(u)*(u.pier?1.6:1);if(q.l<115&&k<m){m=k;b=u;}}if(b&&this.clear(b)){const q=this.gap(b);c.lock=b;c.lost=0;c.wy=q.yaw;c.we=q.el;c.lx=b.x-p.x;c.lz=b.z-p.z;}}
     c.was=c.lock;this.target=c.lock;}
   speedOf(w){return w.ray?90:w.id==='wa'?52:95*w.v;}
   // Swing the turret and barrel towards the reticle at a real rate, and grow or settle the aiming circle.
   lay(p,dt){const c=this.ctl,w=WEAPONS[this.w],V=this.speedOf(w),g=G*w.g*FLAT,s=this.sight();
     if(!c.free||!this.sol){const r=this.cast(...s),t=c.lock;c.over=r.u||null;let A=r;if(t){const T=save.level===2||t.pier?0:Math.min(2,Math.hypot(t.x-p.x,t.z-p.z)/V);A={x:t.x+(t.vx||0)*T,y:t.y+t.ht*.45,z:t.z+(t.vz||0)*T};}else if(r.u)A={x:r.x,y:clamp(r.y,r.u.y+.3,r.u.y+r.u.ht),z:r.z};this.sol={A};}
     const A=this.sol.A,m=this.muzzle(p,Math.cos(p.gy)*Math.cos(p.ge),Math.sin(p.ge),Math.sin(p.gy)*Math.cos(p.ge)),l=p.v.muzzle*.9+.9,d=Math.max(2,Math.hypot(A.x-p.x,A.z-p.z)-l),h=A.y-(p.y+(p.v.mh?p.v.mh*p.v.scale:2.25))-Math.sin(p.ge)*l,q=V**4-g*(g*d*d+2*h*V*V),el=clamp(!g?Math.atan2(h,d):q<0?.8:Math.atan((V*V-Math.sqrt(q))/(g*d)),-.45,1.1);
-    const rate=c.touch?2.1:1.75,dy=wrap(Math.atan2(A.z-p.z,A.x-p.x)-p.gy),sy=clamp(dy,-rate*dt,rate*dt);p.gy=wrap(p.gy+sy);p.ge+=clamp(el-p.ge,-1.3*dt,1.3*dt);c.off=Math.abs(dy);this.swing=Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);
+    const rate=save.assist?2.7:c.touch?2.1:1.75,dy=wrap(Math.atan2(A.z-p.z,A.x-p.x)-p.gy),sy=clamp(dy,-rate*dt,rate*dt);p.gy=wrap(p.gy+sy);p.ge+=clamp(el-p.ge,-1.3*dt,1.3*dt);c.off=Math.abs(dy);this.swing=Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);
     p.ax=Math.cos(p.gy)*Math.cos(p.ge);p.az=Math.sin(p.gy)*Math.cos(p.ge);p.ay=Math.sin(p.ge);
-    const run=Math.min(1,Math.hypot(p.vx,p.vz)/p.speed),want=.0045+.016*run+.010*Math.min(1,Math.abs(p.om))+.010*Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);c.disp=damp(c.disp,want,want>c.disp?9:2*(1+.22*save.up.optics),dt);
+    const run=Math.min(1,Math.hypot(p.vx,p.vz)/p.speed),want=.0045+(save.assist?.0075:.016)*run+(save.assist?.005:.010)*Math.min(1,Math.abs(p.om))+.010*Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);c.disp=damp(c.disp,want,want>c.disp?9:2*(1+.22*save.up.optics),dt);
     c.gun=this.cast(...m,p.ax,p.ay,p.az,V,g);c.ar=Math.hypot(A.x-p.x,A.z-p.z);}
   aimed(w){if(this.flat)return super.aimed(w);const p=this.player,r=this.ctl.disp*Math.random(),a=rand(PI*2),y=p.gy+Math.cos(a)*r/Math.max(.3,Math.cos(p.ge)),e=p.ge+Math.sin(a)*r;return{ax:Math.cos(y)*Math.cos(e),ay:Math.sin(e),az:Math.sin(y)*Math.cos(e),v:this.speedOf(w)};}
   shoot(o,w,...a){const s=super.shoot(o,w,...a);if(s&&this.firing){s.gk=FLAT;if(w.id==='cl')s.split=Math.max(.08,(this.ctl.gun.d-9)/this.speedOf(w));}return s;}
@@ -170,7 +178,7 @@ export class Chase extends Game{
   // ---- camera ----
   frame(real){this.nose();if(this.state==='play'&&this.player)this.spotting(real);this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}
   scope(d){const c=this.ctl,z=clamp(c.zoom+d,0,ZOOMS.length-1);if(z!==c.zoom){const A=this.sol?.A,far=A&&Math.hypot(A.x-this.player.x,A.z-this.player.z)>8,in_=!z!==!c.zoom;c.zoom=z;if(in_&&far)this.repoint(A);if(in_)c.dist=null;this.sfx.click();}}
-  look(dx,dy){const c=this.ctl;if(this.state!=='play')return;if(this.top){const k=46;c.tz+=dx*k;c.tx-=dy*k;this.rein();return;}const k=(c.fov||50)/50;c.cam=wrap(c.cam+dx*k);c.pitch=clamp(c.pitch-dy*k,VIEWS[c.zoom?0:save.view].low,.62);}
+  look(dx,dy){const c=this.ctl;if(this.state!=='play')return;if(Math.abs(dx)+Math.abs(dy)>.0005)c.quiet=0;if(save.assist&&c.lock&&!c.hard&&!c.touch){const s=Math.hypot(dx,dy)<.03?.62:1;dx*=s;dy*=s;}if(this.top){const k=46;c.tz+=dx*k;c.tx-=dy*k;this.rein();return;}const k=(c.fov||50)/50;c.cam=wrap(c.cam+dx*k);c.pitch=clamp(c.pitch-dy*k,VIEWS[c.zoom?0:save.view].low,.62);}
   camera(cam,real,asp){if(this.flat||this.state==='menu'||!this.player){if(this.player)this.player.v.g.visible=true;return super.camera(cam,real,asp);}
     const p=this.player,c=this.ctl,tall=asp<1;this.tall=tall;this.asp=asp;if(p.dead)c.zoom=0;const top=this.top,V=VIEWS[save.view===0||save.view===3?1:save.view];const ck=save.cockpit&&!p.dead,eye=ck||c.zoom>0,lift=((this.lift||.2)-(tall?.09:.14))*(tall?.5:.36);p.v.g.visible=!c.zoom||p.dead;if(p.v.crew)p.v.crew.visible=!ck;
     if(c.py===null)c.py=p.y;c.sx=damp(c.sx??c.tx,c.tx,5,real);c.sz=damp(c.sz??c.tz,c.tz,5,real);let[ox,oy,oz,dx,dy,dz]=this.sight();if(top){dx=.3;dy=-.954;dz=0;}const s=this.shake*this.shake*(eye?.35:.9),t=performance.now()*.03,j=(Math.sin(t*1.7)+Math.sin(t*2.9))*s*.5,k=(Math.sin(t*2.3)+Math.cos(t*3.3))*s*.5;let f=0;

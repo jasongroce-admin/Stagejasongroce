@@ -78,5 +78,5 @@ export function men(v,par,n,list){const all={},M=MAT(KIT[n]),put=(k,g)=>(all[k]?
   for(const o of list){const f=figure(n,o),T=o.turn||0,pos=[o.x,o.y,o.z];for(const k in f.head)f.head[k]=spin(f.head[k],o.look||0,f.neck[0],f.neck[1]+.1,0);for(const src of[f.out,f.head])for(const k in src)if(src[k].length)put(k,spin(src[k],T,...pos));}
   for(const k in all)v.add(par,M[k],all[k]).userData.man=1;}
 // The commander, standing in the open hatch with field glasses. The head is a part of its own so that it can look about.
-export function crew(v,t,mark,x,y,z,kind){const n=kind||(mark==='red'?'su':v.uk?'uk':'us'),c=new THREE.Group(),K=MAT(KIT[n]),f=figure(n,{pose:'hatch'}),h=new THREE.Group();c.position.set(x,y-.02,z);c.scale.setScalar(.98);t.add(c);for(const k in f.out)if(f.out[k].length)v.add(c,K[k],f.out[k]);h.position.set(...f.neck);c.add(h);for(const k in f.head)if(f.head[k].length)v.add(h,K[k],f.head[k].map(g=>g.translate(0,.1,0)));v.crew=c;v.head=h;}
-export {KIT};
+export function crew(v,t,mark,x,y,z,kind){const n=kind||(mark==='red'?'su':v.uk?'uk':'us'),c=new THREE.Group(),K=MAT(KIT[n]),f=figure(n,{pose:'hatch'}),h=new THREE.Group();c.position.set(x,y-.02,z);c.scale.setScalar(.98);t.add(c);for(const k in f.out)if(f.out[k].length)v.add(c,K[k],f.out[k]);h.position.set(...f.neck);c.add(h);for(const k in f.head)if(f.head[k].length)v.add(h,K[k],f.head[k].map(g=>g.translate(0,.1,0)));v.crew=c;v.head=h;v.army=n;}
+export {KIT,HATS,FACE,stack,limb,hand};

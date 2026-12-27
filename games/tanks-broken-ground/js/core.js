@@ -57,8 +57,10 @@ export const UPGRADES=[
   {id:'optics',name:'Fire computer',text:'The gun settles on target faster'},
   {id:'roof',name:'Roof gun',text:'Stronger automatic defence up close'}];
 export const upgradeCost=l=>[120,220,360,560][l];
-export const save={salvage:0,xp:0,up:{armor:0,engine:0,loader:0,charge:0,optics:0,roof:0},stars:{},best:{},level:1,sound:true,seen:false,view:1,wild:false};
+export const save={salvage:0,xp:0,up:{armor:0,engine:0,loader:0,charge:0,optics:0,roof:0},stars:{},best:{},high:{},daily:{d:'',score:0,wave:0},level:1,sound:true,seen:false,view:1,wild:false,air:0,assist:true,auto:false,byScreen:false,buzz:true,btn:1,fade:1,place:{p:{},l:{}}};
 try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k in save)if(k in s)save[k]=typeof save[k]==='object'?Object.assign(save[k],s[k]):s[k];if(!('view'in s)&&s.cockpit)save.view=0;if(!('xp'in s))save.xp=s.salvage||0;}catch{}
 // The four views: 0 first person, 1 third person, 2 high third person, 3 top down.
 Object.defineProperty(save,'cockpit',{get(){return this.view===0;}});
+// The mode with the made-up shells. Change its name here and it changes everywhere.
+export const WILD={name:'Alternate History',line:'Weapons that never existed. Not real history.'};
 export const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}};

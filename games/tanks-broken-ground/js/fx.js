@@ -15,8 +15,10 @@ const puffs=()=>{const S=64,Z=20,N=S*2,A=new Uint8Array(N*N*4),B=new Uint8Array(
   return[A,B].map(d=>{const t=new THREE.DataTexture(d,N,N);t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t;});};
 export class FX{
   constructor(scene,ter,low){this.ter=ter;this.N=low?900:1700;this.cap=this.N;this.p=[];this.low=low;this.waves=[];this.later=[];this.pend=[];this.scene=scene;const N=this.N;
-    const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);
-    const A=(n,s)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(N*s),s);a.setUsage(THREE.DynamicDrawUsage);g.setAttribute(n,a);return a;};this.aP=A('aP',4);this.aC=A('aC',4);this.aM=A('aM',4);this.aV=A('aV',3);
+    const quads=()=>{const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));g.setIndex([0,1,2,0,2,3]);g.instanceCount=0;
+      const A=(n,s)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(N*s),s);a.setUsage(THREE.DynamicDrawUsage);g.setAttribute(n,a);return a;};return[g,[A('aP',4),A('aC',4),A('aM',4),A('aV',3)]];};
+    // Two sets: soft puffs, and small sharp bits.
+    const[g,B0]=quads(),[gf,B1]=quads();this.sets=[B0,B1];this.gf=gf;
     const[pA,pB]=puffs(),V3=()=>[0,1,2].map(()=>new THREE.Vector3());this.u={t:{value:pA},t2:{value:pB},tD:{value:null},uRes:{value:new THREE.Vector2(1,1)},uNF:{value:new THREE.Vector2(1,1500)},uLP:{value:V3()},uLC:{value:V3()},uSun:{value:new THREE.Vector3()},uSunC:{value:new THREE.Color()},uAmb:{value:new THREE.Color()},uFog:{value:new THREE.Color()},uFd:{value:0}};
     this.mesh=new THREE.Mesh(g,new THREE.ShaderMaterial({uniforms:this.u,transparent:true,depthWrite:false,depthTest:false,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,
       // aM: rotation, puff variant, heat, stretch
@@ -36,7 +38,7 @@ export class FX{
       vec2 up=vec2(vR.y,vR.x);float am=.45*(x.r+y.r+x.g+y.g+x.b+y.b)/6.+.55*(up.x*up.x*(up.x>0.?x.r:y.r)+up.y*up.y*(up.y>0.?x.g:y.g));
       c=vC.rgb*(uAmb*(.42+1.05*am)+uSunC*(l*1.12+.04)+vL*(.35+.65*y.b));float h=vM.x*(.3+(1.-y.b)*.55+y.a*.75)*(1.12-r2*.62);c+=heat(h);}
       float f=1.-exp(-vD*vD*uFd*uFd);c=mix(c,uFog,f*step(vM.x,.05));gl_FragColor=vec4(c*a,a*(1.-clamp(vM.x*.75,0.,.92)));}`}));
-    this.mesh.frustumCulled=false;this.mesh.renderOrder=10;g.instanceCount=0;this.layer=new THREE.Scene();this.layer.add(this.mesh);this.g=g;
+    this.mesh.frustumCulled=false;this.mesh.renderOrder=10;g.instanceCount=0;this.layer=new THREE.Scene();this.layer.add(this.mesh);this.g=g;this.fine=new THREE.Mesh(gf,this.mesh.material);this.fine.frustumCulled=false;this.layer.add(this.fine);
     this.lights=[0,1,2].map(()=>{const l=new THREE.PointLight(0xffa04a,0,60,1.7);scene.add(l);l.k=0;return l;});this.li=0;this.soil=[.3,.24,.17];this.dustC=[.55,.5,.43];this.wind=0;}
   setup(m,sky){const u=this.u;u.uSun.value.copy(sky.dir);u.uSunC.value.set(m.sky.sun).multiplyScalar(m.sky.power*.3);u.uAmb.value.set(m.sky.c2).multiplyScalar(.5*m.sky.amb);u.uFog.value.set(m.sky.fog||m.sky.hor);u.uFd.value=m.sky.haze;this.soil=new THREE.Color(m.ground.uD1).multiplyScalar(1.3).toArray();this.dustC=new THREE.Color(m.ground.uD2).lerp(new THREE.Color(.5,.5,.5),.45).toArray();this.p.length=0;this.waves.length=0;this.later.length=0;this.lights.forEach(l=>{l.intensity=0;l.k=0;});}
   // Past most of the budget, plain smoke is skipped first so fire, sparks and debris still show.
@@ -69,15 +71,15 @@ export class FX{
     if(low){for(let i=0;i<16;i++){const a=i/16*6.28,v=rand(8,15)*Math.sqrt(s);this.add({x,y:g+.5,z,vx:Math.cos(a)*v,vy:rand(.4,1.6),vz:Math.sin(a)*v*.8,life:rand(1,2.3),s0:R*.22,s1:R*.7,c:[...this.dustC].map(v=>v*.85),a:.42,drag:2.6,w:.7});}
       for(let i=0;i<20+R*5;i++){const a=rand(6.28),e=rand(.75,1.45),v=rand(7,20)*Math.sqrt(s);this.add({x,y:y+.3,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,life:rand(1,2.3),s0:rand(.08,.34)*Math.sqrt(s),c:this.soil,a:1,g:16,drag:.15,vr:rand(-9,9),clod:1});}
       for(let i=0;i<7;i++){const v=rand(6,14)*Math.sqrt(s);this.add({x:x+rand(-1,1),y,z,vx:rand(-3,3),vy:v,vz:rand(-1,1),life:rand(.9,1.8),s0:R*.2,s1:R*.55,c:this.soil,a:.8,g:9,drag:1.2,w:.3});}}}
-  update(dt,cam){const P=this.p,a=this.aP.array,c=this.aC.array,m=this.aM.array,v=this.aV.array;let n=0;
+  update(dt,cam){const P=this.p,A=this.sets.map(s=>s.map(t=>t.array)),cnt=[0,0];let n=0;
     for(let i=0;i<P.length;i++){const p=P[i];p.t+=dt;if(p.t>=p.life)continue;const k=p.t/p.life,d=Math.exp(-p.drag*dt);p.vx*=d;p.vy=p.vy*d-p.g*dt;p.vz*=d;if(p.w)p.vx+=this.wind*p.w*dt*1.4;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.r+=p.vr*dt;
       if(p.clod&&p.vy<0&&p.y<this.ter.at(p.x,p.z)){p.vy=0;p.vx=p.vz=0;p.vr=0;p.g=0;}
-      P[n]=p;const e=1-(1-k)*(1-k);a[n*4]=p.x;a[n*4+1]=p.y;a[n*4+2]=p.z;a[n*4+3]=lerp(p.s0,p.s1,e);c[n*4]=p.c[0];c[n*4+1]=p.c[1];c[n*4+2]=p.c[2];
-      c[n*4+3]=p.a*(p.str||p.clod?1-k*k*k:Math.min(1,k*9+.25)*Math.pow(1-k,.85));m[n*4]=p.r;m[n*4+1]=p.k;m[n*4+2]=p.heat*(p.cool?Math.max(0,1-k*1.6):1-k*k);m[n*4+3]=p.str;v[n*3]=p.vx;v[n*3+1]=p.vy;v[n*3+2]=p.vz;n++;if(p.trail&&Math.random()<dt*16)this.pend.push({x:p.x,y:p.y,z:p.z,vx:0,vy:.6,vz:0,life:rand(.7,1.3),s0:.25,s1:.9,c:[.12,.11,.1],a:.32,drag:1,w:.6});}
+      P[n++]=p;const e=1-(1-k)*(1-k),S=p.str||p.clod?1:0,[a,c,m,v]=A[S],n2=cnt[S]++;a[n2*4]=p.x;a[n2*4+1]=p.y;a[n2*4+2]=p.z;a[n2*4+3]=lerp(p.s0,p.s1,e);c[n2*4]=p.c[0];c[n2*4+1]=p.c[1];c[n2*4+2]=p.c[2];
+      c[n2*4+3]=p.a*(p.str||p.clod?1-k*k*k:Math.min(1,k*9+.25)*Math.pow(1-k,.85));m[n2*4]=p.r;m[n2*4+1]=p.k;m[n2*4+2]=p.heat*(p.cool?Math.max(0,1-k*1.6):1-k*k);m[n2*4+3]=p.str;v[n2*3]=p.vx;v[n2*3+1]=p.vy;v[n2*3+2]=p.vz;if(p.trail&&Math.random()<dt*16)this.pend.push({x:p.x,y:p.y,z:p.z,vx:0,vy:.6,vz:0,life:rand(.7,1.3),s0:.25,s1:.9,c:[.12,.11,.1],a:.32,drag:1,w:.6});}
     P.length=n;if(this.pend.length){for(const q of this.pend)this.add(q);this.pend.length=0;}
     for(const q of this.later)q.t-=dt;for(const q of this.later.filter(q=>q.t<=0))q.f();this.later=this.later.filter(q=>q.t>0);
     for(const w of this.waves)w.t+=dt;this.waves=this.waves.filter(w=>w.t<.85);
-    this.g.instanceCount=n;for(const[t,s]of[[this.aP,4],[this.aC,4],[this.aM,4],[this.aV,3]]){t.clearUpdateRanges();t.addUpdateRange(0,n*s);t.needsUpdate=true;}
+    this.g.instanceCount=cnt[0];this.gf.instanceCount=cnt[1];this.sets.forEach((B,i)=>{if(cnt[i])for(const t of B){t.clearUpdateRanges();t.addUpdateRange(0,cnt[i]*t.itemSize);t.needsUpdate=true;}});
     for(const l of this.lights){l.k*=Math.exp(-dt*8);l.intensity=l.k>1?l.k:0;}
     this.lights.forEach((l,i)=>{this.u.uLP.value[i].copy(l.position);this.u.uLC.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity);});}
 }
