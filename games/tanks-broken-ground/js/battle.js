@@ -1,0 +1,163 @@
+// Version 3 on top of the chase game: friendly tanks that follow you and fight, a trail of checkpoints
+// to each goal, and air raids from both sides. Everything here works in the side view as well.
+import * as THREE from 'three';
+import {clamp,damp,rand,pick,save} from './core.js';
+import {Chase,wrap} from './chase.js';
+import {E} from './game.js';
+import * as V from './vehicles.js';
+import {G} from './weapons.js';
+const PI=Math.PI;
+// Checkpoints on the road to each goal: x, z (behind-tank view), name. On maps without a set goal the last one finishes the mission.
+// They come from the `route` list of each battle in maps.js.
+
+const CALL=['Bravo','Charlie','Delta','Echo','Foxtrot','Golf'];
+const GREEN='#7dffb0',TEAL='#6fe3ff';
+const glass=new THREE.MeshStandardMaterial({color:0x0e1a20,roughness:.08,metalness:.4}),dark=new THREE.MeshStandardMaterial({color:0x22221f,roughness:.5,metalness:.7});
+const hot=new THREE.MeshBasicMaterial({color:new THREE.Color(0xff8a3a).multiplyScalar(3)});
+// A twin-engine bomber, built along +x like the tanks.
+function plane(friend){const g=new THREE.Group(),P=friend?V.paint(0x5e6a4f,0x39422f,.55,0x4a4a3a,.55):V.paint(0x4b5157,0x2a2e33,.5,0x333333,.5),add=(geo,m=P)=>{const o=new THREE.Mesh(geo,m);o.castShadow=true;g.add(o);return o;};
+  add(new THREE.CylinderGeometry(.62,.5,9.4,14).rotateZ(-PI/2));add(new THREE.ConeGeometry(.62,1.9,14).rotateZ(-PI/2).translate(5.6,0,0));add(new THREE.CylinderGeometry(.5,.14,2.6,12).rotateZ(-PI/2).translate(-6,.05,0));
+  add(new THREE.SphereGeometry(.55,14,10).scale(1.9,.7,.75).translate(3.2,.42,0),glass);
+  const wing=s=>{const sh=new THREE.Shape([[1.5,0],[-.9,0],[-1.9,6.3*s],[-.6,6.4*s]].map(p=>new THREE.Vector2(...p)));return new THREE.ExtrudeGeometry(sh,{depth:.16,bevelEnabled:false}).rotateX(PI/2).translate(.3,.0,0);};
+  add(wing(1));add(wing(-1));
+  add(new THREE.BoxGeometry(1.7,.1,4.4).translate(-6.2,.2,0));add(new THREE.BoxGeometry(1.8,1.9,.14).translate(-6.3,1,0).rotateZ(0));
+  for(const s of[-1,1]){add(new THREE.CylinderGeometry(.36,.42,2.9,12).rotateZ(-PI/2).translate(.7,-.3,s*2.5));add(new THREE.CylinderGeometry(.24,.24,.3,10).rotateZ(-PI/2).translate(2.2,-.3,s*2.5),dark);
+    const e=add(new THREE.CircleGeometry(.26,10).rotateY(-PI/2).translate(-.78,-.3,s*2.5),hot);e.castShadow=false;}
+  // markings: pale roundels on friends, a red tail band on raiders
+  const mk=new THREE.MeshStandardMaterial({color:friend?0xe8eadf:0xb8261a,roughness:.6});if(friend)for(const s of[-1,1])add(new THREE.CylinderGeometry(.55,.55,.04,16).translate(-.7,.03,s*4.3),mk);else add(new THREE.BoxGeometry(.5,1.92,.17).translate(-6.4,1,0),mk);
+  g.scale.setScalar(1.35);g.userData.fx=true;return g;}
+// A column of light, a pole and a flag that waves.
+const beamGeo=new THREE.CylinderGeometry(1,1.7,80,28,1,true).translate(0,40,0);
+function beacon(){const g=new THREE.Group();g.userData.fx=true;
+  const m=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false,uniforms:{c:{value:new THREE.Color(GREEN)},a:{value:1},t:{value:0}},
+    vertexShader:'varying float h;varying float f;void main(){h=position.y/80.;vec3 n=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);f=abs(dot(n,normalize(-mv.xyz)));gl_Position=projectionMatrix*mv;}',
+    fragmentShader:'uniform vec3 c;uniform float a,t;varying float h;varying float f;void main(){float k=pow(clamp(1.-h,0.,1.),2.6)*(.12+.88*f*f)*(.8+.2*sin(h*40.-t*5.));gl_FragColor=vec4(c*k*a*(1.6-h),1.);}'});
+  const beam=new THREE.Mesh(beamGeo,m);beam.renderOrder=11;beam.frustumCulled=false;g.add(beam);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,7.5,8).translate(0,3.75,0),dark);pole.castShadow=true;g.add(pole);
+  const fg=new THREE.PlaneGeometry(2.4,1.4,12,1).translate(1.2,6.6,0),fm=new THREE.MeshStandardMaterial({color:0xd8dccb,roughness:.8,side:THREE.DoubleSide,emissive:new THREE.Color(GREEN),emissiveIntensity:.35});
+  const flag=new THREE.Mesh(fg,fm);flag.castShadow=true;g.add(flag);g.beam=beam;g.flag=flag;g.base=fg.attributes.position.array.slice();return g;}
+export class Battle extends Chase{
+  reset(){super.reset();this.raids=[];this.cps=[];this.cpI=0;this.allyN=0;}
+  load(m){super.load(m);this.raids=[];this.cps=[];}
+  begin(m,endless){super.begin(m,endless);this.mgOn=false;this.mgHint=false;this.zoomK=0;this.skyK=0;this.allyN=0;this.lastHelp=0;this.helpMsg=null;this.clearT=0;this.nudged=false;this.player.base=this.player.speed;this.raids=[];this.raidT=rand(70,90)*(save.level===0?1.4:1);this.helpT=rand(60,85);
+    this.raider={foe:true,type:'raid',x:0,y:0,z:0,ht:0};
+    const p=this.player;this.ally(p.x-10,this.flat?0:p.z+7);
+    this.route(m);}
+  get allies(){return this.units.filter(u=>u.ally&&!u.dead);}
+  // ---- friendly tanks ----
+  ally(x,z){const i=this.allyN++,name=CALL[i%CALL.length];if(!this.flat)[x,z]=this.spot(clamp(x,8,240),clamp(z,this.zone[0]+5,this.zone[1]-4));
+    const v=V.afv(V.paint(...this.map.me.paint,.6,this.dirt()),this.map.me.kind,1,this.map.me.mark),u=this.make('ally',x,v,{hp:save.level===2?150:180,speed:9.6,name,high:60},this.flat?0:z);
+    u.ally=true;u.crush=d=>this.hurt(u,d*.2,null,true);u.slot=i;u.base=9.6;u.h=0;u.face=1;u.cool=rand(2,4);u.tt=0;u.mgT=0;this.pose(u,0);return u;}
+  // Enemies go after you first, but a friendly tank close by is fair game.
+  aimAt(u){const p=this.player;if(!p||p.dead)return p;if(u.tg&&!u.tg.dead&&this.time<u.tgT)return u.tg;let b=p,bd=Math.hypot(p.x-u.x,this.flat?0:p.z-u.z);
+    if(u.type!=='boss')for(const a of this.units)if(a.ally&&!a.dead){const d=Math.hypot(a.x-u.x,this.flat?0:a.z-u.z)*1.3;if(d<bd){bd=d;b=a;}}u.tg=b;u.tgT=this.time+rand(2,3.5);return b;}
+  allyThink(u,dt){const p=this.player;u.cool-=dt;u.mgT-=dt;
+    if((u.tt-=dt)<=0){u.tt=1.1;let b=null,bd=72;for(const f of this.units)if(f.foe&&!f.dead){const d=Math.hypot(f.x-u.x,this.flat?(f.y-u.y)*.5:f.z-u.z)+(f.air?6:0);if(d<bd){bd=d;b=f;}}u.tgt=b;}
+    const t=u.tgt&&!u.tgt.dead&&this.units.includes(u.tgt)?u.tgt:null,td=t?Math.hypot(t.x-u.x,this.flat?0:t.z-u.z):1e9;
+    if(this.flat)this.allyFlat(u,dt,p,t,td);else this.ally3(u,dt,p,t,td);
+    if(u.dead)return;
+    // Close-in machine gun against buggies, drones and anything that strays too near
+    if(t&&td<24&&u.mgT<=0){this.mg(u,t,td,(t.type==='drone'||t.type==='buggy'?1.4:.4));u.mgT=.13;}
+    this.pose(u,dt);}
+  ally3(u,dt,p,t,td){const c=Math.cos(p.h),s=Math.sin(p.h),sl=[[-10,7.5],[-10,-7.5],[-17,0]][u.slot%3];let gx=p.x+c*sl[0]-s*sl[1],gz=p.z+s*sl[0]+c*sl[1];const dp=Math.hypot(p.x-u.x,p.z-u.z);
+    // Too far behind and out of sight: catch up off camera.
+    if(dp>115){const[x,z]=this.spot(clamp(p.x-c*24,8,240),clamp(p.z-s*24,this.zone[0]+5,this.zone[1]-4));u.x=x;u.z=z;u.y=this.world.floor(x,60,z);u.vx=u.vz=0;}
+    if(t&&td<48&&dp<38){if(td<15){gx=u.x-(t.x-u.x)/td*8;gz=u.z-(t.z-u.z)/td*8;}else{gx=(gx+u.x*2)/3;gz=(gz+u.z*2)/3;}}
+    const dx=gx-u.x,dz=gz-u.z,d=Math.hypot(dx,dz);let want=0,head;u.speed=u.base*(dp>30?1.4:1)*(1+.08*save.up.engine);
+    if(d>3.5){head=this.steer(u,Math.atan2(dz,dx),dt);const off=Math.abs(wrap(head-u.h));want=clamp(d/10,.35,1)*(off>1.2?.2:1);
+      if(off>2.3&&d<14){want=-.6;head=u.h;}// back up rather than turning on the spot
+      for(const q of this.units)if(q!==u&&!q.air&&!q.dead){const a=q.x-u.x,b=q.z-u.z;if(Math.hypot(a,b)<u.hl+q.hl+1.5&&Math.cos(wrap(Math.atan2(b,a)-u.h))>.6){want*=.25;break;}}}
+    this.drive(u,want,dt,want>0?head:undefined);if(u.dead)return;
+    if(t){const lead=td/42,A={x:t.x+(t.vx||0)*lead,y:t.y+(t.air?.4:t.ht*.45),z:t.z+(t.vz||0)*lead},to=Math.atan2(A.z-u.z,A.x-u.x),dh=A.y-u.y-2.3,deg=Math.atan2(dh,td)*57.3+7+td*.1,el=deg*PI/180;
+      u.ax=damp(u.ax,Math.cos(to)*Math.cos(el),5,dt);u.az=damp(u.az,Math.sin(to)*Math.cos(el),5,dt);u.ay=damp(u.ay,Math.sin(el),5,dt);
+      if(td<64&&u.cool<=0&&u.ty!==undefined&&Math.abs(wrap(to-u.ty))<.18){const e=rand(-1.4,1.4)*(1+td/45),a=this.lob3(u,{x:A.x+e,y:A.y,z:A.z+rand(-1.4,1.4)},deg,E.ally);
+        if(a){this.shoot(u,E.ally,a.mx,a.my,a.ax*a.v,a.ay*a.v,a.mz,a.az*a.v);this.fx.muzzle(a.mx,a.my,a.ax,a.ay,.8,a.mz,a.az,.5);this.sfx.shot(u.x,.5,u.z);u.recoil=1;u.cool=rand(3.4,5)*(save.level===0?.85:1);}else u.cool=.5;}}
+    else{u.ax=damp(u.ax,Math.cos(u.h)*.97,2,dt);u.az=damp(u.az,Math.sin(u.h)*.97,2,dt);u.ay=damp(u.ay,.12,2,dt);}}
+  allyFlat(u,dt,p,t,td){const gx=p.x-(9+u.slot*7)*p.face;let want=Math.abs(gx-u.x)>3?Math.sign(gx-u.x):0;u.speed=u.base*(Math.abs(p.x-u.x)>30?1.4:1);
+    if(t&&td<32&&Math.sign(want)===Math.sign(t.x-u.x))want=0;if(Math.abs(p.x-u.x)>120){u.x=p.x-30*p.face;u.y=this.world.floor(u.x,60);}
+    this.drive(u,want,dt);if(u.dead)return;u.face=t?Math.sign(t.x-u.x)||1:want||u.face;
+    if(t&&td<80&&u.cool<=0){const a=this.lob(u,t.x+(t.vx||0)*.8+rand(-2,2),t.y+1,rand(26,40),E.ally);if(a){u.ax=a.ax;u.ay=a.ay;this.shoot(u,E.ally,a.mx,a.my,a.ax*a.v,a.ay*a.v);this.fx.muzzle(a.mx,a.my,a.ax,a.ay,.8);this.sfx.shot(u.x,.5);u.recoil=1;u.cool=rand(3.6,5.2);}else u.cool=.6;}
+    else if(t){u.ax=damp(u.ax,u.face*.8,3,dt);u.ay=damp(u.ay,.55,3,dt);}}
+  kill(u,o){const ally=u.ally&&!u.dead;super.kill(u,o);if(ally&&this.state==='play'){this.ui.toast(u.name+' is down');this.sfx.radio();}}
+  // ---- checkpoints ----
+  route(m){this.cps=[];this.cpI=0;if(this.endless)return;for(const[x,z0,name]of m.route||[]){let z=this.flat?0:z0;if(!this.flat)for(let k=0;k<8&&this.world.hit(x,this.ter.at(x,z)+1.5,z);k++)z+=2.5;
+      const y=Math.max(this.ter.at(x,z),this.map.water?.y??-99),b=beacon();b.position.set(x,y,z);this.scene.add(b);this.cps.push({x,z,y,name,b,done:false});}}
+  routeDone(){return!this.cps?.length||this.cpI>=this.cps.length;}
+  get cp(){return this.cps?.[this.cpI]||null;}
+  reach(c){const p=this.player,i=this.cpI;c.done=true;this.cpI++;const last=this.cpI>=this.cps.length;
+    const heal=Math.min(30,p.max-p.hp);p.hp+=heal;this.ammo=this.ammo.map((a,j)=>j>5?Math.min(a+1,99):j>0?a+2:a);this.earn(25);this.ui.rack();
+    for(const a of this.allies)a.hp=Math.min(a.max,a.hp+50);
+    let extra='';if(this.allies.length<1){const a=this.ally(c.x-16,c.z+rand(-6,6));extra=` ${a.name} joins you.`;this.sfx.reinforce();}
+    this.ui.toast(`Checkpoint: ${c.name}.${heal>1?' Armor +'+Math.round(heal)+'.':''}${extra}`);this.say(c,9,'Checkpoint','#9dffc0',1.35);this.sfx.checkpoint();
+    for(let k=0;k<26;k++)this.fx.add({x:c.x+rand(-1,1),y:c.y+rand(0,2),z:c.z+rand(-1,1),vx:rand(-3,3),vy:rand(6,15),vz:rand(-3,3),life:rand(.8,1.6),s0:.18,s1:.05,c:[.3,1,.55],a:1,heat:.2,g:9,drag:.5,str:1.2});
+    const n=this.cps[this.cpI];
+    // Enemies dig in at the next checkpoint
+    // moving up brings the next fight sooner, so you are never left waiting
+    if(this.units.filter(u=>u.foe&&u.speed&&!u.dead).length<=1)this.waveT=Math.min(this.waveT,4);
+    if(n&&this.map.goal!=='defend'){const k=save.level,types=['buggy','tank','buggy','tank','mortar'];for(let j=0;j<k;j++)this.foe(types[(i+j)%types.length],n.x+12+j*6,0,this.flat?0:n.z+rand(-6,6));}
+    if(i>=1){this.helpT=Math.min(this.helpT,2.2);this.helpMsg='Allied bombers are hitting the road ahead';}
+    if(last&&!this.map.goal)this.ui.toast(`${c.name} taken. Finish off what is left.`);}
+  objective(){const base=super.objective(),c=this.cp;if(!c||this.endless||this.state==='menu'||!this.player)return base;const p=this.player,d=Math.round(this.flat?Math.abs(c.x-p.x):Math.hypot(c.x-p.x,c.z-p.z));
+    return[`Checkpoint ${this.cpI+1} of ${this.cps.length}: ${c.name}, ${d} m`,this.cpI/this.cps.length,base[0]];}
+  // ---- air raids ----
+  // Densest group of enemies, for allied bombers.
+  cluster(){let b=null,bs=0;const p=this.player;for(const u of this.units)if(u.foe&&!u.dead&&u.type!=='drone'&&Math.hypot(u.x-p.x,this.flat?0:u.z-p.z)>24){let s=0;for(const q of this.units)if(q.foe&&!q.dead&&Math.hypot(q.x-u.x,this.flat?0:q.z-u.z)<16)s+=q.type==='boss'?4:q.air?.5:1;if(s>bs){bs=s;b=u;}}return b;}
+  call(side,t,msg){t=t||(side==='ally'?this.cluster():this.player);if(!t)return false;this.raid(side,t.x,this.flat?0:t.z,msg);return true;}
+  strike(){if(this.charge<1||this.state!=='play')return;const t=this.strikeAt();if(!t)return;this.charge=0;this.say(t,8,'Air strike inbound','#fff',1.2);this.raid('ally',t.x,this.flat?0:t.z,'Bombers on your mark');}
+  raid(side,tx,tz,msg){const foe=side==='foe',flat=this.flat,a=flat?(Math.random()<.5?0:PI):rand(0,PI*2),dx=Math.cos(a),dz=flat?0:Math.sin(a),px=-dz,pz=dx;
+    const n=foe?2:3,nb=6,sp=foe?7.5:6.5,h=foe?40:42,y=Math.max(this.ter.at(tx,tz),this.map.water?.y??-99)+h,v=foe?46:50,tf=Math.sqrt(2*h/G),S0=-(v*tf+170);
+    const r={side,foe,x:tx,z:tz,dx,dz,px,pz,y,v,S:S0,tf,planes:[],drops:[],heard:false,owner:foe?this.raider:this.player};
+    for(let i=0;i<n;i++){const k=i-(n-1)/2,lo=flat?0:k*15,bo=flat?-i*30:-Math.abs(k)*12,g=plane(!foe);this.scene.add(g);r.planes.push({g,lo,bo,hp:foe?40:30,max:foe?40:30,dead:false,vy:0,y,x:0,z:0,spin:rand(-1,1)});
+      for(let j=0;j<nb;j++){const s=(j-(nb-1)/2)*sp+(flat?k*sp*.5:0),ix=tx+dx*s+px*lo,iz=tz+dz*s+pz*lo;
+        // allied crews hold their bombs over friendly tanks
+        if(!foe&&this.units.some(u=>!u.foe&&!u.dead&&Math.hypot(u.x-ix,flat?0:u.z-iz)<12))continue;r.drops.push({pl:i,at:s-v*tf-bo,x:ix,z:iz,done:false});
+        if(foe){const T=(s-v*tf-bo-S0)/v+tf;this.marks.push({x:ix,y:this.ter.at(ix,iz),z:iz,l:T,T,R:E.raid.R});}}}
+    this.raids.push(r);
+    if(foe){this.sfx.siren();this.ui.toast(msg||'Air raid. Bombers inbound, get clear of the red rings.');}else{this.sfx.radio();if(msg)this.ui.toast(msg);}
+    return r;}
+  raidStep(r,dt){r.S+=r.v*dt;const p=this.player,L=this.sfx;
+    for(const q of r.planes){if(q.dead){q.vy-=G*dt;q.x+=r.dx*r.v*.8*dt;q.z+=r.dz*r.v*.8*dt;q.y+=q.vy*dt;q.g.position.set(q.x,q.y,q.z);q.g.rotation.z-=dt*.5;q.g.rotation.x+=q.spin*dt*2;if(Math.random()<dt*40)this.fx.flame(q.x,q.y,q.z,1.6);
+        if(q.y<this.ter.at(q.x,q.z)+.5&&!q.gone){q.gone=true;this.scene.remove(q.g);this.explode(q.x,this.ter.at(q.x,q.z),q.z,{R:5,depth:2,dmg:50},this.player);}continue;}
+      const s=r.S+q.bo;q.x=r.x+r.dx*s+r.px*q.lo;q.z=r.z+r.dz*s+r.pz*q.lo;q.y=r.y+Math.sin(this.time*1.3+q.lo)*.4;q.g.position.set(q.x,q.y,q.z);q.g.rotation.set(Math.sin(this.time*.9+q.bo)*.06,-Math.atan2(r.dz,r.dx),0);
+      if(Math.random()<dt*9){const bx=q.x-r.dx*8.5,bz=q.z-r.dz*8.5;for(const e of[-1,1])this.fx.add({x:bx+r.px*e*3.4,y:q.y-.35,z:bz+r.pz*e*3.4,vx:0,vy:0,vz:0,life:1.6,s0:.3,s1:1.4,c:[.85,.85,.85],a:.16,drag:.6,w:.3});}
+      // Your roof gun and shells can bring a raider down.
+      if(r.foe&&p&&!p.dead){const d=Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);if(d<46&&Math.random()<dt*10){this.tracers.push({x0:p.x-.4,y0:p.y+3.3,z0:p.z,x1:q.x+rand(-1,1),y1:q.y,z1:q.z+rand(-1,1),l:0});this.sfx.mg(p.x,p.z);q.hp-=1.5*(1+.3*save.up.roof);}
+        for(const sh of this.shots)if(sh.o&&!sh.o.foe&&Math.hypot(sh.x-q.x,sh.y-q.y,sh.z-q.z)<4.5){q.hp=0;break;}
+        // friendly tanks join in
+        for(const a of this.units)if(a.ally&&!a.dead&&Math.hypot(q.x-a.x,q.y-a.y,q.z-a.z)<50&&Math.random()<dt*6){this.tracers.push({x0:a.x,y0:a.y+2.6,z0:a.z,x1:q.x+rand(-1,1),y1:q.y,z1:q.z,l:0});q.hp-=1.2;}
+        if(q.hp<=0){q.dead=true;q.vy=-2;this.fx.explosion(q.x,q.y,q.z,3.6);this.sfx.boom(q.x,4,q.z);this.earn(40);this.say({x:q.x,y:q.y,z:q.z},2,'Bomber down +'+Math.round(40*this.lv.pay),'#ffcf9f',1.3);}}
+      // Enemy guns put up flak against allied bombers
+      if(!r.foe){let n=0;for(const u of this.units)if(u.foe&&!u.dead&&u.type!=='drone'&&Math.hypot(u.x-q.x,this.flat?0:u.z-q.z)<85)n++;if(n&&Math.random()<dt*Math.min(6,n*1.6)){const fx=q.x+rand(-7,7),fy=q.y+rand(-3,4),fz=q.z+rand(-7,7);this.fx.add({x:fx,y:fy,z:fz,vx:0,vy:.4,vz:0,life:1.6,s0:1.2,s1:2.6,c:[.08,.075,.07],a:.7,drag:1,w:.5});this.fx.add({x:fx,y:fy,z:fz,vx:0,vy:0,vz:0,life:.12,s0:1.4,s1:.4,c:[.3,.15,.05],a:1,heat:1.6});if(this.sfx.gate('flak',90))this.sfx.noise(1800,200,.25,.18,'lowpass',.7,0,this.sfx.place(fx,fz));q.hp-=1.8;}
+        if(q.hp<=0){q.dead=true;q.vy=-2;this.fx.explosion(q.x,q.y,q.z,3.6);this.sfx.boom(q.x,4,q.z);this.say({x:q.x,y:q.y,z:q.z},2,'Allied bomber hit','#9fd8ff',1.2);this.sfx.radio();}}}
+    for(const d of r.drops){const q=r.planes[d.pl];if(d.done||q.dead||r.S<d.at)continue;d.done=true;const y=q.y-.8;this.shoot(r.owner,E.raid,q.x,y,r.dx*r.v,0,q.z,r.dz*r.v);if(r.foe&&p&&Math.hypot(d.x-p.x,d.z-p.z)<30)L.whistle(d.x,d.z,r.tf);}
+    // the roar peaks as they pass the listener
+    if(!r.heard){const lx=L.x-r.x,lz=(L.z||0)-r.z,pr=lx*r.dx+lz*r.dz;if(r.S>pr-r.v*2.2){r.heard=true;const a=pr-r.v*2.2,b=pr+r.v*2.2;L.jet(r.x+r.dx*a,r.z+r.dz*a,r.x+r.dx*b,r.z+r.dz*b,4.4);}}
+    if(r.S>240){for(const q of r.planes)if(!q.dead)this.scene.remove(q.g);return r.planes.some(q=>q.dead&&!q.gone);}return true;}
+  // ---- your machine gun: hold G or the MG button ----
+  gun(dt){const p=this.player;if(!this.mgOn||!p||p.dead||this.state!=='play')return;this.mgUsed=true;if((this.mgT2=(this.mgT2||0)-dt)>0)return;this.mgT2=.075;const R=75,d=u=>Math.hypot(u.x-p.x,(u.y-p.y)*.6,this.flat?0:u.z-p.z);
+    let t=null,bd=R;const lock=!this.flat&&this.ctl?.lock;if(lock&&!lock.pier&&!lock.dead&&d(lock)<R)t=lock;else for(const u of this.units)if(u.foe&&!u.dead){const k=d(u)-(u.air?25:0);if(k<bd){bd=k;t=u;}}
+    if(t){this.mg(p,t,d(t),(t.type==='drone'||t.type==='buggy'?2.6:t.air?1.6:.7)*(1+.3*save.up.roof));return;}
+    for(const r of this.raids)if(r.foe)for(const q of r.planes)if(!q.dead&&Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z)<90){this.tracers.push({x0:p.x-.4,y0:p.y+3.3,z0:p.z,x1:q.x+rand(-1.5,1.5),y1:q.y+rand(-1,1),z1:q.z+rand(-1.5,1.5),l:0});this.sfx.mg(p.x,p.z);q.hp-=.55*(1+.3*save.up.roof);return;}
+    // nothing in range: spray where the gun points so you can see it working
+    const A=this.flat?{x:p.x+Math.cos(this.ang)*40,y:p.y+3+Math.sin(this.ang)*40,z:0}:this.sol?.A;if(A){this.tracers.push({x0:p.x-.4,y0:p.y+3.3,z0:p.z,x1:A.x+rand(-1,1),y1:A.y+rand(0,1.5),z1:A.z+rand(-1,1),l:0});this.sfx.mg(p.x,p.z);}}
+  // ---- camera: pull back when the fight spreads out, and further for flyovers ----
+  zoom(dt){const p=this.player;if(!p)return;let s=0;for(const u of this.units)if(u.foe&&!u.dead){const d=Math.hypot(u.x-p.x,this.flat?0:u.z-p.z);if(d<85)s=Math.max(s,d);}
+    let sky=0;for(const r of this.raids||[])for(const q of r.planes)if(!q.dead&&Math.hypot(q.x-p.x,this.flat?0:q.z-p.z)<230)sky=1;
+    const want=Math.max(clamp((s-24)/52)*.75,sky);this.zoomK=damp(this.zoomK||0,save.cockpit?0:want,want>(this.zoomK||0)?1.6:.8,dt);this.skyK=damp(this.skyK||0,sky,1.4,dt);}
+  // ---- frame ----
+  step(dt){super.step(dt);const p=this.player;this.gun(dt);this.zoom(dt);
+    if(this.state==='play'&&p&&!p.dead&&!this.mgUsed&&!this.mgHint&&this.units.some(u=>u.type==='drone'&&!u.dead&&Math.hypot(u.x-p.x,this.flat?0:u.z-p.z)<45)){this.mgHint=true;this.ui.hint?.('mg');}
+    if(this.state==='play'&&p){for(const u of[...this.units])if(u.ally&&!u.dead)this.allyThink(u,dt);
+      const c=this.cp;if(c&&!p.dead&&(this.flat?Math.abs(p.x-c.x)<5:Math.hypot(p.x-c.x,p.z-c.z)<9))this.reach(c);
+      const live=this.units.filter(u=>u.foe&&!u.dead).length,on=this.endless?this.waveI>=2:this.t>60&&(this.cpI>0||!this.cps.length);
+      if(on&&(this.raidT-=dt)<=0){this.raidT=rand(95,130)*(save.level===0?1.3:save.level===2?.8:1);this.call('foe');}
+      // Help you move along: a faster road march when nothing is close, and a nudge once the area is clear.
+      const near=this.units.some(u=>u.foe&&!u.dead&&Math.hypot(u.x-p.x,this.flat?0:u.z-p.z)<55);p.speed=(p.base||p.speed)*(near?1:1.3);
+      const mob=this.units.some(u=>u.foe&&u.speed&&!u.dead);const nc=this.cp;if(!mob&&nc&&!this.endless){if((this.clearT+=dt)>2.5&&!this.nudged){this.nudged=true;this.ui.toast(`Area clear. Move up to ${nc.name}.`);this.sfx.radio();}}else{this.clearT=0;if(mob)this.nudged=false;}
+      if((this.helpT-=dt)<=0){this.helpT=rand(70,100);if(live>=(this.helpMsg?2:3))this.call('ally',null,this.helpMsg||'Allied bombers inbound');this.helpMsg=null;}
+      if(this.endless&&this.waveI>(this.lastHelp||0)+3&&this.allies.length<1){this.lastHelp=this.waveI;const a=this.ally(p.x-14,this.flat?0:p.z+6);this.ui.toast(a.name+' joins you');this.sfx.reinforce();}}
+    if(this.state!=='menu')this.raids=this.raids.filter(r=>this.raidStep(r,dt));
+    // beacons: only the next checkpoint shines; the ones behind you keep a flag
+    for(const[i,c]of(this.cps||[]).entries()){const b=c.b,next=i===this.cpI;b.beam.visible=next||i===this.cpI+1;const u=b.beam.material.uniforms;u.t.value=this.time;u.a.value=next?1:.25;b.beam.scale.set(next?1:.6,next?1:.45,next?1:.6);
+      b.flag.material.emissive.set(c.done?'#000':GREEN);b.flag.material.color.set(c.done?0x55663f:0xd8dccb);const A=b.flag.geometry.attributes.position,o=b.base;for(let k=0;k<A.count;k++){const x=o[k*3]/2.4;A.array[k*3+2]=Math.sin(x*4-this.time*6+i)*.22*x;}A.needsUpdate=true;}}
+}
