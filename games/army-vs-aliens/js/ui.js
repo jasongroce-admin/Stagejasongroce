@@ -42,7 +42,7 @@ export class UI {
   // ---------- picking ----------
   pick(px, py) { const g = this.g, w = this.r.toWorld(px, py); let best = null, bd = 1e9;
     for (const e of g.ents) { if (e.gone && !e.stump || e.dead || e.inside0) continue; if (e.side === 'e' && e.cls === 'unit' && !g.map.seen('p', e.x, e.y)) continue; if (e.cls !== 'unit' && !g.map.explored('p', e.x + 0.5, e.y + 0.5) && e.side !== 'p') continue;
-      if (e.cls === 'unit') { const h = e.air ? 1.6 : e.big ? 0.9 : 0.6, rr = e.big || e.air ? 0.9 : 0.5; const dx = w.x - e.x, dy = w.y - (e.y - h); const d = Math.hypot(dx, dy * 0.9); if (d < rr + 0.25 && d < bd) { bd = d; best = e; } }
+      if (e.cls === 'unit') { const h = e.air ? 1.3 : e.big ? 0.7 : 0.5, rr = e.big || e.air ? 0.9 : 0.5; const dx = w.x - e.x, dy = w.y - (e.y - h); const d = Math.hypot(dx, dy * 0.9); if (d < rr + 0.25 && d < bd) { bd = d; best = e; } }
       else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x && w.x < e.x + s && w.y >= e.y - (e.cls === 'bldg' ? 1.2 : 0.6) && w.y < e.y + s) { const d = 1.5 + (e.cls === 'node' ? 0.5 : 0); if (d < bd) { bd = d; best = e; } } } }
     return best; }
   down(e) { const p = this.P(e); this.snd.resume(); const g = this.g;

@@ -26,7 +26,7 @@ async function start() { show('loading'); $('loadBar').style.width = '0%'; const
   const art = await bakeAll(UNITS, BUILDINGS, sides, k => $('loadBar').style.width = Math.round(k * 100) + '%');
   const seed = 101 + st.level * 17 + (st.side === 'aliens' ? 5 : 0); const g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + st.diff - 1)) }, seed, diff: st.diff });
   show('hud'); const cv = $('view'); const size = () => ({ w: innerWidth, h: innerHeight - $('top').offsetHeight - $('panel').offsetHeight });
-  const r = new Renderer(cv, g, art); r.zoom = innerWidth > 1700 ? 3 : 2; r.resize(size().w, size().h);
+  const r = new Renderer(cv, g, art); r.zoom = innerWidth > 2400 ? 2 : 1; r.resize(size().w, size().h);
   const hall = g.bldgs('p').find(b => b.d.hall); r.center(hall ? hall.x + hall.d.size / 2 : g.map.pBase.x, hall ? hall.y + hall.d.size / 2 + 2 : g.map.pBase.y);
   const ui = new UI(g, r, art, { w: () => size().w, h: () => size().h, pause: () => pause(true) });
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; window.AVA = battle;

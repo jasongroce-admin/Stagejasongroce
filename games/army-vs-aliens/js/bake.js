@@ -5,34 +5,39 @@
 import * as THREE from 'three';
 import { TEAM } from './data.js';
 
-export const PPU = 32;      // pixels per tile (one world unit is one tile)
+export const PPU = 64;      // pixels per tile (one world unit is one tile)
 export const RISE = 0.8;    // how far up the screen one unit of height is drawn
-const INK = [22, 16, 26];
+const INK = [20, 16, 14];
+const SS = 3;        // render at 3x and average down: smooth shading inside, hard clean edges outside
+const ELEV = 40 * Math.PI / 180; // units are seen from a three-quarter angle so faces show
 
 let R = null, scene = null, cam = null, grad = null;
 function setup() {
   if (R) return;
   R = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true });
-  R.setPixelRatio(1); R.setClearColor(0x000000, 0);
+  R.setPixelRatio(1); R.setClearColor(0x000000, 0); R.outputColorSpace = THREE.SRGBColorSpace;
   scene = new THREE.Scene();
-  const sun = new THREE.DirectionalLight(0xffffff, 2.3); sun.position.set(-0.6, 1.2, 0.9); scene.add(sun);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.0));
-  const g = new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]);
-  grad = new THREE.DataTexture(g, 3, 1, THREE.RGBAFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true;
+  const key = new THREE.DirectionalLight(0xfff0dc, 3.0); key.position.set(-0.7, 1.3, 1.0); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xc8d8ff, 1.1); rim.position.set(0.8, 0.6, -1.0); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xdde6f0, 0x5a4a34, 1.15));
   cam = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
   cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
 }
-// view: look straight down, then shear so height rises up the screen
+// buildings: look straight down, then shear so height rises up the screen (the ground stays square)
 function setView(cx, cy, w, h) {
-  const V = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1); // world x->x, z->-y(screen down), y->depth
-  const S = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, -RISE, 1, 0, 0, 0, 0, 1); // z' = z - rise*y
-  cam.matrixWorldInverse.copy(V).multiply(S); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
+  const V = new THREE.Matrix4().set(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
+  const S2 = new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, 0, 0, 0, -RISE, 1, 0, 0, 0, 0, 1);
+  cam.matrixWorldInverse.copy(V).multiply(S2); cam.matrixWorld.copy(cam.matrixWorldInverse).invert();
   cam.left = cx - w / 2; cam.right = cx + w / 2; cam.top = -cy + h / 2; cam.bottom = -cy - h / 2; cam.near = -60; cam.far = 60; cam.updateProjectionMatrix();
 }
-
+// units: a real camera tilted down 40 degrees, so we see the front of a soldier, not just the top of his helmet
+function unitView(ax, ay, cw, ch) {
+  const m = new THREE.Matrix4().makeRotationX(-ELEV); cam.matrixWorld.copy(m); cam.matrixWorldInverse.copy(m).invert();
+  cam.left = -ax / PPU; cam.right = (cw - ax) / PPU; cam.top = ay / PPU; cam.bottom = -(ch - ay) / PPU; cam.near = -60; cam.far = 60; cam.updateProjectionMatrix();
+}
 // ---------- modelling kit ----------
 const mats = new Map();
-function mat(col) { const k = col >>> 0; if (!mats.has(k)) mats.set(k, new THREE.MeshToonMaterial({ color: k, gradientMap: grad })); return mats.get(k); }
+function mat(col) { const k = col >>> 0; if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({ color: k, roughness: 0.82, metalness: 0.05 })); return mats.get(k); }
 const glows = new Map();
 function glow(col) { if (!glows.has(col)) glows.set(col, new THREE.MeshBasicMaterial({ color: col })); return glows.get(col); }
 function add(p, geo, col, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, emissive = false) { const m = new THREE.Mesh(geo, emissive ? glow(col) : mat(col)); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); p.add(m); return m; }
@@ -43,69 +48,80 @@ const cone = (p, r, h, c, x, y, z, rx, ry, rz, seg = 8, e) => add(p, new THREE.C
 const piv = (p, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 
 // ---------- humans ----------
-const SKIN = [0xe8b890, 0xc8916a, 0x9a6a48, 0x6e4a32];
+// Modelled in metres with real proportions (head about 1/7.5 of the body), then scaled to the map.
+// Faces have eyes, brows, nose, mouth and ears, and helmets sit above the brow so the face shows.
+const SKIN = [0xe6b896, 0xc89270, 0x9c6a4a, 0x6a4430];
+const HAIR = [0x3a2a1a, 0x1a1410, 0x6a4a2a, 0x2a2420];
+const MS = 0.74; // world units per metre: a 1.8 m soldier stands about 1.26 tiles tall
+const cap = (p, r, len, c, x, y, z, rx = 0, ry = 0, rz = 0) => add(p, new THREE.CapsuleGeometry(r, len, 5, 12), c, x, y, z, rx, ry, rz);
+function limb(p, r1, r2, len, c) { const g = new THREE.CylinderGeometry(r1, r2, len, 12, 1); g.translate(0, -len / 2, 0); add(p, g, c); sph(p, r1, c, 0, 0, 0); sph(p, r2, c, 0, -len, 0); }
+function torsoGeo(sw, ww, d, h) { // a chest that tapers from the shoulders to the waist
+  const g = new THREE.CylinderGeometry(0.5, 0.42, h, 16, 4); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = Math.max(0, Math.min(1, p.getY(i) / h + 0.5)); const w = ww + (sw - ww) * Math.pow(y, 0.7); p.setX(i, p.getX(i) * w * 2); p.setZ(i, p.getZ(i) * d * 2 * (0.9 + 0.1 * y)); }
+  g.computeVertexNormals(); g.translate(0, h / 2, 0); return g; }
 function human(o) {
-  const root = new THREE.Group(), body = piv(root, 0, 0, 0), s = o.scale || 1;
-  const uni = o.uni, dark = o.dark ?? 0x2a2e24, skin = o.skin ?? SKIN[0];
+  const root = new THREE.Group(), body = piv(root), sc = (o.scale || 1);
+  const m = piv(body); m.scale.setScalar(MS * sc);
+  const uni = o.uni, dark = o.dark ?? 0x2a2a22, skin = o.skin ?? SKIN[0], boots = 0x2a221a, glove = o.glove ?? skin;
   const legs = [], arms = [];
-  for (const sd of [-1, 1]) {
-    const hip = piv(body, 0.085 * sd * s, 0.5 * s, 0); box(hip, 0.12 * s, 0.26 * s, 0.13 * s, o.pants ?? uni, 0, -0.13 * s, 0);
-    const knee = piv(hip, 0, -0.26 * s, 0); box(knee, 0.11 * s, 0.22 * s, 0.12 * s, o.pants ?? uni, 0, -0.1 * s, 0); box(knee, 0.13 * s, 0.07 * s, 0.2 * s, dark, 0, -0.22 * s, 0.03 * s);
-    legs.push({ hip, knee });
-  }
-  const torso = piv(body, 0, 0.5 * s, 0);
-  box(torso, 0.3 * s, 0.36 * s, 0.18 * s, uni, 0, 0.19 * s, 0);
-  if (o.vest) { box(torso, 0.32 * s, 0.26 * s, 0.21 * s, o.vest, 0, 0.21 * s, 0); box(torso, 0.08 * s, 0.07 * s, 0.04 * s, dark, -0.08 * s, 0.16 * s, 0.11 * s); box(torso, 0.08 * s, 0.07 * s, 0.04 * s, dark, 0.08 * s, 0.16 * s, 0.11 * s); }
-  box(torso, 0.32 * s, 0.05 * s, 0.2 * s, dark, 0, 0.03 * s, 0);
-  if (o.team) box(torso, 0.06 * s, 0.07 * s, 0.2 * s, o.team, -0.17 * s, 0.3 * s, 0); // team patch on the shoulder
-  const neck = piv(torso, 0, 0.4 * s, 0);
-  const head = piv(neck, 0, 0.1 * s, 0); sph(head, 0.115 * s, skin, 0, 0, 0.01 * s, 1, 1.05, 1);
-  box(head, 0.03 * s, 0.03 * s, 0.02 * s, 0x1a1010, -0.045 * s, 0.01 * s, 0.11 * s); box(head, 0.03 * s, 0.03 * s, 0.02 * s, 0x1a1010, 0.045 * s, 0.01 * s, 0.11 * s);
-  hat(head, o.hat, s, o);
-  for (const sd of [-1, 1]) {
-    const sh = piv(torso, 0.19 * sd * s, 0.33 * s, 0); box(sh, 0.09 * s, 0.2 * s, 0.1 * s, o.sleeve ?? uni, 0, -0.09 * s, 0);
-    const el = piv(sh, 0, -0.19 * s, 0); box(el, 0.08 * s, 0.17 * s, 0.09 * s, o.sleeve ?? uni, 0, -0.08 * s, 0); sph(el, 0.05 * s, o.glove ?? skin, 0, -0.18 * s, 0.01 * s);
-    if (o.band && sd > 0) box(sh, 0.1 * s, 0.05 * s, 0.11 * s, o.band, 0, -0.08 * s, 0);
-    arms.push({ sh, el });
-  }
-  if (o.back) o.back(torso, s);
-  const gun = piv(torso, 0.06 * s, 0.24 * s, 0.14 * s); if (o.gun) o.gun(gun, s);
-  return { root, body, torso, head, neck, legs, arms, gun, s, kind: 'human', o };
+  const pelvis = piv(m, 0, 0.96, 0); cap(pelvis, 0.15, 0.06, o.pants ?? uni, 0, -0.02, 0, 0, 0, Math.PI / 2);
+  for (const sd of [-1, 1]) { const hip = piv(pelvis, 0.1 * sd, -0.02, 0); limb(hip, 0.085, 0.065, 0.44, o.pants ?? uni);
+    const knee = piv(hip, 0, -0.44, 0); limb(knee, 0.062, 0.05, 0.4, o.pants ?? uni); add(knee, new THREE.CylinderGeometry(0.064, 0.07, 0.14, 10), boots, 0, -0.38, 0.0); box(knee, 0.11, 0.08, 0.27, boots, 0, -0.45, 0.05); legs.push({ hip, knee }); }
+  const torso = piv(m, 0, 0.98, 0); add(torso, torsoGeo(0.2, 0.15, 0.115, 0.5), uni, 0, 0, 0);
+  if (o.vest) { add(torso, torsoGeo(0.205, 0.165, 0.13, 0.36), o.vest, 0, 0.08, 0); for (const sd of [-1, 0, 1]) box(torso, 0.08, 0.1, 0.05, o.pouch ?? dark, sd * 0.1, 0.13, 0.13); }
+  if (o.stripes) { box(torso, 0.42, 0.03, 0.27, 0xe8e8d8, 0, 0.22, 0); box(torso, 0.42, 0.03, 0.27, 0xe8e8d8, 0, 0.32, 0); }
+  box(torso, 0.34, 0.05, 0.25, 0x3a3020, 0, 0.01, 0); box(torso, 0.05, 0.04, 0.02, 0x9a8a5a, 0, 0.01, 0.13);
+  if (o.team) { box(torso, 0.025, 0.07, 0.06, o.team, -0.21, 0.4, 0.02); }
+  const neck = piv(torso, 0, 0.5, 0); cyl(neck, 0.045, 0.05, 0.08, skin, 0, 0.03, 0);
+  const head = piv(neck, 0, 0.17, 0); head.scale.setScalar(1.1);
+  sph(head, 0.095, skin, 0, 0, 0, 0.92, 1.12, 1.0); sph(head, 0.07, skin, 0, -0.06, 0.02, 0.95, 0.75, 1.0); // skull and jaw
+  sph(head, 0.022, skin, 0, -0.005, 0.095, 0.8, 1.1, 1.2); // nose
+  for (const sd of [-1, 1]) { sph(head, 0.016, 0xf2eee6, 0.035 * sd, 0.025, 0.083, 1, 0.75, 0.6); sph(head, 0.009, 0x1a120c, 0.035 * sd, 0.025, 0.093, 1, 1, 0.6); box(head, 0.035, 0.008, 0.02, o.hair ?? HAIR[0], 0.035 * sd, 0.05, 0.088, 0, 0, -0.15 * sd); sph(head, 0.022, skin, 0.09 * sd, 0.0, 0, 0.5, 1, 0.8); }
+  box(head, 0.04, 0.008, 0.01, 0x8a4a3a, 0, -0.06, 0.09); // mouth
+  if (o.beard) sph(head, 0.075, o.hair ?? HAIR[0], 0, -0.075, 0.03, 0.95, 0.6, 0.9);
+  if (!o.hat || o.hat === 'beret') sph(head, 0.1, o.hair ?? HAIR[0], 0, 0.035, -0.012, 0.95, 0.85, 1.0);
+  hat(head, o.hat, o);
+  for (const sd of [-1, 1]) { const sh = piv(torso, 0.215 * sd, 0.44, 0); sph(sh, 0.065, o.sleeve ?? uni, 0, 0, 0); limb(sh, 0.055, 0.045, 0.29, o.sleeve ?? uni);
+    const el = piv(sh, 0, -0.29, 0); limb(el, 0.045, 0.036, 0.25, o.sleeve ?? uni); sph(el, 0.045, glove, 0, -0.29, 0.01, 0.8, 1.1, 1);
+    if (o.band && sd > 0) cyl(sh, 0.058, 0.058, 0.05, o.band, 0, -0.12, 0); arms.push({ sh, el }); }
+  if (o.back) o.back(torso);
+  const gun = piv(torso, 0.08, 0.3, 0.2); if (o.gun) o.gun(gun);
+  return { root, body, torso, head, neck, legs, arms, gun, s: MS * sc, kind: 'human', o, kneel: 0.34 * MS * sc };
 }
-function hat(h, k, s, o) {
-  if (k === 'helmet' || k === 'medic') { sph(h, 0.135 * s, k === 'medic' ? 0xe8e8e0 : o.helm ?? 0x4a5236, 0, 0.04 * s, 0, 1, 0.75, 1.05); box(h, 0.26 * s, 0.02 * s, 0.27 * s, k === 'medic' ? 0xd8d8d0 : o.helm ?? 0x4a5236, 0, 0.0, 0);
-    if (k === 'medic') { box(h, 0.12 * s, 0.035 * s, 0.03 * s, 0xd02020, 0, 0.07 * s, 0.125 * s); box(h, 0.035 * s, 0.11 * s, 0.03 * s, 0xd02020, 0, 0.07 * s, 0.125 * s); }
-    else { box(h, 0.05 * s, 0.05 * s, 0.04 * s, 0x1a1a1a, 0, 0.09 * s, 0.12 * s); } // night-vision mount
-  } else if (k === 'hardhat') { sph(h, 0.14 * s, 0xf08a18, 0, 0.05 * s, 0, 1, 0.72, 1.05); box(h, 0.3 * s, 0.025 * s, 0.32 * s, 0xf08a18, 0, 0.01 * s, 0.02 * s); box(h, 0.03 * s, 0.05 * s, 0.26 * s, 0xffb040, 0, 0.12 * s, 0); }
-  else if (k === 'beret') { sph(h, 0.13 * s, 0xa01818, 0.02 * s, 0.08 * s, -0.01 * s, 1.05, 0.45, 1.05); box(h, 0.04 * s, 0.04 * s, 0.02 * s, 0xf0c040, -0.06 * s, 0.09 * s, 0.11 * s); }
-  else if (k === 'ghillie') { sph(h, 0.15 * s, 0x4a5a28, 0, 0.04 * s, -0.01 * s, 1.05, 0.9, 1.1); for (let i = 0; i < 7; i++) { const a = i * 0.9; box(h, 0.05 * s, 0.1 * s, 0.03 * s, i % 2 ? 0x6a6a30 : 0x3a4a20, Math.cos(a) * 0.12 * s, 0.1 * s, Math.sin(a) * 0.12 * s, 0.3, a, 0.4); } }
+function hat(h, k, o) {
+  const dome = (r, col, sy = 0.78, y = 0.045) => { const g = new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55); g.scale(1, sy, 1.06); add(h, g, col, 0, y, -0.005); };
+  if (k === 'helmet') { dome(0.125, o.helm ?? 0x4e5638); add(h, new THREE.TorusGeometry(0.118, 0.012, 6, 20), o.helm ?? 0x4e5638, 0, 0.04, -0.005, Math.PI / 2); box(h, 0.05, 0.04, 0.03, 0x1a1a1a, 0, 0.13, 0.1); for (const sd of [-1, 1]) box(h, 0.012, 0.09, 0.02, 0x2a2a20, 0.095 * sd, -0.02, 0.0); }
+  else if (k === 'medic') { dome(0.125, 0xe8e6de); add(h, new THREE.TorusGeometry(0.118, 0.012, 6, 20), 0xd8d6ce, 0, 0.04, -0.005, Math.PI / 2); box(h, 0.08, 0.025, 0.01, 0xd01818, 0, 0.12, 0.11, -0.5); box(h, 0.025, 0.08, 0.01, 0xd01818, 0, 0.12, 0.11, -0.5); }
+  else if (k === 'hardhat') { dome(0.12, 0xf07a10, 0.7, 0.05); add(h, new THREE.CylinderGeometry(0.15, 0.155, 0.015, 20), 0xf07a10, 0, 0.05, 0.015); box(h, 0.02, 0.05, 0.2, 0xffa030, 0, 0.12, 0); }
+  else if (k === 'beret') { sph(h, 0.105, 0x9a1818, 0.02, 0.07, -0.01, 1.05, 0.38, 1.05); box(h, 0.025, 0.03, 0.01, 0xe8c040, -0.06, 0.07, 0.09); }
+  else if (k === 'boonie') { dome(0.11, 0x5a6a30, 0.7, 0.05); add(h, new THREE.CylinderGeometry(0.17, 0.17, 0.012, 20), 0x5a6a30, 0, 0.05, 0); for (let i = 0; i < 9; i++) { const a = i * 0.7; box(h, 0.06, 0.012, 0.03, i % 2 ? 0x6a7038 : 0x46502a, Math.cos(a) * 0.15, 0.06, Math.sin(a) * 0.15, 0, a, 0.3); } }
 }
-// weapons, held from the right hand forward along +z
-const rifle = (g, s) => { box(g, 0.05 * s, 0.07 * s, 0.5 * s, 0x2a2a2a, 0, 0, 0.12 * s); box(g, 0.04 * s, 0.1 * s, 0.05 * s, 0x2a2a2a, 0, -0.07 * s, 0.05 * s); box(g, 0.05 * s, 0.05 * s, 0.12 * s, 0x3a3a3a, 0, 0.05 * s, 0.08 * s); };
-const lmg = (g, s) => { box(g, 0.08 * s, 0.1 * s, 0.62 * s, 0x222222, 0, 0, 0.14 * s); box(g, 0.12 * s, 0.12 * s, 0.12 * s, 0x5a5a30, 0.06 * s, -0.08 * s, 0.05 * s); box(g, 0.02 * s, 0.14 * s, 0.02 * s, 0x222222, -0.03 * s, -0.08 * s, 0.4 * s, 0.4); box(g, 0.02 * s, 0.14 * s, 0.02 * s, 0x222222, 0.03 * s, -0.08 * s, 0.4 * s, 0.4); };
-const tube = (g, s) => { cyl(g, 0.08 * s, 0.08 * s, 0.85 * s, 0x5a6a3a, 0, 0.12 * s, 0.05 * s, Math.PI / 2); box(g, 0.1 * s, 0.1 * s, 0.14 * s, 0x2a2a2a, 0.0, 0.03 * s, 0.1 * s); cyl(g, 0.1 * s, 0.08 * s, 0.1 * s, 0x3a4428, 0, 0.12 * s, 0.48 * s, Math.PI / 2); };
-const longRifle = (g, s) => { box(g, 0.05 * s, 0.07 * s, 0.82 * s, 0x3a3020, 0, 0, 0.25 * s); cyl(g, 0.035 * s, 0.035 * s, 0.22 * s, 0x111111, 0, 0.07 * s, 0.15 * s, Math.PI / 2); };
-const pistol = (g, s) => { box(g, 0.05 * s, 0.07 * s, 0.32 * s, 0x2a2a2a, 0, 0, 0.08 * s); };
-const wrench = (g, s) => { box(g, 0.04 * s, 0.04 * s, 0.4 * s, 0x8a8a90, 0, 0, 0.1 * s); box(g, 0.1 * s, 0.03 * s, 0.07 * s, 0x8a8a90, 0, 0, 0.3 * s); };
-const kit = (g, s) => { box(g, 0.22 * s, 0.24 * s, 0.12 * s, 0x4a5236, 0, 0.18 * s, -0.15 * s); };
-const toolbag = (g, s) => { box(g, 0.24 * s, 0.22 * s, 0.13 * s, 0x6a5030, 0, 0.18 * s, -0.15 * s); box(g, 0.03 * s, 0.32 * s, 0.03 * s, 0x8a8a90, 0.08 * s, 0.32 * s, -0.17 * s, 0.4); };
-const ammo = (g, s) => { box(g, 0.28 * s, 0.26 * s, 0.16 * s, 0x5a5a30, 0, 0.17 * s, -0.17 * s); box(g, 0.05 * s, 0.38 * s, 0.03 * s, 0xc8a040, 0, 0.2 * s, 0.1 * s, 0, 0, 0.7); };
-const medpack = (g, s) => { box(g, 0.24 * s, 0.24 * s, 0.13 * s, 0xe8e8e0, 0, 0.18 * s, -0.15 * s); box(g, 0.13 * s, 0.04 * s, 0.02 * s, 0xd02020, 0, 0.2 * s, -0.22 * s); box(g, 0.04 * s, 0.13 * s, 0.02 * s, 0xd02020, 0, 0.2 * s, -0.22 * s); };
-const ghillie = (g, s) => { for (let i = 0; i < 12; i++) { const a = i * 2.3; box(g, 0.12 * s, 0.05 * s, 0.1 * s, [0x4a5a28, 0x6a6a30, 0x3a4a20][i % 3], Math.cos(a) * 0.13 * s, 0.08 * s + (i % 4) * 0.08 * s, -0.08 * s - Math.abs(Math.sin(a)) * 0.06 * s, 0.5, a, 0.3); } };
-const coat = (g, s) => { box(g, 0.34 * s, 0.3 * s, 0.05 * s, 0x2a2830, 0, 0.12 * s, -0.11 * s, 0.12); box(g, 0.08 * s, 0.05 * s, 0.05 * s, 0xf0c040, -0.15 * s, 0.34 * s, 0, 0); box(g, 0.08 * s, 0.05 * s, 0.05 * s, 0xf0c040, 0.15 * s, 0.34 * s, 0, 0); };
+// weapons, held forward along +z from the chest
+const rifle = g => { box(g, 0.035, 0.06, 0.62, 0x26262a, 0, 0, 0.18); box(g, 0.03, 0.1, 0.045, 0x26262a, 0, -0.07, 0.08); box(g, 0.04, 0.07, 0.18, 0x3a3a3e, 0, -0.01, -0.12); box(g, 0.03, 0.03, 0.1, 0x111111, 0, 0.05, 0.12); cyl(g, 0.012, 0.012, 0.2, 0x111111, 0, 0.01, 0.55, Math.PI / 2); };
+const lmg = g => { box(g, 0.05, 0.08, 0.7, 0x222224, 0, 0, 0.2); box(g, 0.1, 0.09, 0.1, 0x4a4a28, 0.06, -0.06, 0.08); box(g, 0.05, 0.08, 0.2, 0x2a2a2a, 0, -0.01, -0.15); cyl(g, 0.02, 0.02, 0.3, 0x111111, 0, 0.01, 0.6, Math.PI / 2); for (const sd of [-1, 1]) box(g, 0.012, 0.16, 0.012, 0x222222, 0.03 * sd, -0.08, 0.45, 0.5); box(g, 0.16, 0.02, 0.04, 0xc8a040, 0.08, -0.04, 0.05); };
+const tube = g => { cyl(g, 0.07, 0.07, 1.0, 0x56643a, 0.02, 0.12, 0.05, Math.PI / 2, 0, 0, 14); cyl(g, 0.085, 0.07, 0.12, 0x3a4428, 0.02, 0.12, 0.6, Math.PI / 2, 0, 0, 14); box(g, 0.1, 0.12, 0.16, 0x2a2a2a, 0.02, 0.02, 0.1); box(g, 0.05, 0.06, 0.06, 0x101010, 0.1, 0.17, 0.05); };
+const longRifle = g => { box(g, 0.035, 0.06, 0.95, 0x4a3a22, 0, 0, 0.28); cyl(g, 0.03, 0.03, 0.26, 0x101010, 0, 0.07, 0.15, Math.PI / 2, 0, 0, 10); cyl(g, 0.014, 0.014, 0.3, 0x111111, 0, 0.0, 0.85, Math.PI / 2); };
+const pistol = g => { box(g, 0.035, 0.05, 0.2, 0x26262a, 0, 0, 0.05); box(g, 0.03, 0.08, 0.04, 0x26262a, 0, -0.05, -0.01); };
+const wrench = g => { box(g, 0.03, 0.03, 0.42, 0x8a8a92, 0, 0, 0.1); add(g, new THREE.TorusGeometry(0.04, 0.015, 6, 12, 4.5), 0x8a8a92, 0, 0, 0.33, 0, Math.PI / 2, 0); };
+const pack = col => t => { add(t, new THREE.BoxGeometry(0.3, 0.36, 0.14), col, 0, 0.3, -0.18); box(t, 0.26, 0.08, 0.06, 0x3a3a2a, 0, 0.18, -0.26); cyl(t, 0.05, 0.05, 0.28, 0x5a5a3a, 0, 0.5, -0.17, 0, 0, Math.PI / 2); };
+const toolbag = t => { box(t, 0.28, 0.3, 0.14, 0x6a5030, 0, 0.3, -0.17); box(t, 0.03, 0.4, 0.03, 0x8a8a92, 0.09, 0.45, -0.2, 0.3); box(t, 0.12, 0.03, 0.06, 0x8a8a92, 0.12, 0.65, -0.26, 0.3); box(t, 0.4, 0.06, 0.28, 0x5a4020, 0, 0.02, 0); for (const sd of [-1, 1]) box(t, 0.06, 0.1, 0.06, 0x7a6040, 0.17 * sd, -0.04, 0.1); };
+const ammo = t => { box(t, 0.34, 0.34, 0.18, 0x4a4a28, 0, 0.3, -0.2); for (const sd of [-1, 1]) box(t, 0.035, 0.6, 0.02, 0xc8a040, 0, 0.27, 0.135, 0, 0, 0.75 * sd); };
+const medpack = t => { box(t, 0.3, 0.32, 0.14, 0xe8e6de, 0, 0.3, -0.18); box(t, 0.14, 0.04, 0.01, 0xd01818, 0, 0.32, -0.255); box(t, 0.04, 0.14, 0.01, 0xd01818, 0, 0.32, -0.255); };
+const ghillie = t => { for (let i = 0; i < 22; i++) { const a = i * 2.39, r = 0.1 + (i % 4) * 0.05; box(t, 0.12, 0.03, 0.08, [0x4a5a28, 0x6a6a30, 0x3a4a20, 0x58602e][i % 4], Math.cos(a) * r, 0.2 + (i % 6) * 0.06, -0.12 - Math.abs(Math.sin(a)) * 0.06, 0.6, a, 0.3); } };
+const coat = t => { const g = torsoGeo(0.22, 0.2, 0.135, 0.62); g.translate(0, -0.18, 0); add(t, g, 0x2e2c34, 0, 0, 0); for (const sd of [-1, 1]) box(t, 0.09, 0.03, 0.06, 0xe8c040, 0.19 * sd, 0.5, 0); for (let i = 0; i < 3; i++) sph(t, 0.012, 0xe8c040, 0.04, 0.32 - i * 0.1, 0.14); cyl(t, 0.03, 0.03, 0.07, 0x111111, -0.06, 0.38, 0.15, Math.PI / 2); cyl(t, 0.03, 0.03, 0.07, 0x111111, -0.12, 0.38, 0.15, Math.PI / 2); };
 
 export function armyHuman(type, team) {
-  const T = TEAM[team].main, uni = 0x5c6a40;
+  const T = TEAM[team].main, uni = 0x5c6640, multicam = 0x7a7a58;
   const o = {
-    engineer: { uni: 0x6a6448, vest: 0xf07818, hat: 'hardhat', gun: wrench, back: toolbag, sleeve: 0x6a6448, team: T },
-    rifleman: { uni, vest: 0x4a5236, hat: 'helmet', gun: rifle, back: kit, team: T },
-    gunner: { uni: 0x4e5a36, vest: 0x3a4228, hat: 'helmet', gun: lmg, back: ammo, scale: 1.12, team: T, band: 0xc83020 },
-    rocket: { uni: 0x8a7a54, vest: 0x6a5a3c, hat: 'helmet', helm: 0x7a6a48, gun: tube, back: kit, team: T, band: 0xe8b818 },
-    sniper: { uni: 0x4a5a28, hat: 'ghillie', gun: longRifle, back: ghillie, sleeve: 0x55602c, team: T },
-    medic: { uni, vest: 0xe8e8e0, hat: 'medic', gun: pistol, back: medpack, team: T, band: 0xffffff },
-    officer: { uni: 0x3a3a44, vest: 0x2a2830, hat: 'beret', gun: pistol, back: coat, scale: 1.12, team: T, glove: 0x1a1a1a },
+    engineer: { uni: 0x5a5a48, pants: 0x4a4a3c, vest: 0xf07010, stripes: true, hat: 'hardhat', gun: wrench, back: toolbag, team: T, glove: 0x8a6a3a, pouch: 0xb05010 },
+    rifleman: { uni: multicam, vest: 0x5a6038, hat: 'helmet', gun: rifle, back: pack(0x5a6038), team: T, glove: 0x3a3428 },
+    gunner: { uni: 0x5e6440, vest: 0x464c2c, hat: 'helmet', gun: lmg, back: ammo, scale: 1.08, team: T, band: 0xc02818, beard: true, glove: 0x2a2a22 },
+    rocket: { uni: 0x9a8a64, vest: 0x7a6a48, hat: 'helmet', helm: 0x8a7a58, gun: tube, back: pack(0x6a5a3c), team: T, band: 0xe8b818, glove: 0x4a3a28 },
+    sniper: { uni: 0x4e5a2a, hat: 'boonie', gun: longRifle, back: ghillie, team: T, glove: 0x3a4020 },
+    medic: { uni, vest: 0xe0ded4, hat: 'medic', gun: pistol, back: medpack, team: T, band: 0xffffff },
+    officer: { uni: 0x34343c, pants: 0x2a2a30, hat: 'beret', gun: pistol, back: coat, scale: 1.06, team: T, glove: 0x1a1a1a },
   }[type];
-  o.skin = SKIN[{ engineer: 1, rifleman: 0, gunner: 2, rocket: 3, sniper: 0, medic: 1, officer: 2 }[type]];
+  const i = { engineer: 1, rifleman: 0, gunner: 2, rocket: 3, sniper: 0, medic: 1, officer: 2 }[type]; o.skin = SKIN[i]; o.hair = HAIR[i];
   return human(o);
 }
 
@@ -202,19 +218,22 @@ function alien(type, team) {
 function pose(m, type, anim, f, n) {
   const t = n > 1 ? f / n : 0, ph = t * Math.PI * 2;
   if (m.kind === 'human') {
-    const [L, Rr] = m.legs, [aL, aR] = m.arms, s = m.s; m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.torso.rotation.set(0, 0, 0); m.neck.rotation.set(0, 0, 0);
-    for (const l of m.legs) { l.hip.rotation.set(0, 0, 0); l.knee.rotation.set(0, 0, 0); } for (const a of m.arms) { a.sh.rotation.set(0, 0, 0); a.el.rotation.set(0, 0, 0); } m.gun.rotation.set(0, 0, 0); m.gun.position.set(0.06 * s, 0.24 * s, 0.14 * s);
-    const heavy = type === 'rocket', aimArms = () => { aR.sh.rotation.x = -1.3; aR.el.rotation.x = -0.3; aL.sh.rotation.set(-1.2, 0, -0.5); aL.el.rotation.x = -0.4; m.gun.position.set(0.04 * s, 0.32 * s, 0.2 * s); };
-    const carry = () => { aR.sh.rotation.x = -0.6; aR.el.rotation.x = -0.9; aL.sh.rotation.set(-0.5, 0, -0.4); aL.el.rotation.x = -1.0; m.gun.rotation.x = -0.5; m.gun.position.set(0.02 * s, 0.2 * s, 0.16 * s); };
-    const tubeHold = () => { aR.sh.rotation.x = -1.0; aR.el.rotation.x = -0.6; aL.sh.rotation.set(-1.4, 0, -0.3); aL.el.rotation.x = -0.2; m.gun.position.set(0.12 * s, 0.42 * s, 0.0); };
-    if (anim === 'idle') { (heavy ? tubeHold : carry)(); }
-    else if (anim === 'walk') { const sw = Math.sin(ph); L.hip.rotation.x = sw * 0.6; Rr.hip.rotation.x = -sw * 0.6; L.knee.rotation.x = Math.max(0, -sw) * 0.8 + 0.05; Rr.knee.rotation.x = Math.max(0, sw) * 0.8 + 0.05; m.body.position.y = Math.abs(Math.cos(ph)) * 0.03 * s; (heavy ? tubeHold : carry)(); m.torso.rotation.x = 0.06; }
+    const [L, Rr] = m.legs, [aL, aR] = m.arms; m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.torso.rotation.set(0, 0, 0); m.neck.rotation.set(0, 0, 0);
+    for (const l of m.legs) { l.hip.rotation.set(0, 0, 0); l.knee.rotation.set(0, 0, 0); } for (const a of m.arms) { a.sh.rotation.set(0, 0, 0); a.el.rotation.set(0, 0, 0); } m.gun.rotation.set(0, 0, 0); m.gun.position.set(0.08, 0.3, 0.2);
+    const heavy = type === 'rocket', light = type === 'medic' || type === 'officer' || type === 'engineer';
+    const aim = () => { aR.sh.rotation.set(-1.25, 0, 0.15); aR.el.rotation.x = -0.35; aL.sh.rotation.set(-1.35, 0, -0.55); aL.el.rotation.x = -0.25; m.gun.position.set(0.06, 0.4, 0.22); m.neck.rotation.x = 0.1; };
+    const port = () => { aR.sh.rotation.set(-0.45, 0, 0.1); aR.el.rotation.x = -1.0; aL.sh.rotation.set(-0.55, 0, -0.45); aL.el.rotation.x = -1.1; m.gun.rotation.set(-0.55, 0.25, 0); m.gun.position.set(0.04, 0.25, 0.2); };
+    const shoulder = () => { aR.sh.rotation.set(-0.9, 0, 0.1); aR.el.rotation.x = -0.7; aL.sh.rotation.set(-1.35, 0, -0.35); aL.el.rotation.x = -0.25; m.gun.position.set(0.12, 0.52, 0.0); };
+    const relaxed = () => { aR.sh.rotation.set(-0.25, 0, 0.12); aR.el.rotation.x = -0.4; aL.sh.rotation.set(0.05, 0, -0.1); aL.el.rotation.x = -0.15; m.gun.position.set(0.18, 0.05, 0.12); m.gun.rotation.set(1.2, 0, 0); };
+    const hold = heavy ? shoulder : light ? relaxed : port;
+    if (anim === 'idle') { hold(); L.hip.rotation.set(0, 0, 0.04); Rr.hip.rotation.set(0, 0, -0.04); }
+    else if (anim === 'walk') { const sw = Math.sin(ph); L.hip.rotation.x = sw * 0.55; Rr.hip.rotation.x = -sw * 0.55; L.knee.rotation.x = Math.max(0, -sw) * 0.9 + 0.05; Rr.knee.rotation.x = Math.max(0, sw) * 0.9 + 0.05; m.body.position.y = Math.abs(Math.cos(ph)) * 0.02; hold(); m.torso.rotation.x = 0.07; if (light) { aL.sh.rotation.x = -sw * 0.45; if (!heavy && type !== 'engineer') aR.sh.rotation.x = sw * 0.3 - 0.2; } }
     else if (anim === 'shoot') { const kneel = type === 'rifleman' || type === 'rocket' || type === 'sniper';
-      if (kneel) { m.body.position.y = -0.17 * s; L.hip.rotation.x = -1.4; L.knee.rotation.x = 1.45; Rr.hip.rotation.x = 0.25; Rr.knee.rotation.x = 1.5; }
-      else { L.hip.rotation.x = -0.25; Rr.hip.rotation.x = 0.25; Rr.knee.rotation.x = 0.1; }
-      if (heavy) tubeHold(); else aimArms(); if (f === 1) { m.gun.position.z -= 0.05 * s; m.torso.rotation.x = -0.08; } }
-    else if (anim === 'work') { const sw = Math.sin(ph); aR.sh.rotation.x = -1.6 + sw * 0.9; aR.el.rotation.x = -0.3; aL.sh.rotation.x = -1.2 + sw * 0.7; m.torso.rotation.x = 0.25 + sw * 0.1; L.hip.rotation.x = -0.3; Rr.hip.rotation.x = 0.3; m.gun.rotation.x = -0.6 + sw * 0.6; }
-    else if (anim === 'die') { const k = Math.min(1, (f + 1) / n); m.body.rotation.x = -k * 1.45; m.body.position.set(0, 0.06 * k, -0.1 * k); aR.sh.rotation.x = -k * 2.4; aL.sh.rotation.x = -k * 2.2; L.hip.rotation.x = k * 0.3; }
+      if (kneel) { m.body.position.y = -m.kneel; L.hip.rotation.x = -1.45; L.knee.rotation.x = 1.5; Rr.hip.rotation.x = 0.15; Rr.knee.rotation.x = 1.55; m.torso.rotation.x = 0.1; }
+      else { L.hip.rotation.x = -0.3; Rr.hip.rotation.x = 0.25; Rr.knee.rotation.x = 0.15; m.torso.rotation.x = 0.05; }
+      if (heavy) shoulder(); else aim(); if (light) { aL.sh.rotation.set(0.1, 0, -0.15); aL.el.rotation.x = -0.3; aR.sh.rotation.set(-1.45, 0, 0.05); aR.el.rotation.x = 0; m.gun.position.set(0.2, 0.42, 0.45); } if (f === 1) { m.gun.position.z -= 0.05; m.torso.rotation.x -= 0.08; aR.sh.rotation.x += 0.08; } }
+    else if (anim === 'work') { const sw = Math.sin(ph); aR.sh.rotation.x = -1.7 + sw * 0.9; aR.el.rotation.x = -0.4; aL.sh.rotation.x = -1.3 + sw * 0.7; aL.el.rotation.x = -0.4; m.torso.rotation.x = 0.3 + sw * 0.12; L.hip.rotation.x = -0.35; Rr.hip.rotation.x = 0.3; L.knee.rotation.x = 0.3; m.gun.rotation.x = -0.6 + sw * 0.6; m.gun.position.set(0.1, 0.35, 0.25); }
+    else if (anim === 'die') { const k = Math.min(1, (f + 1) / n); m.body.rotation.x = -k * 1.45; m.body.position.set(0, 0.08 * k, -0.15 * k); aR.sh.rotation.x = -k * 2.6; aL.sh.rotation.x = -k * 2.3; L.hip.rotation.x = k * 0.3; Rr.knee.rotation.x = k * 0.4; }
   } else if (m.kind === 'vehicle') {
     m.body.position.set(0, 0, 0); m.body.rotation.set(0, 0, 0); if (m.turret) m.turret.rotation.set(0, 0, 0);
     if (anim === 'walk') { m.body.position.y = (f % 2) * 0.02; for (const w of m.wheels) w.rotation.x = ph; if (m.air) m.body.rotation.z = Math.sin(ph) * 0.05; }
@@ -251,24 +270,30 @@ function inkify(img, w, h, inner = true) {
     } }
   img.data.set(out); return img;
 }
+// average SSxSS blocks into one pixel. Colour is weighted by coverage; a pixel is solid when at least half covered.
+function downsample(src, W, H) { const w = W / SS, h = H / SS, out = new ImageData(w, h), s = src.data, d = out.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let r = 0, g = 0, b = 0, a = 0;
+    for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) { const k = ((y * SS + j) * W + x * SS + i) * 4, al = s[k + 3]; r += s[k] * al; g += s[k + 1] * al; b += s[k + 2] * al; a += al; }
+    const o = (y * w + x) * 4; if (a >= 255 * SS * SS * 0.45) { d[o] = r / a; d[o + 1] = g / a; d[o + 2] = b / a; d[o + 3] = 255; } }
+  return out; }
+function bake2d(canvasW, canvasH, ink = true) { const cv = document.createElement('canvas'); cv.width = canvasW; cv.height = canvasH; const big = document.createElement('canvas'); big.width = canvasW * SS; big.height = canvasH * SS; const bx = big.getContext('2d'); bx.drawImage(R.domElement, 0, 0);
+  const img = downsample(bx.getImageData(0, 0, big.width, big.height), big.width, big.height); if (ink) inkify(img, canvasW, canvasH, false); cv.getContext('2d').putImageData(img, 0, 0); return cv; }
 // render one model into a cell grid: rows = 8 facings, cols = frames of all anims
 function sheet(model, typeKey, cw, ch, ax, ay, opts = {}) {
-  setup(); const dirs = opts.dirs ?? 8, cols = opts.anims ? opts.anims.reduce((s, a) => s + a[1], 0) : ANIM_LIST.reduce((s, a) => s + a[1], 0), anims = opts.anims ?? ANIM_LIST;
-  const W = cw * cols, H = ch * dirs; R.setSize(W, H, false);
-  scene.add(model.root); R.setScissorTest(true); R.setClearColor(0, 0); R.clear();
-  const wu = cw / PPU, hu = ch / PPU;
+  setup(); const dirs = opts.dirs ?? 8, anims = opts.anims ?? ANIM_LIST, cols = anims.reduce((s, a) => s + a[1], 0);
+  const W = cw * cols, H = ch * dirs; R.setSize(W * SS, H * SS, false);
+  scene.add(model.root); R.setScissorTest(true); R.setClearColor(0, 0); R.clear(); unitView(ax, ay, cw, ch);
   for (let d = 0; d < dirs; d++) { let c = 0;
     for (const [anim, n] of anims) for (let f = 0; f < n; f++, c++) {
       model.root.rotation.y = d * Math.PI / 4; pose(model, typeKey, anim, f, n);
-      // the cell's anchor (ax, ay) is the model's ground point
-      setView((cw / 2 - ax) / PPU, (ch / 2 - ay) / PPU, wu, hu);
-      R.setViewport(c * cw, H - (d + 1) * ch, cw, ch); R.setScissor(c * cw, H - (d + 1) * ch, cw, ch); R.render(scene, cam);
+      R.setViewport(c * cw * SS, (H - (d + 1) * ch) * SS, cw * SS, ch * SS); R.setScissor(c * cw * SS, (H - (d + 1) * ch) * SS, cw * SS, ch * SS); R.render(scene, cam);
     } }
   R.setScissorTest(false); scene.remove(model.root);
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); x.drawImage(R.domElement, 0, 0);
-  const img = x.getImageData(0, 0, W, H); inkify(img, W, H); x.putImageData(img, 0, 0);
+  const cv = bake2d(W, H);
   const frames = {}; let c = 0; for (const [anim, n] of anims) { frames[anim] = { c0: c, n }; c += n; }
-  return { img: cv, cw, ch, ax, ay, frames, dirs };
+  // how tall the idle frame stands above its feet, for health bars and muzzle flashes
+  const px = cv.getContext('2d').getImageData(0, 0, cw, ch).data; let top = ay; for (let y = 0; y < ch; y++) { let hit = false; for (let x = 0; x < cw; x++) if (px[(y * cw + x) * 4 + 3]) { hit = true; break; } if (hit) { top = ay - y; break; } }
+  return { img: cv, cw, ch, ax, ay, frames, dirs, top };
 }
 
 // ---------- buildings ----------
@@ -323,26 +348,26 @@ function building(type, team, size) {
     // ---------- aliens ----------
     case 'core': { blob(0, 0.6, 0, 1.7, AFL, 1, 0.55, 1); blob(0, 1.35, -0.1, 1.1, AFL2, 1, 0.7, 1); blob(0, 2.0, -0.2, 0.55, 0xff70e0, 1, 1, 1, true);
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; cone(g, 0.12, 1.1, BONE, Math.cos(a) * 1.55, 0.6, Math.sin(a) * 1.55, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7, 6); }
-      for (let i = 0; i < 4; i++) blob(Math.cos(i * 1.6) * 0.9, 1.0, Math.sin(i * 1.6) * 0.9 + 0.3, 0.14, 0xff70e0, 1, 1, 1, true); blob(0, 0.95, 1.2, 0.28, T, 1.6, 0.4, 0.6); break; }
+      for (let i = 0; i < 4; i++) blob(Math.cos(i * 1.6) * 0.9, 1.0, Math.sin(i * 1.6) * 0.9 + 0.3, 0.14, 0xff70e0, 1, 1, 1, true); blob(0, 0.95, 1.2, 0.09, T, 1, 0.6, 1, true); break; }
     case 'nest': { for (let i = 0; i < 7; i++) { const a = i * 0.9, r = i ? 0.45 : 0; blob(Math.cos(a) * r, 0.3, Math.sin(a) * r, 0.3, 0xd8c8a0, 0.85, 1.2, 0.85); blob(Math.cos(a) * r, 0.45, Math.sin(a) * r + 0.1, 0.08, AG, 1, 1, 1, true); }
-      blob(0, 0.05, 0, 0.9, AFL, 1, 0.12, 1); blob(0, 0.1, 0.75, 0.18, T, 1.6, 0.4, 0.6); break; }
+      blob(0, 0.05, 0, 0.9, AFL, 1, 0.12, 1); blob(0, 0.1, 0.75, 0.09, T, 1, 0.6, 1, true); break; }
     case 'pool': { blob(0, 0.05, 0, 1.4, 0x4a2a5a, 1, 0.1, 1); blob(0, 0.08, 0, 1.15, 0x9aff50, 1, 0.08, 0.95, true); for (let i = 0; i < 6; i++) { const a = i * 1.05; cone(g, 0.12, 0.6, AFL2, Math.cos(a) * 1.3, 0.3, Math.sin(a) * 1.3, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, 6); }
-      for (let i = 0; i < 4; i++) blob(-0.4 + i * 0.3, 0.12, -0.2 + (i % 2) * 0.4, 0.1, 0xd0ff90, 1, 0.6, 1, true); blob(0, 0.15, 1.35, 0.18, T, 1.6, 0.5, 0.6); break; }
+      for (let i = 0; i < 4; i++) blob(-0.4 + i * 0.3, 0.12, -0.2 + (i % 2) * 0.4, 0.1, 0xd0ff90, 1, 0.6, 1, true); blob(0, 0.15, 1.35, 0.09, T, 1, 0.6, 1, true); break; }
     case 'harvester': { // the swarm's drop point: a gaping maw ringed by crystal and bone
       blob(0, 0.4, 0, 1.2, AFL, 1, 0.4, 1); blob(0, 0.7, 0.1, 0.55, 0x2a0a2a, 1, 0.5, 1); for (let i = 0; i < 6; i++) { const a = i * 1.05; cone(g, 0.1, 0.9, BONE, Math.cos(a) * 0.8, 0.9, Math.sin(a) * 0.8, Math.sin(a) * 0.3, 0, -Math.cos(a) * 0.3, 5); }
       for (const [x, z] of [[-1.1, 0.9], [1.1, 0.9], [1.1, -0.9]]) { cone(g, 0.18, 0.7, 0x60e8ff, x, 0.35, z, 0, 0, 0.2, 5, true); cone(g, 0.12, 0.5, 0x60e8ff, x + 0.2, 0.25, z - 0.1, 0, 0, -0.3, 5, true); }
-      for (let i = 0; i < 3; i++) blob(-0.9 + i * 0.3, 0.15, -1.0, 0.18, 0x9aff50, 1, 0.7, 1, true); blob(0, 0.3, 1.25, 0.2, T, 1.6, 0.5, 0.6); break; }
+      for (let i = 0; i < 3; i++) blob(-0.9 + i * 0.3, 0.15, -1.0, 0.18, 0x9aff50, 1, 0.7, 1, true); blob(0, 0.3, 1.25, 0.09, T, 1, 0.6, 1, true); break; }
     case 'pit': { blob(0, 0.15, 0, 1.4, 0x4a2a3a, 1, 0.2, 1); blob(0, 0.18, 0, 0.9, 0x1a0a14, 1, 0.1, 1); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const r = piv(g, Math.cos(a) * 1.05, 0.1, Math.sin(a) * 1.05); r.rotation.y = -a; box(r, 0.12, 1.2, 0.12, BONE, 0, 0.55, 0, 0, 0, -0.5); }
-      blob(0, 0.3, 0, 0.25, AG, 1, 0.5, 1, true); blob(0, 0.2, 1.4, 0.2, T, 1.6, 0.5, 0.6); break; }
+      blob(0, 0.3, 0, 0.25, AG, 1, 0.5, 1, true); blob(0, 0.2, 1.4, 0.09, T, 1, 0.6, 1, true); break; }
     case 'forge': { blob(0, 0.8, -0.3, 1.6, 0x5a3a4a, 1, 0.6, 0.9); blob(0, 0.6, 0.9, 0.7, 0x2a0a1a, 1, 0.7, 0.4); for (let i = 0; i < 5; i++) { box(g, 0.14, 1.8, 0.14, BONE, -1.2 + i * 0.6, 0.9, 0.9, 0, 0, 0.1 * (i - 2)); }
-      blob(0, 1.7, -0.6, 0.35, 0xff8040, 1, 1, 1, true); blob(-1.0, 1.2, -0.8, 0.2, 0xff8040, 1, 1, 1, true); blob(1.0, 1.2, -0.8, 0.2, 0xff8040, 1, 1, 1, true); blob(0, 0.4, 1.6, 0.25, T, 1.6, 0.5, 0.6); break; }
-    case 'chamber': { for (let i = 0; i < 6; i++) blob(Math.cos(i * 1.1) * (0.9 - i * 0.12), 0.5 + i * 0.22, Math.sin(i * 1.1) * (0.9 - i * 0.12), 0.6 - i * 0.07, i % 2 ? AFL : 0x9a5aa0, 1, 0.8, 1); blob(0, 1.9, 0, 0.22, 0x8ae8ff, 1, 1, 1, true); blob(0, 0.2, 1.2, 0.2, T, 1.6, 0.5, 0.6); break; }
+      blob(0, 1.7, -0.6, 0.35, 0xff8040, 1, 1, 1, true); blob(-1.0, 1.2, -0.8, 0.2, 0xff8040, 1, 1, 1, true); blob(1.0, 1.2, -0.8, 0.2, 0xff8040, 1, 1, 1, true); blob(0, 0.4, 1.6, 0.09, T, 1, 0.6, 1, true); break; }
+    case 'chamber': { for (let i = 0; i < 6; i++) blob(Math.cos(i * 1.1) * (0.9 - i * 0.12), 0.5 + i * 0.22, Math.sin(i * 1.1) * (0.9 - i * 0.12), 0.6 - i * 0.07, i % 2 ? AFL : 0x9a5aa0, 1, 0.8, 1); blob(0, 1.9, 0, 0.22, 0x8ae8ff, 1, 1, 1, true); blob(0, 0.2, 1.2, 0.09, T, 1, 0.6, 1, true); break; }
     case 'spine': { blob(0, 0.3, 0, 0.7, AFL, 1, 0.5, 1); cone(g, 0.38, 2.6, 0x7a4a5a, 0, 1.5, 0, 0, 0, 0, 7); for (let i = 0; i < 7; i++) cone(g, 0.07, 0.5, BONE, Math.cos(i) * 0.25, 0.8 + i * 0.25, Math.sin(i) * 0.25, Math.sin(i) * 1.1, 0, -Math.cos(i) * 1.1, 5);
-      blob(0, 2.6, 0, 0.16, 0xff4060, 1, 1, 1, true); blob(0, 0.4, 0.7, 0.16, T, 1.6, 0.5, 0.6); break; }
-    case 'carapace': { blob(0, 0.4, 0, 0.95, 0x6a5a4a, 1, 0.55, 1); for (let i = 0; i < 4; i++) box(g, 1.7 - i * 0.2, 0.08, 0.3, BONE, 0, 0.55 + i * 0.12, -0.6 + i * 0.4, -0.2); box(g, 1.2, 0.12, 0.05, 0x1a0a10, 0, 0.45, 0.9); blob(0, 0.3, 0.95, 0.15, T, 1.6, 0.5, 0.6); break; }
+      blob(0, 2.6, 0, 0.16, 0xff4060, 1, 1, 1, true); blob(0, 0.4, 0.7, 0.09, T, 1, 0.6, 1, true); break; }
+    case 'carapace': { blob(0, 0.4, 0, 0.95, 0x6a5a4a, 1, 0.55, 1); for (let i = 0; i < 4; i++) box(g, 1.7 - i * 0.2, 0.08, 0.3, BONE, 0, 0.55 + i * 0.12, -0.6 + i * 0.4, -0.2); box(g, 1.2, 0.12, 0.05, 0x1a0a10, 0, 0.45, 0.9); blob(0, 0.3, 0.95, 0.09, T, 1, 0.6, 1, true); break; }
     case 'wall': { blob(0, 0.35, 0, 0.5, 0x8a6a8a, 1, 0.75, 0.6); cone(g, 0.07, 0.4, BONE, -0.2, 0.75, 0, 0, 0, 0.3, 5); cone(g, 0.07, 0.4, BONE, 0.2, 0.75, 0, 0, 0, -0.3, 5); blob(0.3, 0.5, 0.2, 0.07, T, 1, 1, 1); break; }
-    case 'roost': { blob(0, 1.0, -0.2, 1.5, 0xc8a050, 1, 0.75, 0.9); for (let i = 0; i < 7; i++) blob(Math.cos(i * 0.9) * 0.9, 0.8 + (i % 3) * 0.4, Math.sin(i * 0.9) * 0.6 + 0.5, 0.17, 0x2a1a0a, 1, 1, 0.5); for (let i = 0; i < 4; i++) box(g, 3.0, 0.08, 0.08, 0x8a6a30, 0, 0.6 + i * 0.4, 0.3 + (i % 2) * 0.2); blob(0, 0.4, 1.5, 0.25, T, 1.6, 0.5, 0.6); break; }
-    case 'beacon': { blob(0, 0.3, 0, 1.0, AFL, 1, 0.4, 1); cone(g, 0.4, 3.2, 0x60e8ff, 0, 1.8, 0, 0, 0, 0, 6, true); cone(g, 0.2, 1.4, 0x60e8ff, 0.6, 0.8, 0.3, 0, 0, -0.4, 5, true); cone(g, 0.2, 1.2, 0x60e8ff, -0.55, 0.7, -0.3, 0, 0, 0.4, 5, true); for (let i = 0; i < 5; i++) cone(g, 0.08, 0.7, BONE, Math.cos(i * 1.25) * 0.9, 0.5, Math.sin(i * 1.25) * 0.9, 0, 0, 0, 5); blob(0, 0.3, 1.0, 0.2, T, 1.6, 0.5, 0.6); break; }
+    case 'roost': { blob(0, 1.0, -0.2, 1.5, 0xc8a050, 1, 0.75, 0.9); for (let i = 0; i < 7; i++) blob(Math.cos(i * 0.9) * 0.9, 0.8 + (i % 3) * 0.4, Math.sin(i * 0.9) * 0.6 + 0.5, 0.17, 0x2a1a0a, 1, 1, 0.5); for (let i = 0; i < 4; i++) box(g, 3.0, 0.08, 0.08, 0x8a6a30, 0, 0.6 + i * 0.4, 0.3 + (i % 2) * 0.2); blob(0, 0.4, 1.5, 0.09, T, 1, 0.6, 1, true); break; }
+    case 'beacon': { blob(0, 0.3, 0, 1.0, AFL, 1, 0.4, 1); cone(g, 0.4, 3.2, 0x60e8ff, 0, 1.8, 0, 0, 0, 0, 6, true); cone(g, 0.2, 1.4, 0x60e8ff, 0.6, 0.8, 0.3, 0, 0, -0.4, 5, true); cone(g, 0.2, 1.2, 0x60e8ff, -0.55, 0.7, -0.3, 0, 0, 0.4, 5, true); for (let i = 0; i < 5; i++) cone(g, 0.08, 0.7, BONE, Math.cos(i * 1.25) * 0.9, 0.5, Math.sin(i * 1.25) * 0.9, 0, 0, 0, 5); blob(0, 0.3, 1.0, 0.09, T, 1, 0.6, 1, true); break; }
   }
   return { root, scaffold: null };
 }
@@ -379,16 +404,14 @@ function rock(v) { const root = new THREE.Group(), g = piv(root, 0.5, 0, 0.5); c
 // one static image (no facings) for a building, resource or prop
 function still(model, wTiles, hRise, pad = 6) {
   setup(); const cw = Math.ceil(wTiles * PPU + pad * 2), ch = Math.ceil(wTiles * PPU + hRise * RISE * PPU + pad * 2);
-  R.setSize(cw, ch, false); scene.add(model.root); R.setScissorTest(false); R.setViewport(0, 0, cw, ch); R.setClearColor(0, 0); R.clear();
-  // ground origin (0,0) of the footprint sits at (pad, ch - pad - wTiles*PPU)
+  R.setSize(cw * SS, ch * SS, false); scene.add(model.root); R.setScissorTest(false); R.setViewport(0, 0, cw * SS, ch * SS); R.setClearColor(0, 0); R.clear();
   const ax = pad, ay = ch - pad - wTiles * PPU;
   setView((cw / 2 - ax) / PPU, (ch / 2 - ay) / PPU, cw / PPU, ch / PPU); R.render(scene, cam); scene.remove(model.root);
-  const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const x = cv.getContext('2d'); x.drawImage(R.domElement, 0, 0);
-  const img = x.getImageData(0, 0, cw, ch); inkify(img, cw, ch); x.putImageData(img, 0, 0); return { img: cv, ax, ay, w: cw, h: ch };
+  return { img: bake2d(cw, ch), ax, ay, w: cw, h: ch };
 }
 
 // ---------- public: bake everything a battle needs ----------
-const SIZES = { human: [40, 46, 20, 38], big: [96, 96, 48, 58], air: [88, 96, 44, 76] };
+const SIZES = { human: [72, 96, 36, 80], big: [176, 160, 88, 104], air: [172, 196, 86, 154] };
 export async function bakeAll(UNITS, BUILDINGS, sides, onProgress) {
   setup(); const out = { units: {}, bldg: {}, site: {}, props: {} }; const jobs = [];
   for (const team of ['p', 'e']) { const fac = sides[team];
@@ -415,7 +438,7 @@ function dispose(o) { o.traverse(c => { if (c.geometry) c.geometry.dispose(); })
 // portraits for cards and buttons: the idle south-facing frame, cropped
 export function portrait(sheetOrStill, size = 40) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
-  if (sheetOrStill.frames) { const s = sheetOrStill, f = s.frames.idle.c0; const sc = Math.max(1, Math.floor(size / Math.max(s.cw, s.ch) * 1.6)); const w = s.cw * sc, h = s.ch * sc; x.drawImage(s.img, f * s.cw, 0, s.cw, s.ch, (size - w) / 2, size - h + (s.ch - s.ay) * sc * 0.5, w, h); }
+  if (sheetOrStill.frames) { const s = sheetOrStill, f = s.frames.idle.c0, side = Math.min(s.cw, s.top + 8), sx = f * s.cw + Math.max(0, s.ax - side / 2), sy = Math.max(0, s.ay - s.top - 4); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(s.img, sx, sy, side, side, 0, 0, size, size); }
   else { const s = sheetOrStill, k = Math.min(size / s.w, size / s.h); x.drawImage(s.img, 0, 0, s.w, s.h, (size - s.w * k) / 2, (size - s.h * k) / 2, s.w * k, s.h * k); }
   return cv;
 }

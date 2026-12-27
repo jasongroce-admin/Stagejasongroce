@@ -8,8 +8,8 @@ const S = PPU;
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 function tileArt(r) { // pixel-art terrain tiles, made once
   const mk = (base, fn) => { const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, S, S); fn?.(x); return c; };
-  const dots = (x, cols, n, w = 1, h = 1) => { for (let i = 0; i < n; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((r() * S) | 0, (r() * S) | 0, w, h); } };
-  const blades = (x, cols, n) => { for (let i = 0; i < n; i++) { const px = (r() * S) | 0, py = (r() * S) | 0; x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect(px, py, 1, 2); x.fillRect(px + 1, py - 1, 1, 1); } };
+  const dots = (x, cols, n, w = 1, h = 1) => { for (let i = 0; i < n * S * S / 1024; i++) { x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect((r() * S) | 0, (r() * S) | 0, w, h); } };
+  const blades = (x, cols, n) => { for (let i = 0; i < n * S * S / 1024; i++) { const px = (r() * S) | 0, py = (r() * S) | 0; x.fillStyle = cols[(r() * cols.length) | 0]; x.fillRect(px, py, 1, 2); x.fillRect(px + 1, py - 1, 1, 1); } };
   const A = {};
   A.grass = [0, 1, 2, 3].map(() => mk('#4f7d36', x => { dots(x, ['#477331', '#57873b', '#4a7a33'], 60, 2, 2); blades(x, ['#6a9a44', '#3e6a2a', '#5e9040'], 14); if (r() < 0.12) { x.fillStyle = ['#d8c84a', '#c86a6a'][(r() * 2) | 0]; x.fillRect((r() * 28) | 0, (r() * 28) | 0, 1, 1); } }));
   A.dirt = [0, 1, 2].map(() => mk('#8a6a44', x => { dots(x, ['#7a5c3a', '#9a7a52', '#80623e'], 70, 2, 1); dots(x, ['#6a5034', '#a88a62'], 10, 1, 1); }));
@@ -26,10 +26,10 @@ const TCOL = ['#4f7d36', '#8a6a44', '#2e5e8e', '#7a5a36', '#9a8466', '#6e6862', 
 export class Renderer {
   constructor(canvas, game, art) {
     this.cv = canvas; this.x = canvas.getContext('2d', { alpha: false }); this.g = game; this.art = art; this.zoom = 2; this.cam = { x: 0, y: 0 }; this.t = 0;
-    let s = 12345; const r = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; this.tiles = tileArt(r); this.chunks = new Map(); this.CH = 16;
+    let s = 12345; const r = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff; this.tiles = tileArt(r); this.chunks = new Map(); this.CH = 8;
     this.marks = []; this.floats = []; this.shake = 0;
-    this.shadow = this.ellipse(14, 6, 'rgba(0,0,0,0.35)'); this.shadowBig = this.ellipse(30, 12, 'rgba(0,0,0,0.35)');
-    this.selP = this.ring(16, 7, '#40ff40'); this.selE = this.ring(16, 7, '#ff4040'); this.selPB = this.ring(32, 13, '#40ff40'); this.selEB = this.ring(32, 13, '#ff4040'); this.selN = this.ring(16, 7, '#ffe040');
+    this.shadow = this.ellipse(22, 9, 'rgba(0,0,0,0.32)'); this.shadowBig = this.ellipse(58, 22, 'rgba(0,0,0,0.32)');
+    this.selP = this.ring(26, 10, '#40ff40'); this.selE = this.ring(26, 10, '#ff4040'); this.selPB = this.ring(60, 24, '#40ff40'); this.selEB = this.ring(60, 24, '#ff4040'); this.selN = this.ring(26, 10, '#ffe040');
     this.icons = icons();
   }
   ellipse(w, h, col) { const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const x = c.getContext('2d'); x.fillStyle = col; for (let j = 0; j < h * 2; j++) { const dy = (j + 0.5 - h) / h, hw = Math.round(w * Math.sqrt(Math.max(0, 1 - dy * dy))); x.fillRect(w - hw, j, hw * 2, 1); } return c; }
@@ -54,7 +54,7 @@ export class Renderer {
         const jag = () => (s2 = (s2 * 13 + 7) % 97) % 4; x.fillStyle = '#4f7d36';
         if (g(tx, ty - 1)) for (let p = 0; p < S; p += 2) x.fillRect(i * S + p, j * S, 2, jag()); if (g(tx, ty + 1)) for (let p = 0; p < S; p += 2) { const h = jag(); x.fillRect(i * S + p, j * S + S - h, 2, h); }
         if (g(tx - 1, ty)) for (let p = 0; p < S; p += 2) x.fillRect(i * S, j * S + p, jag(), 2); if (g(tx + 1, ty)) for (let p = 0; p < S; p += 2) { const w = jag(); x.fillRect(i * S + S - w, j * S + p, w, 2); } } }
-    this.chunks.set(k, c); return c; }
+    this.chunks.set(k, c); if (this.chunks.size > 40) this.chunks.delete(this.chunks.keys().next().value); return c; }
   bridgeVert(tx, ty) { const M = this.g.map; for (const b of M.bridges) if (b.tiles.includes(ty * M.n + tx)) return b.vert; return false; }
   // ---------- frame ----------
   draw(dt, ui) { const g = this.g, M = g.map, x = this.x, N = M.n, W = this.W, H = this.H; this.t += dt; if (this.shake > 0) this.shake -= dt;
@@ -112,7 +112,7 @@ export class Renderer {
   burn(px, py, n, seed) { const x = this.x; for (let i = 0; i < n * 4; i++) { const ph = (this.t * 3 + i * 0.37 + seed) % 1, a = (i * 2.4 + seed); const fx = Math.round(px + Math.cos(a) * 10), fy = Math.round(py + 8 - ph * 22); x.fillStyle = ph < 0.3 ? '#ffd040' : ph < 0.6 ? '#f06020' : 'rgba(60,50,50,0.6)'; const r = ph < 0.6 ? 2 : 3; x.fillRect(fx, fy, r, r); } }
   bar(px, py, w, k, col) { const x = this.x; px = Math.round(px); py = Math.round(py); x.fillStyle = '#000'; x.fillRect(px - 1, py - 1, w + 2, 4); x.fillStyle = '#3a3a3a'; x.fillRect(px, py, w, 2); x.fillStyle = col; x.fillRect(px, py, Math.round(w * Math.max(0, Math.min(1, k))), 2); }
   unit(u, camx, camy, sel) { const x = this.x, sh = this.art.units[u.side + ':' + u.type]; if (!sh) return; const px = Math.round(u.x * S - camx), py = Math.round(u.y * S - camy);
-    const big = sh.cw > 50; const shd = big ? this.shadowBig : this.shadow;
+    const big = sh.cw > 120; const shd = big ? this.shadowBig : this.shadow;
     if (!u.dead) x.drawImage(shd, px - shd.width / 2 + (u.air ? 6 : 0), py - shd.height / 2 + (u.air ? 4 : 0));
     if (sel && !u.dead) { const r = big ? (u.side === 'p' ? this.selPB : this.selEB) : (u.side === 'p' ? this.selP : this.selE); x.drawImage(r, px - r.width / 2, py - r.height / 2); }
     let a = Math.PI / 2 - u.rot; let d = Math.round(a / (Math.PI / 4)); d = ((d % 8) + 8) % 8;
@@ -129,20 +129,20 @@ export class Renderer {
     x.globalAlpha = 1;
     if (u.dead) return;
     // muzzle flash
-    if (u.shooting > 0.25 && u.d.w && u.d.w.kind !== 'melee') { const fx = Math.cos(u.rot), fy = Math.sin(u.rot), L = big ? 26 : 11, hgt = big ? 22 : 15; const mx = Math.round(px + fx * L), my = Math.round(py + fy * L * 0.8 - hgt);
+    if (u.shooting > 0.25 && u.d.w && u.d.w.kind !== 'melee') { const fx = Math.cos(u.rot), fy = Math.sin(u.rot), L = big ? 36 : 16, hgt = Math.round(sh.top * 0.62); const mx = Math.round(px + fx * L), my = Math.round(py + fy * L * 0.8 - hgt);
       x.fillStyle = u.d.w.kind === 'beam' ? '#c0f0ff' : u.d.w.kind === 'acid' || u.d.w.kind === 'spore' ? '#c0ff60' : '#fff4a0'; x.fillRect(mx - 1, my - 1, 3, 3); x.fillStyle = u.d.w.kind === 'acid' ? '#60c020' : '#ffa020'; x.fillRect(mx - 2, my, 1, 1); x.fillRect(mx + 2, my, 1, 1); x.fillRect(mx, my - 2, 1, 1); x.fillRect(mx, my + 2, 1, 1); }
     // what a worker is carrying, so the supply runs are easy to follow
-    if (u.carry) { const ic = this.icons[SIDES[this.g.fac[u.side]].resIcon[u.carry.k]]; if (ic) x.drawImage(ic, px - 4, py - (big ? 50 : 34)); }
-    if (u.rally > 0) { x.fillStyle = '#ffd040'; x.fillRect(px - 1, py - (big ? 52 : 38), 3, 3); }
-    if (sel || u.hp < u.max) this.bar(px - (big ? 14 : 8), py - (big ? 44 : 30) - (u.air ? 46 : 0) + (u.air && !big ? 0 : 0), big ? 28 : 16, u.hp / u.max, u.hp > u.max * 0.5 ? '#40e040' : u.hp > u.max * 0.25 ? '#e0c040' : '#e04040'); }
+    if (u.carry) { const ic = this.icons[SIDES[this.g.fac[u.side]].resIcon[u.carry.k]]; if (ic) x.drawImage(ic, px - 4, py - sh.top - 12); }
+    if (u.rally > 0) { x.fillStyle = '#ffd040'; x.fillRect(px - 1, py - sh.top - 14, 3, 3); }
+    if (sel || u.hp < u.max) this.bar(px - (big ? 18 : 11), py - sh.top - 6, big ? 36 : 22, u.hp / u.max, u.hp > u.max * 0.5 ? '#40e040' : u.hp > u.max * 0.25 ? '#e0c040' : '#e04040'); }
   proj(p, px, py) { const x = this.x;
     if (p.kind === 'rocket' || p.kind === 'salvo') { x.fillStyle = '#d0d0c8'; x.fillRect(px - 1, py - 1, 3, 2); const bx = Math.round(px - (p.tx - p.sx) / (p.T || 1) * 0.06 * S), by = Math.round(py - (p.ty - p.sy) / (p.T || 1) * 0.06 * S); x.fillStyle = '#ff9020'; x.fillRect(bx, by, 2, 2); x.fillStyle = 'rgba(200,200,200,0.5)'; x.fillRect(bx * 2 - px, by * 2 - py, 2, 2); }
     else if (p.kind === 'shell') { x.fillStyle = '#ffe080'; x.fillRect(px - 1, py - 1, 2, 2); }
     else if (p.kind === 'acid') { x.fillStyle = '#9aff40'; x.fillRect(px - 2, py - 1, 4, 3); x.fillStyle = '#e0ffb0'; x.fillRect(px - 1, py - 1, 1, 1); }
     else if (p.kind === 'spore') { x.fillStyle = '#e0c040'; x.fillRect(px - 2, py - 2, 5, 5); x.fillStyle = '#806010'; x.fillRect(px, py, 2, 2); } }
   fx(f, camx, camy) { const x = this.x, px = Math.round(f.x * S - camx), py = Math.round(f.y * S - camy), k = f.t / f.T;
-    if (f.k === 'bullet') { const tx = Math.round(f.tx * S - camx), ty = Math.round(f.ty * S - camy); this.line(px, py - 14, tx, ty - 10, k < 0.5 ? '#fff0a0' : '#c0a040', 1); }
-    else if (f.k === 'beam') { const tx = Math.round(f.tx * S - camx), ty = Math.round(f.ty * S - camy); this.line(px, py - 16, tx, ty - 10, f.side === 'p' ? '#a0e8ff' : '#ff60c0', 2); }
+    if (f.k === 'bullet') { const tx = Math.round(f.tx * S - camx), ty = Math.round(f.ty * S - camy); this.line(px, py - 22, tx, ty - 16, k < 0.5 ? '#fff0a0' : '#c0a040', 1); }
+    else if (f.k === 'beam') { const tx = Math.round(f.tx * S - camx), ty = Math.round(f.ty * S - camy); this.line(px, py - 24, tx, ty - 16, f.side === 'p' ? '#a0e8ff' : '#ff60c0', 2); }
     else if (f.k === 'hit' || f.k === 'boom') { const big = f.k === 'boom' ? 1 + (f.big || 1) : f.big ? 1 + f.big * 0.5 : 0.5; const R = Math.round((4 + k * 10) * big); const cols = f.kind === 'acid' || f.kind === 'spore' ? ['#e0ff90', '#9ae040', '#4a7a20'] : ['#fff0a0', '#ff9020', '#5a4a40'];
       const n = Math.round(6 * big); for (let i = 0; i < n; i++) { const a = i * 2.4 + f.x * 7, r = R * (0.4 + (i % 3) * 0.3); const q = Math.round(2 + big * (1 - k) * 2); x.fillStyle = k < 0.3 ? cols[0] : k < 0.65 ? cols[1] : cols[2]; x.fillRect(Math.round(px + Math.cos(a) * r - q / 2), Math.round(py - 6 * big + Math.sin(a) * r * 0.7 - k * 8 - q / 2), q, q); }
       if (f.k === 'boom' && f.t < 0.05) this.shake = 0.25; }
