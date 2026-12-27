@@ -36,11 +36,15 @@ export const GUNS={
     sol({id:'us-ap',name:'T33 solid shot',v:1.42,p:190,rated:193,dmg:98,reload:2.7,text:'Hardened steel that beats sloped plate.'}),
     core({id:'us-core',name:'T30E16 tungsten core',v:1.7,p:270,rated:278,dmg:88,reload:2.7,text:'Goes through any plate on the field. Very scarce.'}),
     wp({id:'us-wp',name:'M313 white phosphorus',v:1.36,text:'Burning white smoke. Blinds crews and lights fires.'})]}};
+// The same guns with the shells of an earlier year, or in another tank.
+GUNS.jumbo=GUNS.sherman;
+GUNS['t34-42']={gun:GUNS.t34.gun,shells:GUNS.t34.shells.filter(s=>s.type!=='core')};
+GUNS.kv1={gun:'76 mm gun F-32',shells:GUNS['t34-42'].shells.map(s=>({...s,v:s.v*.93,...(s.p?{p:86}:{})}))};
 // Fill the shell rack for this tank. Returns the name of the gun, or '' for the fooling-around rack.
 export function arm(kind){const g=GUNS[kind]||GUNS.sherman,l=save.wild?WILD:g.shells;WEAPONS.splice(0,WEAPONS.length,...l);return save.wild?'':g.gun;}
 // Plate in millimetres, slope included: front, side, rear.
-const PLATE={buggy:[14,9,9],mortar:[14,9,9],heli:[4,4,4],drone:[10,10,10],turret:[12,6,6],launcher:[10,8,8],pz4:[82,32,22],tiger:[104,82,82],panther:[138,50,45],kingtiger:[225,82,82],boss:[175,142,118]};
-const plates=(g,u)=>PLATE[u.type==='tank'?g.map.them.tank:u.type==='heavy'?g.map.them.heavy:u.type]||PLATE.buggy;
+const PLATE={truck:[2,2,2],buggy:[14,9,9],mortar:[14,9,9],heli:[4,4,4],drone:[10,10,10],turret:[12,6,6],launcher:[10,8,8],boss:[175,142,118]};
+const plates=(g,u)=>u.plate||PLATE[u.type]||PLATE.buggy;
 // Which face a shot coming along (dx,dz) meets: 0 front, 1 side, 2 rear.
 export function face(g,u,dx,dz){let a=g.flat?(Math.sign(-dx)===u.face?0:Math.PI):Math.atan2(-dz,-dx)-u.h;a=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));return a<.87?0:a>2.3?2:1;}
 const reach=(w,d)=>w.p*(1+(50-Math.min(d,110))/50*(w.type==='core'?.26:w.type==='sol'?.14:.08));
