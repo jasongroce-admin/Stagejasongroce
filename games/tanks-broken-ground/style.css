@@ -166,7 +166,7 @@ kbd{display:none;font:600 11px/1 "Saira Semi Condensed",sans-serif;color:#fff;ba
 /* the battles and their history */
 #hook{color:#f3ecd2;font-size:18px;margin-top:8px;text-shadow:0 1px 5px rgba(0,0,0,.7)}#mdate{font-weight:600;margin:4px 0 6px}
 #future{text-align:left;margin:12px 0;padding-top:10px;border-top:2px solid var(--line);max-width:460px}#future h3{margin:0 0 3px;font-size:15px;color:var(--mute)}#future p{margin:0 0 10px;font-size:15px;line-height:1.4}#hyou{font-weight:600}#hmore{color:var(--mute)}
-@media(min-width:900px){#cards{grid-template-columns:repeat(4,minmax(0,1fr))!important}#cards .card{height:74px}}
+@media(min-width:900px) and (min-height:481px){#cards{grid-template-columns:repeat(4,minmax(0,1fr))!important}#cards .card{height:74px}}
 @media(max-height:480px){#hook{font-size:14px;margin-top:3px}#future p{font-size:14px}}
 @media(min-width:700px){#result>div{width:min(780px,94vw);max-width:none;display:grid;grid-template-columns:1.35fr 1fr;column-gap:28px;align-items:start}#result h2,#rw,#rs{grid-column:1/-1}#future{grid-row:4/span 6;margin:0}#result dl{margin:0}#result button{width:100%}}
 body.soft[data-s="play"]:not(.picking) #hud{cursor:none}
@@ -177,6 +177,32 @@ body.soft[data-s="play"]:not(.picking) #hud{cursor:none}
 [data-arms=classic] #gunname{display:block;text-align:center;font-weight:600;font-size:15px;line-height:34px;color:#fff;text-shadow:0 1px 3px #000}
 [data-arms=classic] .wildkey{display:none}
 @media(max-height:480px){.row{gap:6px}.row .seg button{padding:0 6px;font-size:14px}.row #go{padding:0 10px;flex-basis:76px}}
+
+/* Phones held sideways, down to the smallest: everything stays on one row and on the screen */
+@media(max-height:480px) and (orientation:landscape){
+  #bottom,[data-v=chase] #bottom{flex-wrap:nowrap;gap:6px}
+  #mid,[data-v] #mid,[data-ck="1"] #mid{order:1;flex:0 1 330px;min-width:0}
+  [data-v=chase] #strike{order:2;margin-left:0;flex:none}[data-v=chase] #gun,[data-ck="1"][data-v=chase] #gun{order:3;flex:none}
+  [data-v=chase] #rack button{min-width:0}
+}
+@media(max-height:480px) and (orientation:landscape) and (max-width:720px){
+  [data-v=chase] #stick{width:96px;height:96px}[data-v=chase] #firebtn{width:76px;height:76px;margin:0 6px}
+  [data-v=chase] #strike,[data-ck="1"] #strike,#mgb{width:52px;height:52px;font-size:12px}
+  #winfo{font-size:12px}#hpw{min-width:0}
+}
+@media(max-height:480px) and (max-width:900px){
+  #brief .row{flex-wrap:wrap}.row .seg{flex:1 1 auto}.row .seg button{flex:1 1 auto;min-height:38px;height:38px}.row #go{min-height:38px;height:38px;flex:1 0 90px}
+}
+@media(max-height:480px){
+  /* The first-battle help floats over the field instead of pushing the controls down */
+  #hint{position:absolute;top:64px;left:112px;right:112px;margin:0 auto;width:fit-content;max-width:420px;padding:6px 10px;font-size:13px;line-height:1.2;pointer-events:none}
+  #deck{grid-template-columns:minmax(0,1fr)}
+  #cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin:0 -24px;padding:0 24px 4px;scrollbar-width:none}.card{flex:0 0 212px;scroll-snap-align:center}
+}
+@media(max-height:480px) and (orientation:landscape) and (max-width:720px){
+  #mgb{flex:none}#hook{display:none}h1{font-size:28px}#menu header{padding-inline:16px;flex-direction:row}nav{flex-wrap:nowrap;gap:4px;align-items:flex-start}nav button,nav a{min-height:38px!important;padding:0 8px!important;font-size:13px;white-space:nowrap}
+  #brief h2{font-size:22px;margin:0}#mdate{margin:0;font-size:14px}#deck{padding-block:6px;gap:6px}
+}
 
 /* Link back to the Games page, on the menu only */
 #home{display:inline-flex;align-items:center;padding:0 14px;min-height:42px;background:#ece9df;color:#1b1a17;font-weight:600;text-decoration:none;border-radius:3px}#home:focus-visible{outline:3px solid #e03a16;outline-offset:2px}
