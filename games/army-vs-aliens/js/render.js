@@ -162,7 +162,7 @@ export class Renderer {
     x.strokeStyle = '#fff'; x.lineWidth = 1; x.strokeRect(Math.floor(this.cam.x / S * k) + 0.5, Math.floor(this.cam.y / S * k) + 0.5, Math.floor(this.W / S * k), Math.floor(this.H / S * k)); }
 }
 // tiny pixel icons for resources, carried loads and drop points
-function icons() { const mk = (rows, pal) => { const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length; const x = c.getContext('2d'); rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = pal[ch]; x.fillRect(i, j, 1, 1); } })); return c; };
+export function icons() { const mk = (rows, pal) => { const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length; const x = c.getContext('2d'); rows.forEach((r, j) => [...r].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = pal[ch]; x.fillRect(i, j, 1, 1); } })); return c; };
   const I = {};
   I.lumber = mk(['........', '..kkkkk.', '.kbbbbbk', '.kbybbbk', '.kbbbbbk', '..kkkkk.', '........'], { k: '#2a1a0a', b: '#8a5a2a', y: '#d8b070' });
   I.fuel = mk(['..kkk...', '.kgggk..', 'kggwggk.', 'kgggggk.', 'kgggggk.', 'kgggggk.', '.kkkkk..'], { k: '#101010', g: '#3a6a3a', w: '#d0d0d0' });

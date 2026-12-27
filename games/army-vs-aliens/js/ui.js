@@ -1,11 +1,9 @@
 // Mouse, keyboard, the bottom command panel, hints and sound.
 import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, TEAM } from './data.js';
-import { PPU } from './bake.js';
 import { cx, cy } from './game.js';
 import { portrait } from './bake.js';
 
 const $ = id => document.getElementById(id);
-const S = PPU;
 const fmt = (c, fac) => { const r = SIDES[fac].resIcon; return ['a', 'b', 'c'].filter(k => c[k]).map(k => `<i class="ic ${r[k]}"></i>${c[k]}`).join(' '); };
 
 export class UI {
@@ -37,13 +35,13 @@ export class UI {
   }
   destroy() { removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); }
   mine() { return this.g.sel.filter(u => u.side === 'p' && u.cls === 'unit' && this.g.alive(u)); }
-  onScreen(e) { const r = this.r; return e.x * S > r.cam.x && e.x * S < r.cam.x + r.W && e.y * S > r.cam.y && e.y * S < r.cam.y + r.H; }
-  zoom(d, at) { const r = this.r, z = Math.max(1, Math.min(3, r.zoom + d)); if (z === r.zoom) return; const w = at ? r.toWorld(at.x, at.y) : null; r.zoom = z; r.resize(this.opts.w(), this.opts.h()); if (w) { r.cam.x = w.x * S - at.x / z; r.cam.y = w.y * S - at.y / z; r.clampCam(); } }
-  // ---------- picking ----------
-  pick(px, py) { const g = this.g, w = this.r.toWorld(px, py); let best = null, bd = 1e9;
+  onScreen(e) { const r = this.r, p = r.toScreen(cx(e), cy(e), 1); return p.z < 1 && p.x > -30 && p.x < r.W + 30 && p.y > -30 && p.y < r.H + 30; }
+  zoom(d) { const r = this.r; r.cam.dist *= d > 0 ? 0.86 : 1.16; r.clampCam(); }
+  // ---------- picking: what is under the mouse, judged on screen ----------
+  pick(px, py) { const g = this.g, r = this.r, w = r.toWorld(px, py); let best = null, bd = 1e9; const k = 46 / r.cam.dist;
     for (const e of g.ents) { if (e.gone && !e.stump || e.dead || e.inside0) continue; if (e.side === 'e' && e.cls === 'unit' && !g.map.seen('p', e.x, e.y)) continue; if (e.cls !== 'unit' && !g.map.explored('p', e.x + 0.5, e.y + 0.5) && e.side !== 'p') continue;
-      if (e.cls === 'unit') { const h = e.air ? 1.3 : e.big ? 0.7 : 0.5, rr = e.big || e.air ? 0.9 : 0.5; const dx = w.x - e.x, dy = w.y - (e.y - h); const d = Math.hypot(dx, dy * 0.9); if (d < rr + 0.25 && d < bd) { bd = d; best = e; } }
-      else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x && w.x < e.x + s && w.y >= e.y - (e.cls === 'bldg' ? 1.2 : 0.6) && w.y < e.y + s) { const d = 1.5 + (e.cls === 'node' ? 0.5 : 0); if (d < bd) { bd = d; best = e; } } } }
+      if (e.cls === 'unit') { const s = r.toScreen(e.x, e.y, e.air ? 9 : e.big ? 1.4 : 0.9); const d = Math.hypot(px - s.x, py - s.y), rr = (e.big || e.air ? 34 : 16) * k + 6; if (d < rr && d < bd) { bd = d; best = e; } }
+      else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x - 0.2 && w.x < e.x + s + 0.2 && w.y >= e.y - 0.4 && w.y < e.y + s + 0.2) { const d = 40 + (e.cls === 'node' ? 10 : 0); if (d < bd) { bd = d; best = e; } } } }
     return best; }
   down(e) { const p = this.P(e); this.snd.resume(); const g = this.g;
     if (e.button === 1) { this.pan = { x: e.clientX, y: e.clientY, cx: this.r.cam.x, cy: this.r.cam.y }; e.preventDefault(); return; }
@@ -71,17 +69,17 @@ export class UI {
       else if (d.shift && t.side === 'p' && t.cls === 'unit') { g.sel = g.sel.includes(t) ? g.sel.filter(s => s !== t) : [...g.sel.filter(s => s.cls === 'unit'), t]; }
       else g.sel = [t];
       if (t.side === 'p' && t.cls === 'unit') this.voice('select', t); this.dirty = 1; this.menu = 'main'; return; }
-    const a = this.r.toWorld(Math.min(d.x, d.x1), Math.min(d.y, d.y1)), b = this.r.toWorld(Math.max(d.x, d.x1), Math.max(d.y, d.y1));
-    let us = g.units('p').filter(u => !u.inside0 && u.x >= a.x - 0.3 && u.x <= b.x + 0.3 && (u.y - (u.air ? 1.6 : 0.5)) >= a.y - 0.5 && u.y - (u.air ? 1.6 : 0) <= b.y + 0.5);
+    const x0 = Math.min(d.x, d.x1), x1 = Math.max(d.x, d.x1), y0 = Math.min(d.y, d.y1), y1 = Math.max(d.y, d.y1);
+    let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? 9 : 0.9); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
     if (us.some(u => !u.d.worker)) us = us.filter(u => !u.d.worker || us.every(x => x.d.worker));
     if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.voice('select', us[0]); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
   move(e) { const p = this.P(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = true; this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
-    if (this.pan) { this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) / this.r.zoom; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) / this.r.zoom; this.r.clampCam(); }
+    if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.75; this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) * k; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) * k * 1.25; this.r.clampCam(); }
     if (this.drag) { this.drag.x1 = p.x; this.drag.y1 = p.y; }
     const t = this.pick(p.x, p.y); this.r.hover = t; const cv = this.r.cv; let cur = 'default';
     if (this.place) cur = 'crosshair'; else if (this.mode) cur = 'crosshair'; else if (t && t.side === 'e' && this.mine().length) cur = 'crosshair'; else if (t && t.cls === 'node' && this.mine().some(u => u.d.worker)) cur = 'pointer'; cv.style.cursor = cur; }
   // ---------- camera ----------
-  update(dt) { const r = this.r, sp = 900 * dt / r.zoom; let mx = 0, my = 0;
+  update(dt) { const r = this.r, sp = dt * (8 + r.cam.dist * 0.45); let mx = 0, my = 0;
     if (this.keys.ArrowLeft) mx -= 1; if (this.keys.ArrowRight) mx += 1; if (this.keys.ArrowUp) my -= 1; if (this.keys.ArrowDown) my += 1;
     // edge scrolling like the classics: push the mouse to any screen edge, faster the deeper you push
     if (this.mouse.in && !this.drag && !this.pan && document.hasFocus()) { const W = innerWidth, H = innerHeight, x = this.mouse.cx ?? -1, y = this.mouse.cy ?? -1, B = 26;
@@ -114,11 +112,11 @@ export class UI {
     const b = g.placeBuilding('p', this.place, x, y, use); if (!b) { this.toast(g.why('p', 'bldg', this.place) || 'Can\'t build there'); return; } this.voice('work');
     if (!(shift || d.wall) || g.why('p', 'bldg', this.place)) this.place = null; this.dirty = 1; }
   // ---------- overlay drawn inside the canvas: drag box and building ghost ----------
-  overlay(x, camx, camy) { const d = this.drag, z = this.r.zoom;
-    if (d && (Math.abs(d.x1 - d.x) > 3 || Math.abs(d.y1 - d.y) > 3)) { const a = Math.round(Math.min(d.x, d.x1) / z), b = Math.round(Math.min(d.y, d.y1) / z), w = Math.round(Math.abs(d.x1 - d.x) / z), h = Math.round(Math.abs(d.y1 - d.y) / z); x.fillStyle = '#40ff40'; x.fillRect(a, b, w, 1); x.fillRect(a, b + h, w, 1); x.fillRect(a, b, 1, h); x.fillRect(a + w, b, 1, h + 1); }
-    if (this.place) { const dd = BUILDINGS[this.place], w = this.r.toWorld(this.mouse.x, this.mouse.y), tx = Math.floor(w.x - dd.size / 2 + 0.5), ty = Math.floor(w.y - dd.size / 2 + 0.5), im = this.art.bldg['p:' + this.place];
-      x.globalAlpha = 0.6; x.drawImage(im.img, tx * S - camx - im.ax, ty * S - camy - im.ay); x.globalAlpha = 1;
-      for (let j = 0; j < dd.size; j++) for (let i = 0; i < dd.size; i++) { const ok = this.g.map.buildable(tx + i, ty + j); x.fillStyle = ok ? 'rgba(60,255,60,0.35)' : 'rgba(255,40,40,0.5)'; x.fillRect((tx + i) * S - camx + 1, (ty + j) * S - camy + 1, S - 2, S - 2); } } }
+  overlay3d(x) { const d = this.drag;
+    if (d && (Math.abs(d.x1 - d.x) > 3 || Math.abs(d.y1 - d.y) > 3)) { x.strokeStyle = '#40ff40'; x.lineWidth = 1.5; x.fillStyle = 'rgba(64,255,64,0.08)'; const a = Math.min(d.x, d.x1), b = Math.min(d.y, d.y1), w = Math.abs(d.x1 - d.x), h = Math.abs(d.y1 - d.y); x.fillRect(a, b, w, h); x.strokeRect(a + 0.5, b + 0.5, w, h); }
+    if (this.place) { const dd = BUILDINGS[this.place], w = this.r.toWorld(this.mouse.x, this.mouse.y), tx = Math.floor(w.x - dd.size / 2 + 0.5), ty = Math.floor(w.y - dd.size / 2 + 0.5); this.r.setGhost(this.place, 'p', dd.size, tx, ty);
+      for (let j = 0; j < dd.size; j++) for (let i = 0; i < dd.size; i++) { const ok = this.g.map.buildable(tx + i, ty + j); const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => this.r.toScreen(tx + i + 0.06 + a * 0.88, ty + j + 0.06 + b * 0.88, 0.1)); x.fillStyle = ok ? 'rgba(60,255,60,0.3)' : 'rgba(255,40,40,0.45)'; x.beginPath(); c.forEach((p, k) => k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill(); } }
+    else this.r.setGhost(null); }
   // ---------- top bar ----------
   top() { const g = this.g, r = g.res.p, F = SIDES[this.fac]; const pop = g.pop('p'), cap = g.popCap('p'); let goal = '';
     const L = g.L; if (L.goal === 'survive') { const left = Math.max(0, L.time - g.time); goal = `Hold out: ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; } else if (L.goal === 'kill') goal = `Destroy the enemy ${BUILDINGS[L.target].name}`; else goal = 'Destroy every enemy building';
