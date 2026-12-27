@@ -213,6 +213,10 @@
     </dialog>
 
     <div class="fg-toast" id="toast" role="status" aria-live="polite"></div>
+    <script>
+      addEventListener('error', (e) => { const t = document.getElementById('toast'); if (t) { t.textContent = 'Something broke: ' + (e.message || e.error); t.classList.add('show'); } });
+      addEventListener('unhandledrejection', (e) => { const t = document.getElementById('toast'); if (t) { t.textContent = 'Something broke: ' + (e.reason && e.reason.message || e.reason); t.classList.add('show'); } });
+    </script>
     <script type="module" src="app.js?v=20261227"></script>
   </body>
 </html>
