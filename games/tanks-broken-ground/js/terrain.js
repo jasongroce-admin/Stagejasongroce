@@ -105,6 +105,8 @@ export class Terrain{
     this.field.touch(0,i0,i1,j0,j1);this.mark(j0,j1);}
   mark(a,b){this.dirty=true;this.r0=Math.min(this.r0,a);this.r1=Math.max(this.r1,b);}
   // Only the rows that changed go to the graphics card.
+  // Hills throw shadows only when there is speed to spare.
+  shade(v){for(const t of this.tiles)t.m.castShadow=v;}
   flush(){this.tracks.flush();this.field.flush();if(!this.dirty)return;this.dirty=false;const a=this.geo.attributes,o=Math.max(0,this.r0)*NX*3,n=(Math.min(NZ-1,this.r1)+1)*NX*3-o;if(n>0)for(const k of['position','normal','aDug']){a[k].addUpdateRange(o,n);a[k].needsUpdate=true;}this.r0=1e9;this.r1=-1;}
   at(x,z=0){const fx=clamp((x-X0)/DX,0,NX-1.001),i=fx|0,u=fx-i,zz=clamp(z,Z0,Z1-.01),j=ZT[((zz-Z0)*5)|0],jj=zz>=ZS[j+1]&&j<NZ-2?j+1:j,v=clamp((zz-ZS[jj])/(ZS[jj+1]-ZS[jj])),h=this.h,q=jj*NX+i;
     return lerp(lerp(h[q],h[q+1],u),lerp(h[q+NX],h[q+NX+1],u),v);}

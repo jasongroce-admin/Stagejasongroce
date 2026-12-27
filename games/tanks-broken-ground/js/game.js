@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {clamp,lerp,damp,smooth,rand,pick,save,store} from './core.js';
 import * as V from './vehicles.js';
+import {many} from './slim.js';
 import {build,ROSTER} from './fleet.js';
 import {LAND,rail,freeze,rockMesh} from './shells.js';
 import {LOOK,lookOf,shellBody,trail,barrelBlast,launch} from './looks.js';
@@ -36,7 +37,7 @@ export class Game{
   // One of everything that can turn up in this battle, for the first hidden frame, so the graphics card has met it all
   // before the shooting starts and never has to stop and prepare something in the middle of a fight.
   parade(){const m=this.map,T=m.them,P=V.paint(...T.paint,.5,this.dirt()),g=new THREE.Group(),vs=[],p=this.player;for(const k of new Set([...Object.keys(MIX).filter(t=>!T.none?.includes(t)).flatMap(t=>mixOf(m,t)),...T.mark===''?[]:['blitz-ammo','blitz-troops']]))vs.push(model(P,k,T.mark));
-    vs.forEach((v,i)=>{if(i%2)v.g.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});v.g.position.set((i%5)*2,0,(i/5|0)*2);g.add(v.g);});const w=vs[0]&&new THREE.Mesh(new THREE.BoxGeometry(1,1,1),V.burnt);if(w)g.add(w);g.add(V.crate());for(const s of WEAPONS){const l=lookOf(s);if(l)g.add(shellBody(l));}g.add(V.shellMesh('shell'),V.shellMesh('miss'));this.paradeMore?.(g);this.nose?.();if(this.arrow)this.arrow.visible=true;g.traverse(o=>{o.frustumCulled=false;});g.position.set(p.x+16,p.y+1,p.z);this.scene.add(g);return()=>{this.scene.remove(g);for(const v of vs)v.dispose();};}
+    vs.forEach((v,i)=>{if(i%2)v.g.traverse(o=>{if(o.isMesh)o.frustumCulled=false;});v.g.position.set((i%5)*2,0,(i/5|0)*2);g.add(v.g);});const w=vs[0]&&new THREE.Mesh(new THREE.BoxGeometry(1,1,1),V.burnt);if(w){g.add(w);const I=new THREE.InstancedMesh(w.geometry,many(V.burnt),1);I.setMatrixAt(0,new THREE.Matrix4());I.castShadow=I.receiveShadow=true;g.add(I);}g.add(V.crate());for(const s of WEAPONS){const l=lookOf(s);if(l)g.add(shellBody(l));}g.add(V.shellMesh('shell'),V.shellMesh('miss'));this.paradeMore?.(g);this.nose?.();if(this.arrow)this.arrow.visible=true;g.traverse(o=>{o.frustumCulled=false;});g.position.set(p.x+16,p.y+1,p.z);this.scene.add(g);return()=>{this.scene.remove(g);for(const v of vs)v.dispose();};}
   // Who an enemy goes after. Battle overrides this once friendly tanks join.
   aimAt(u){return this.player;}
   routeDone(){return true;}

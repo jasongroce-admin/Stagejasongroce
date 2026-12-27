@@ -67,19 +67,20 @@ function model(k){if(cache[k])return cache[k];const S=SPEC[k],top=C(S.top),low=C
   const put=(g,c)=>{const o=strip(g),n=o.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)C(c).toArray(a,i*3);o.setAttribute('color',new THREE.BufferAttribute(a,3));L.push(o);};
   const mz=(S.w.at(-1)[0])*.68,q=at(mz),slope=Math.atan2(at(mz+.3)[2]-at(mz-.3)[2],.6);for(const s of[-1,1])for(const f of[1,-1])MARK[S.m](.62).forEach(([g,c],i)=>put(g.clone().rotateX(-PI/2*f).rotateY(-PI/2).translate(q[0]-q[1]*.45,f>0?q[1]*q[3]*.63+.02+i*.006:-q[1]*q[3]*.41-.02-i*.006,0).rotateX(-slope*s).translate(0,q[2],s*mz),c));
   for(const s of[-1,1])MARK[S.m](.36).forEach(([g,c],i)=>{const x=-2.35,u=clamp((x+1.4)/-2);put(g.clone().rotateY(s>0?0:PI).translate(x-(S.stripes?.9:0),.14,s*((S.f[3]?.[3]||.4)*(1-u*.38)-(S.stripes?.1:0)+.05+i*.008)),c);});
-  skin??=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18});blur??=new THREE.MeshBasicMaterial({color:0x2a2a28,transparent:true,opacity:.22,side:2,depthWrite:false});
+  skin??=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.5,metalness:.18});blur??=new THREE.MeshBasicMaterial({color:0x2a2a28,transparent:true,opacity:.22,side:2,forceSinglePass:true,depthWrite:false});
   const r=S.rad?1.95:1.7;return cache[k]={body:mergeGeometries(L.filter(Boolean)),prop:prop(r,S.blades),disc:new THREE.CircleGeometry(r,24).rotateY(PI/2),nose:nose+(S.rad?.2:.25),y:S.f[0][1]};}
 export function plane(k){const M=model(k),g=new THREE.Group(),b=new THREE.Mesh(M.body,skin),p=new THREE.Mesh(M.prop,skin),d=new THREE.Mesh(M.disc,blur);b.castShadow=true;p.position.set(M.nose,M.y,0);d.position.copy(p.position);g.add(b,p,d);g.prop=p;g.scale.setScalar(1.3);g.rotation.order='YZX';g.userData.fx=true;return g;}
 // ---- the way they fly ----
 // In over the mark, round in a wide turn, and back over it from another side. D: where the turn starts, 120 degrees between passes.
 const D=112,IN=250,OUT=290,TR=D*Math.tan(PI/6),ARC=TR*PI*4/3;
 export const LONG=IN+D+ARC+D+OUT;
+// Planes on the outside of the turn have further to go, so they ease into it instead of changing speed all at once.
 // Where a plane is after flying s metres: position, heading and how far it is from the mark on this pass (l).
 function along(q,s){let x,z,h,l,n;const sg=q.sg;if(s<IN+D){n=0;l=s-IN;h=q.a;x=Math.cos(h)*l;z=Math.sin(h)*l;}
-  else if(s<IN+D+ARC){n=2;const k=(s-IN-D)/TR;h=q.a+sg*k;l=999;const cx=Math.cos(q.a)*D-Math.sin(q.a)*sg*TR,cz=Math.sin(q.a)*D+Math.cos(q.a)*sg*TR;x=cx+Math.sin(h)*sg*TR;z=cz-Math.cos(h)*sg*TR;}
+  else if(s<IN+D+ARC){n=2;const u=(s-IN-D)/ARC,k=(u+(TR/(TR-sg*q.wide)-1)*u*(1-u)*(1-2*u))*PI*4/3;h=q.a+sg*k;l=999;const cx=Math.cos(q.a)*D-Math.sin(q.a)*sg*TR,cz=Math.sin(q.a)*D+Math.cos(q.a)*sg*TR;x=cx+Math.sin(h)*sg*TR;z=cz-Math.cos(h)*sg*TR;}
   else{n=1;l=s-IN-D-ARC-D;h=q.a+sg*PI*4/3;x=Math.cos(h)*l;z=Math.sin(h)*l;}
   const o=q.off[n===2?0:n]||[0,0],k=n===2?0:1-smooth(12,D*.95,Math.abs(l)),w=q.wide*(n===2?1:.45+.55*smooth(0,D,Math.abs(l))*1);x+=o[0]*k-Math.sin(h)*w;z+=o[1]*k+Math.cos(h)*w;
-  const m=n===2?D:Math.abs(l),y=(l<0||n===2?q.lo+(q.hi-q.lo)*smooth(5,D*1.02,m):q.lo+(q.hi-q.lo)*smooth(-8,D*.9,m))+(m>D?(m-D)*.09:0);return{x,y,z,h,l,n};}
+  const m=n===2?D:Math.abs(l),y=(l<0||n===2?q.lo+(q.hi-q.lo)*smooth(5,D*1.02,m):q.lo+(q.hi-q.lo)*smooth(0,D*.9,m))+(m>D?(m-D)*.09:0);return{x,y,z,h,l,n};}
 const LIGHT=/^(buggy|truck|moto|drone)$/,GUNS=/^(turret|launcher|mortar)$/;
 const BOMB={...E.raid,R:6,dmg:78,air:1},ROCKET={...E.rocket,air:1,id:'',R:2.7,depth:.7,dmg:19,g:.2,light:1};
 const reach=(g,x,z)=>Math.max(g.ter.at(x,z),g.map.water?.y??-99);
