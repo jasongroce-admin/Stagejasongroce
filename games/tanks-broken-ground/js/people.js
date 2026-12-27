@@ -4,7 +4,7 @@ import {strip,box,cylX,ball,tube,rubber,skin,brass,wood} from './vehicles.js';
 import {NOISE,BUMP} from './core.js';
 const PI=Math.PI,V3=(a)=>new THREE.Vector3(...a);
 // Wool and cotton: a fine weave, soft creases and a little road dust. No scratches or shine, unlike the vehicles.
-const dye=(a,b)=>{const m=new THREE.MeshStandardMaterial({color:a,roughness:.97});m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(b)};s.vertexShader='varying vec3 vO;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;');
+const dye=(a,b)=>{const m=new THREE.MeshStandardMaterial({color:a,roughness:.97});m.userData.c2=b;m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(b)};s.vertexShader='varying vec3 vO;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;');
   s.fragmentShader='varying vec3 vO;uniform sampler2D uN;uniform vec3 uC2;float cB;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`vec2 u=vec2(vO.x+vO.z,vO.y);vec4 f=texture2D(uN,u*vec2(1.6,1.3)),w=texture2D(uN,u*6.);cB=f.r*.016+f.b*.01+w.a*.002;diffuseColor.rgb=mix(diffuseColor.rgb,uC2,smoothstep(.35,.65,f.g))*(.74+.36*f.r+.16*w.g);`).replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,cB,1.);');};return m;};
 // coat, trousers, headgear, webbing, colour of the trim on the collar
 const KIT={

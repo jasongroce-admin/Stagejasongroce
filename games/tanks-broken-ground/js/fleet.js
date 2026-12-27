@@ -204,6 +204,7 @@ function pak(p,mark,k){const v=new Veh();v.wmat2=p;const big=k==='pak40',L=big?2
   v.arm(0,.72,.1,.12,L,2.6,1.9,1.3);v.low=1;return v;}
 const MAKE={sherman:(p,m)=>sherman(p,m),jumbo:(p,m)=>sherman(p,m,1),pershing,t34:(p,m)=>t34(p,m),'t34-85':(p,m)=>t34(p,m,1),kv1,churchill,pz3,stug,pz4d:(p,m)=>pz4(p,m,'d'),pz4:(p,m)=>pz4(p,m,'g'),pz4h:(p,m)=>pz4(p,m,'h'),tiger,panther,kingtiger,pz35t:(p,m)=>light(p,m,'pz35t'),pz38t:(p,m)=>light(p,m,'pz38t'),pz2:(p,m)=>light(p,m,'pz2'),hago:(p,m)=>light(p,m,'hago'),m14:(p,m)=>light(p,m,'m14'),jeep,kubel,sdkfz222,moto,'blitz-ammo':(p,m)=>blitz(p,m,'ammo'),'blitz-troops':(p,m)=>blitz(p,m,'troops'),sdkfz251:(p,m)=>halftrack(p,m),mortar251:(p,m)=>halftrack(p,m,'mortar'),blitz,pak38:(p,m)=>pak(p,m,'pak38'),pak40:(p,m)=>pak(p,m,'pak40'),type1:(p,m)=>pak(p,m,'type1')};
 export const build=once('fleet',(p,kind,mark='cross')=>{const v=MAKE[kind](p,mark);v.kind=kind;return v;});
+export const raw=(p,kind,mark='cross')=>MAKE[kind](p,mark);
 export const has=k=>k in MAKE;
 // What each vehicle is like in battle: name, toughness, speed, strength of its gun, and plate in millimetres with slope counted (front, side, rear).
 export const ROSTER={
