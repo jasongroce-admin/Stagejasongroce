@@ -48,7 +48,7 @@ export const MAPS=[
  me:{kind:'t34',gun:'t34-42',mark:'red',paint:[0x6d6a62,0x57524a]},them:{paint:[0x545a5c,0x494c4a],names:DE,none:['drone','boss','launcher'],mix:{buggy:['sdkfz251','kubel'],tank:['pz3','stug','pz4'],heavy:['pz4'],turret:['pak38']}},
  sky:{zen:0x56616e,hor:0xb3a89a,gnd:0x5f564c,sun:0xf6dcb8,c1:0x5d5f64,c2:0xc9c2b8,cloud:.84,elev:22,az:150,power:2.5,amb:1,haze:.0056,fog:0x9a9186,disc:.3},grade:{ex:1.02,sat:.93,tint:[1.01,1,.99]},
  ground:{uG1:0x6b6452,uG2:0x8d8468,uD1:0x40362d,uD2:0x70614f,uR1:0x57524b,uR2:0x857d70,uPatch:.5,uWet:.35},
- flora:{bd:.35,bh:.45,grass:1400,g1:0x6a6440,g2:0x968a5c,gs:.7,bare:.62,rocks:260,rockC:0x7b7268,trees:16,tree:'dead',bark:0x2b2420},weather:{kind:1,color:0xc0c4c6,count:260},wind:[-2,2],war:.9,bedrock:-16,
+ flora:{bd:.35,bh:.45,grass:1400,g1:0x6a6440,g2:0x968a5c,gs:.7,bare:.62,b1:1.35,b2:1.25,rocks:260,rockC:0x7b7268,trees:16,tree:'dead',bark:0x2b2420},weather:{kind:1,color:0xc0c4c6,count:260},wind:[-2,2],war:.9,bedrock:-16,
  height:(x,z)=>ground('stalingrad')(x,z)+bump(x,z,7,1.4),
  build(t,add){town(this,t,add);const p=placer(t,add,1,4),r=seeded(31);t.road([[14,2],[60,3],[160,2],[310,4]],4,.32);t.road([[66,-112],[68,0],[64,112]],3.4,.3);t.road([[14,-4],[310,-5]],.5,.5);t.road([[14,-6],[310,-7]],.5,.5);
   p(B.mill,30,-24,24,11,24,10,11,[.72,.58,.5]).relay=true;p(B.mill,28,16,20,9,20,10,9,[.62,.52,.46]);p(B.chimney,54,-38,4,4,26);p(B.chimney,50,34,4,4,24);p(B.wall,70,-22,9,1,9,2,L.BRICK,1);p(B.wall,70,10,9,1,9,2,L.BRICK,1);
@@ -59,7 +59,7 @@ export const MAPS=[
  brief:'You lead a British Sherman of the 9th Armoured Brigade. German guns wait beyond the Rahman Track, and the sun is rising behind you. Break them before they pick you out.',
  hist:{real:'The 9th Armoured Brigade reached the guns just as dawn lit its tanks from behind. It lost most of them and never took the ridge, but it broke into the gun line. Rommel began to pull back that evening, and the full retreat started on 4 November.',best:'The gun line falls before sunrise and the brigade survives. Rommel never gets the two days he needed to slip away, and the war in Africa ends sooner.',win:'The gap opens at Tel el Aqqaqir and most of your crews live to drive through it.',lose:'The guns hold, as they did for most of that morning. The breakthrough costs another two days.'},
  me:{kind:'sherman',mark:'star',paint:[0xb09a6c,0x6c6a50]},them:{paint:[0xa8905e,0x7d6a45],names:DE,mix:{buggy:['kubel','sdkfz222'],tank:['pz3','m14','pz4d'],heavy:['pz4'],turret:['flak','pak38']},none:['drone','boss']},
- sky:{zen:0x31507f,hor:0xe9b98a,gnd:0x9a7a55,sun:0xffc890,c1:0x8b7f8c,c2:0xffd9b4,cloud:.3,elev:14,az:176,power:4.6,amb:.85,haze:.0026,fog:0xd2ae8c},grade:{ex:1.02,sat:.98,tint:[1.01,1,1]},
+ sky:{zen:0x31507f,hor:0xe9b98a,gnd:0x9a7a55,sun:0xffd8b0,c1:0x8b7f8c,c2:0xffd9b4,cloud:.3,elev:14,az:176,power:4.6,amb:.85,haze:.0026,fog:0xd2ae8c},grade:{ex:1.0,sat:.82,tint:[1,1,1.03]},
  ground:{uG1:0xa88a5e,uG2:0xc8ab7c,uD1:0x8a6c46,uD2:0xb79566,uR1:0x7d6548,uR2:0xb89a70,uStr:.3,uPatch:.6,uSl:[.2,.42]},
  flora:{bd:.16,bh:.36,b1:1.25,b2:1.15,grass:1500,g1:0x86794a,g2:0xb09c66,gs:.6,bare:.72,rocks:170,rockC:0xb09468,rs:.7},weather:{kind:4,color:0xd8b88c,count:420},wind:[-2.4,2.4],war:.35,mud:1,bedrock:-14,
  height:(x,z)=>ground('alamein')(x,z)+bump(x,z,3,1.4),
@@ -85,9 +85,9 @@ export const MAPS=[
  brief:'Hundreds of Soviet tanks charge through the wheat between the river and the railway. You are in one of the T-34s. Take Hill 252.2 and hold the line.',
  hist:{real:'About 500 Soviet tanks attacked from half past eight that morning. Many ran into their own anti-tank ditch, and they lost at least 340 to a far smaller German force. The Germans kept Hill 252.2 but never took Prokhorovka, and Hitler called off the Kursk offensive the next day.',best:'The charge reaches the hill in good order and takes it. The German corps is broken in a morning instead of worn down over weeks.',win:'Hill 252.2 is Soviet again and hundreds of crews are still alive to drive on.',lose:'The charge burns out in the wheat below the hill, as it did in 1943.'},
  me:{kind:'t34',mark:'red',paint:[0x4c5a34,0x39452a]},them:{paint:[0x9a8a58,0x5f6a3c],names:DE,mix:{buggy:['sdkfz251','kubel'],tank:['pz4h','pz3','stug'],heavy:['tiger'],turret:['pak40','flak']}},
- sky:{zen:0x3a6da6,hor:0xd6dadb,gnd:0x8a7a58,sun:0xfff0d2,c1:0x8f98a4,c2:0xffffff,cloud:.58,elev:44,az:112,power:3.9,amb:.75,haze:.0025},grade:{ex:.93,sat:1.04,tint:[1,1,1.01]},
+ sky:{zen:0x3a6da6,hor:0xd6dadb,gnd:0x8a7a58,sun:0xfff0d2,c1:0x8f98a4,c2:0xffffff,cloud:.58,elev:44,az:112,power:3.9,amb:.75,haze:.0025},grade:{ex:.93,sat:.95,tint:[1,1,1.01]},
  ground:{uG1:0x7f7d3a,uG2:0xb7a254,uD1:0x33291f,uD2:0x5a4835,uR1:0x57524a,uR2:0x8a8276,uPatch:.66},
- flora:{bh:.95,grass:9500,g1:0x96803c,g2:0xc8ad68,gs:1.1,rocks:16,rockC:0x8b8478,trees:26,tree:'leaf',t1:0x3f5a20,t2:0x75802f,woods:[[17,-130,64,9,75],[163,128,67,12,80],[176,-34,9,6,16],[20,58,16,7,20]]},wind:[-1.6,1.6],war:.35,bedrock:-14,
+ flora:{bh:.95,grass:9500,g1:0x928252,g2:0xc4b482,gs:1.1,rocks:16,rockC:0x8b8478,trees:26,tree:'leaf',t1:0x3f5a20,t2:0x75802f,woods:[[17,-130,64,9,75],[163,128,67,12,80],[176,-34,9,6,16],[20,58,16,7,20]]},wind:[-1.6,1.6],war:.35,bedrock:-14,
  // The railway runs along a bank on the right of the field, and the old anti-tank ditch lies across it.
  height:(x,z)=>{let h=ground('prokhorovka')(x,z)+bump(x,z,8,.8);const r=Math.abs(z-75);h+=smooth(8.5,2.6,r)*3.6*smooth(24,60,x);const c=x-96-Math.sin(z*.05)*5;return h-smooth(5.4,1.6,Math.abs(c))*2.5*smooth(60,54,Math.abs(z))+smooth(5,7,c)*smooth(12,8,c)*.9;},
  build(t,add){town(this,t,add);const p=placer(t,add);t.road([[14,-2],[60,0],[150,6],[310,2]],2.8,.4);t.road([[14,74],[310,74]],.5,.5);t.road([[14,76],[310,76]],.5,.5);
@@ -99,7 +99,7 @@ export const MAPS=[
  brief:'Whoever holds this low hill can see all the way to Caen. Take your Churchill up through the wheat and silence the rocket batteries on the slopes behind it.',
  hist:{real:'The 43rd Wessex Division and its Churchill tanks fought up the slope against two SS panzer divisions, Tigers and a brigade of rocket launchers. About 2,000 men fell in two days and neither side could hold the top. The British took it almost unopposed on 4 August.',best:'The rockets go quiet and the hill is taken in a day. The panzers pinned here are caught in the open, and Normandy breaks weeks early.',win:'The batteries are gone and the crest is yours before the slopes fill with dead.',lose:'The rockets keep falling and the hill stays no man’s land, as it did until August.'},
  me:{kind:'churchill',mark:'star',paint:[0x4f5636,0x3c4029]},them:{paint:[0x94845a,0x54633a],names:DE,mix:{buggy:['kubel','sdkfz251'],tank:['pz4h','stug'],heavy:['tiger','panther'],turret:['pak40']}},
- sky:{zen:0x4a6c94,hor:0xc7cfd3,gnd:0x7a7656,sun:0xfff2dc,c1:0x7b8692,c2:0xeef2f4,cloud:.72,elev:38,az:126,power:3,amb:.88,haze:.0033},grade:{ex:.98,sat:1.05,tint:[1,1,1.01]},
+ sky:{zen:0x4a6c94,hor:0xc7cfd3,gnd:0x7a7656,sun:0xfff2dc,c1:0x7b8692,c2:0xeef2f4,cloud:.72,elev:38,az:126,power:3,amb:.88,haze:.0033},grade:{ex:.98,sat:.96,tint:[1,1,1.01]},
  ground:{uG1:0x4f6a2e,uG2:0x8a9148,uD1:0x4a3524,uD2:0x7a5e41,uR1:0x5d574c,uR2:0x958c7c,uPatch:.68},
  flora:{bh:.85,grass:9000,g1:0x7f8440,g2:0xb9a55e,gs:1,rocks:24,rockC:0x9a917f,trees:42,tree:'leaf',t1:0x35521e,t2:0x6f7d30,woods:[[206,-32,15,9,34],[60,38,14,10,30,1],[122,-46,15,8,28,1],[105,132,87,12,80],[25,-134,102,12,82]]},wind:[-1.6,2],war:.55,bedrock:-14,
  height:(x,z)=>ground('hill112')(x,z)+bump(x,z,4,1),
@@ -200,7 +200,7 @@ export const MAPS=[
  brief:'What if the Maus had fought? The army’s bunkers at Zossen hid the largest tank ever built. In this battle it drives out to meet your T-34.',
  hist:{real:'The Maus weighed 188 tonnes and only two were built. Neither is known to have fought. One was blown up near Zossen as the Red Army closed in, and the parts were joined into the single Maus that sits in a museum at Kubinka today.',best:'The Maus burns on its first morning out. The road to Berlin stays open and the war ends on time.',win:'The giant is stopped among the pines. Berlin has nothing left to send.',lose:'The Maus holds the road, and the war in Europe runs on past 8 May.'},
  me:{kind:'t34-85',mark:'red',paint:[0x46523a,0x39402c]},them:{paint:[0x8b7f58,0x4b5a3a],names:DE,mix:{buggy:['kubel','sdkfz251'],tank:['stug','pz4h'],heavy:['kingtiger'],turret:['flak']}},
- sky:{zen:0x46566c,hor:0xc49a7c,gnd:0x4e4a40,sun:0xffc89c,c1:0x4c5260,c2:0xd0b0a0,cloud:.7,elev:15,az:130,power:3,amb:.95,haze:.0045,fog:0x9a8478},grade:{ex:1.06,sat:1.02,tint:[1.01,1,1]},
+ sky:{zen:0x46566c,hor:0xc49a7c,gnd:0x4e4a40,sun:0xffc89c,c1:0x4c5260,c2:0xd0b0a0,cloud:.7,elev:15,az:130,power:3,amb:.95,haze:.0045,fog:0x9a8478},grade:{ex:1.21,sat:1.02,tint:[1.01,1,1]},
  ground:{uG1:0x4a5230,uG2:0x77754a,uD1:0x4a3a2c,uD2:0x84694c,uR1:0x4c4842,uR2:0x7c766c,uPatch:.58},
  flora:{grass:5200,g1:0x55602e,g2:0x95904e,gs:.9,rocks:50,rockC:0x807a70,trees:110,tree:'pine',t1:0x2c4426,t2:0x52663a,ts:1.15,woods:[[75,-134,218,17,188],[75,132,218,18,188],[70,-40,16,9,26],[150,40,16,9,26]]},wind:[-1.5,1.5],war:.35,bedrock:-14,
  height:(x,z)=>ground('zossen')(x,z)+bump(x,z,9,1),

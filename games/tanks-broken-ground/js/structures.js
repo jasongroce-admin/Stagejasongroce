@@ -1,6 +1,7 @@
 // Buildings made of real pieces. Each block carries load; cut the supports and what is above comes down.
 import * as THREE from 'three';
 import {NOISE,BUMP,rand,clamp,seeded,smooth,noise2} from './core.js';
+import {GFX} from './gfx.js';
 export const L={BRICKWIN:0,PLASTERWIN:1,METAL:2,WOOD:3,CONTAINER:4,CONCRETE:5,STEEL:6,ROOF:7,BRICK:8,PLASTER:9,PANELWIN:10,HAZARD:11,STONEWIN:12,STONE:13,TIMBERWIN:14,THATCH:15,SLATE:16,LOGWIN:17};
 const HP=[26,24,14,13,20,42,60,12,26,24,24,55,30,32,20,8,12,18],REACH=[3,4,5,5,6,5,8,5,3,4,5,8,3,3,4,5,5,5];
 // How a block breaks: 0 toothed masonry, 1 splintered planks and tiles, 2 jagged concrete with bent bars
@@ -109,13 +110,19 @@ function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness
       bc*=mix(.58+.42*n1.r+.32*n2.g,1.,gG);
       bc=mix(bc,bc*vec3(.52,.47,.42),smoothstep(.58,.85,n1.b*.55+n1.g*.5)*.75*(1.-gG));
       bc*=mix(.55,1.,smoothstep(-.4,1.8,vC.y));
+      ${GFX.walls?`if(ext&&gG<.5){float L=dot(bc,vec3(.3,.59,.11)),w3=texture2D(uN,vec2(q.x*.9+vI.z*3.,q.y*.045)).r,w4=texture2D(uN,vec2(q.x*.31,q.y*.02+vI.z)).g;
+        // Bare wood turns silver grey in the weather, unevenly from board to board; other walls get rain streaks and damp at the foot.
+        if(lay==3.)bc=mix(bc,vec3(L)*vec3(1.1,1.04,.95),.42+.42*w3)*(.62+.72*w4);else if(lay==17.)bc=mix(bc,vec3(L)*vec3(1.1,1.03,.93),.3+.35*w3)*(.75+.45*w4);
+        else if(lay!=7.&&lay!=15.&&lay!=16.)bc*=1.-.34*smoothstep(.52,.8,w3)*(1.-flatK);
+        bc=mix(bc,bc*vec3(.62,.66,.5),smoothstep(1.1,.1,vC.y+n1.g*.9)*.6*(1.-flatK));
+        if(lay==7.||lay==16.||lay==15.)bc=mix(bc,vec3(.2,.21,.12)*(.6+n2.g),smoothstep(.6,.84,n1.g*.6+n2.r*.4)*.55);}`:''}
       if(!ext)bc*=lay==3.?.72:.86;if(room)bc*=.8;
       if(gM>.5)bc=vec3(.27,.13,.07)*(.6+n2.g);
       float rl=expo>.5?coreOf(lay):ext?lay:core,kf=(1.-flatK)*(room&&expo<.5?.1:1.)*(1.-gM);gB3=vec3(dot(tx.rgb,vec3(.33)),dot(texture(uT,vec3(q/3.+gx,rl)).rgb,vec3(.33)),dot(texture(uT,vec3(q/3.+gy,rl)).rgb,vec3(.33)));if(expo>.5)gB3.x=dot(texture(uT,vec3(q/3.,rl)).rgb,vec3(.33));gB3=gB3*kf-vec3(expo,expo+dFdx(expo),expo+dFdy(expo))*.35;
       gW=step(.66,wr)*gG*uNight*(.35+.65*fract(q.y/3.));
       // Soot licks upwards in patches instead of tinting the whole block
       float soot=clamp(char*1.5*(.35+n1.r*.9),0.,.86);
-      float sn=uSnowy*smoothstep(.55,.8,vUp.y+(n2.r-.5)*.4);
+      float sn=uSnowy*${GFX.walls?'smoothstep(.42,.6,vUp.y+(n2.r-.5)*.16)*smoothstep(.06,.24,n1.r*.7+n2.g*.3)':'smoothstep(.55,.8,vUp.y+(n2.r-.5)*.4)'};
       diffuseColor.rgb=bc;`)
     .replace('#include <color_fragment>','diffuseColor.rgb*=mix(vec3(1.),vColor,ext&&!room?(1.-gG)*(1.-expo*.7)*(1.-flatK*.6):.25);diffuseColor.rgb*=1.-soot;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),sn*(1.-soot));')
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(gM>.5?.6:core==6.?.55:lay==16.?.5:.92,.08,gG);')

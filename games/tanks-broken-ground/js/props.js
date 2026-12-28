@@ -5,8 +5,9 @@ import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {strip,box,cylX,cylY,cylZ,ball,tube} from './vehicles.js';
 import {raw} from './fleet.js';
 import {NOISE,BUMP,clamp,rand,seeded} from './core.js';
+import {GFX} from './gfx.js';
 const PI=Math.PI,C=h=>new THREE.Color(h);
-const WOOD=C(0x6d5a43),DARK=C(0x46382a),PALE=C(0x94836a),BAG=C(0x8c7c5a),IRON=C(0x3a3632),RUST=C(0x5c3c28),STRAW=C(0xb09448),PAINT=C(0x4a5238),WHITE=C(0xc9c4b4),STONE=C(0x8d8a82),BRASS=C(0x9a7a3c);
+const WOOD=C(0x6d5a43),DARK=C(0x46382a),PALE=C(0x94836a),BAG=C(0x8c7c5a),IRON=C(0x3a3632),RUST=C(0x5c3c28),STRAW=C(GFX.ground?0x9a875a:0xb09448),PAINT=C(0x4a5238),WHITE=C(0xc9c4b4),STONE=C(0x8d8a82),BRASS=C(0x9a7a3c);
 // Weld painted shapes into one: [[colour, shapes], ...]. Each shape gets its own slightly different shade.
 function weld(list){const G=[],r=seeded(3);for(const[c,gs]of list)for(const g0 of gs.flat()){const g=strip(g0),n=g.attributes.position.count,a=new Float32Array(n*3),k=.82+r()*.36;for(let i=0;i<n;i++){a[i*3]=c.r*k;a[i*3+1]=c.g*k;a[i*3+2]=c.b*k;}g.setAttribute('color',new THREE.BufferAttribute(a,3));G.push(g);}return mergeGeometries(G);}
 const bag=(x,y,z,ry=0)=>strip(new THREE.SphereGeometry(1,7,5).scale(.31,.115,.19)).rotateY(ry).translate(x,y,z);

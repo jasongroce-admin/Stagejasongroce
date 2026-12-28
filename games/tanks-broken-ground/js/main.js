@@ -16,6 +16,7 @@ import {overlay3,planView} from './overlay.js';
 import {MAPS} from './maps.js';
 import {wrap} from './chase.js';
 import {shadeOnly} from './slim.js';
+import {GFX,LIGHT} from './gfx.js';
 import {WEAPONS,LEVELS} from './weapons.js';
 import {drawFrame,setup} from './cockpit.js';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -222,11 +223,16 @@ const LOOKDIR=new THREE.Vector3();
 // Where detail matters most: under the camera on the ground, or further along its view when it looks down from high up.
 function eyeOf(){const p=cam.position,d=cam.getWorldDirection(LOOKDIR),h=p.y-game.ter.at(p.x,p.z),l=Math.hypot(d.x,d.z)||1,t=h>18&&d.y<-.05?Math.min(260,h/-d.y):0;game.eye={x:p.x+d.x*t,z:p.z+d.z*t,dx:t?0:d.x/l,dz:t?0:d.z/l};flora.view=cam.matrixWorldInverse;flora.near(game.eye,p.y);}
 const MOOD={haze:0,ex:1},u0=post.out.uniforms;
+// Everything in the air that depends on the battle: mist, cloud shadows, the mirror in the water and the blur of speed.
+const camWas=new THREE.Vector3(),camMv=new THREE.Vector3();
+function air(real){LIGHT.uSv.value.copy(sky.dir).transformDirection(cam.matrixWorldInverse);const s=game.map.sky,above=game.bs||game.mk||game.top,y=post.air??={};y.sun=sky.sun;y.t=game.time;y.base=(game.player?.y??0)-1;y.mist=above?0:(s.mist??clamp((52-s.elev)/34,.2,1)*clamp(s.haze/.0035,.7,1.3));y.cloud=clamp((s.cloud-.2)*3)*clamp((.82-s.cloud)*5)*.75*(s.disc??1);
+  water.mirror(renderer,scene,cam,ter,sky.dome,[weather.mesh],grade<1&&!above);
+  const u=u0.uMv.value,d=camMv.copy(cam.position).sub(camWas);camWas.copy(cam.position);const l=d.length(),on=GFX.blur&&grade<2&&game.state==='play'&&!above&&!save.cockpit&&!ctl().zoom&&game.player&&real>.002&&l<2.5&&l/real>5;if(on){d.multiplyScalar(.0125/real);const q=camMv.applyQuaternion(cam.quaternion.clone().invert());u.set(q.x,q.y,q.z,1);u0.uPl.value.set(game.player.x,game.player.y+1.2,game.player.z).applyMatrix4(cam.matrixWorldInverse);}else u.w=0;}
 function draw(real){game.camera(cam,real,W/H);cam.updateMatrixWorld();eyeOf();const c=game.cam;{const M=game.state==='menu'||game.state==='brief'?null:game.mood,g=game.map.grade;MOOD.haze=M?.haze||0;MOOD.ex=M?.ex??1;u0.sat.value=game.bs?u0.sat.value:g.sat*(M?.sat??1);u0.tint.value.set(...g.tint.map((v,i)=>v*(M?.tint[i]??1)));}scene.fog.density=(game.map.sky.haze+MOOD.haze)*(game.bs||game.mk?.3:game.state==='brief'?.32:game.chasing?.8:Math.min(1,58/c.d));{const f=scene.fog;f.base??=f.color.clone();if(f.for!==game.map){f.for=game.map;}f.color.copy(f.base);if(game.state!=='menu')game.haze.apply(f,f.base,game.bs||game.mk?.2:game.state==='brief'?0:game.top?.5:1);fx.u.uFog.value.copy(f.color);}fx.u.uFd.value=scene.fog.density;if(game.chasing||game.state==='menu'){const f=v3.set(0,0,-1).transformDirection(cam.matrixWorld);if(game.bs){f.set(game.bs.dx,0,game.bs.dz);}sky.follow(c.x+f.x*26,c.y,game.bs||game.cam.up>80?110:58,game.time,c.z+f.z*26);weather.update(game.time,new THREE.Vector3(cam.position.x+f.x*34,c.y+10,cam.position.z+f.z*34),game.wind);}sky.dome.position.copy(cam.position);water.u.uT.value=game.time;fx.update(game.state==='pause'?0:Math.min(real,.05)*game.ts,cam);
   const u=post.out.uniforms;u.hurt.value=game.hurtK*.7;u.foc.value=clamp((1-game.ts)*1.25);u.ex.value=game.map.grade.ex*MOOD.ex*(game.bs?game.map.snow?.95:1.6:1)*(1+game.flash*2.6);u.tm.value=game.time%7;u.asp.value=W/H;{const sw=u.sw.value;for(const q of sw)q.w=0;let i=0;const rx=v3.set(1,0,0).transformDirection(cam.matrixWorld).clone();
     for(const w of fx.waves.slice(-4)){const a=pt(w.x,w.y,w.z);if(a[2])continue;const k=w.t/.85,rr=w.R*(1.1+w.t*30),b=pt(w.x+rx.x*rr,w.y+rx.y*rr,w.z+rx.z*rr),d=cam.position.distanceTo(v3.set(w.x,w.y,w.z));
       sw[i++].set(a[0]/W,1-a[1]/H,Math.hypot(b[0]-a[0],b[1]-a[1])/H,clamp(w.R/5,.4,2.2)*.011*(1-k)*(1-k)*clamp(70/d,.3,1.4));}}
-  renderer.shadowMap.needsUpdate=(shade=(shade+1)%(grade<3&&game.sorties.length?1:GRADES[grade].sh))===0||real<.002;post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
+  renderer.shadowMap.needsUpdate=(shade=(shade+1)%(grade<3&&game.sorties.length?1:GRADES[grade].sh))===0||real<.002;air(real);post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
 function loop(t){requestAnimationFrame(loop);const real=Math.min(.1,(t-last)/1000||.016);last=t;if(!run||busy)return;
   // Screens show frames at an even beat, but the time measured between them wobbles, and fast things such as planes show it.
   // So each step follows the recent average, and whatever that leaves over is paid back a little at a time.
