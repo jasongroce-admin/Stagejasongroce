@@ -47,7 +47,12 @@ const lib = {
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()));
 
 /* ---------- viewer ---------- */
-const viewer = new Viewer($('#stage'));
+let viewer;
+try { viewer = new Viewer($('#stage')); } catch {
+  $('#stageEmpty').innerHTML = '<p><strong>This browser cannot show 3D right now.</strong></p><p>Turn on hardware acceleration in your browser settings, or try Edge or Chrome. You can still build and download models.</p>';
+  const noop = () => {};
+  viewer = new Proxy({ clips: [], model: null }, { get: (t, k) => (k in t ? t[k] : noop), set: (t, k, v) => { t[k] = v; return true; } });
+}
 let current = null; // { item, spec?, history: [] }
 let partIndex = new Map();
 
