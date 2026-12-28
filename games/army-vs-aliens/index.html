@@ -10,7 +10,7 @@
 <body>
 <section class="screen on" id="title">
   <div class="logo"><small>A strategy game</small><h1>ARMY <em>vs</em> ALIENS</h1><p>The battle for Harlan Valley</p></div>
-  <div><button class="big" id="btnOn"></button><button id="btnPlay">Choose a battle</button></div>
+  <div><button class="big" id="btnOn"></button><button id="btnPlay">Choose a battle</button><button id="btnSurv">Survival</button></div>
   <div class="diff">Difficulty: <button data-diff="0">Recruit</button><button data-diff="1">Regular</button><button data-diff="2">Veteran</button></div>
   <div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div>
   <p class="note">In-progress build. Best on a computer with a mouse.</p>
@@ -23,6 +23,9 @@
   </div>
   <button id="sidesBack">Back</button>
 </section>
+<section class="screen" id="surv"><h2>Survival</h2><p class="lead">Hold one base through 20 waves. Pick a random bonus after each wave, and spend your medals on upgrades that stay for the next try.</p>
+  <div class="pick duo"><button class="side army" data-surv="army"><b>Play the Army</b><small data-best="army"></small></button><button class="side aliens" data-surv="aliens"><b>Play the Collectors</b><small data-best="aliens"></small></button></div>
+  <h3>Lasting upgrades <span id="medals"></span></h3><div id="perks"></div><button id="survBack">Back</button></section>
 <section class="screen" id="camp"><h2 id="campTitle"></h2><p id="campBlurb"></p><div id="levels"></div><div><button id="campBack">Back</button><button id="wipe">Start this campaign over</button></div></section>
 <script type="module" src="js/start.js"></script>
 </body>

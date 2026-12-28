@@ -3,25 +3,28 @@
 import { SIDES, BUILDINGS } from './data.js';
 import { LEVELS, loadLevel } from '../levels/index.js';
 import { goalText } from './quest.js';
-import { open, started, finished, record, clock, choices } from './progress.js';
+import { open, started, finished, record, clock, choices, survival, survived } from './progress.js';
+import { WAVES } from './perks.js';
 import * as mouse from './grab.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
-const ask = new URLSearchParams(location.search), st = { side: ask.get('side') || 'army', level: (+ask.get('battle') || 1) - 1, L: null };
-const go = i => { location.href = `play.html?side=${st.side}&battle=${i + 1}`; }, home = () => { location.href = `index.html#${st.side}`; };
+const ask = new URLSearchParams(location.search), st = { side: ask.get('side') || 'army', level: (+ask.get('battle') || 1) - 1, L: null, surv: ask.get('battle') === 'survival' };
+const go = i => { location.href = `play.html?side=${st.side}&battle=${i + 1}`; }, home = () => { location.href = `index.html#${st.surv ? 'survival' : st.side}`; };
+const wild = async side => (await import('../levels/survival.js')).default(side, survival().perks, (Math.random() * 4) | 0);
 let battle = null;
 
-function brief() { const L = st.L; show('brief'); document.title = `${L.name} · Army vs Aliens`; $('briefTitle').textContent = `${st.level + 1}. ${L.name}`; $('briefPlace').textContent = L.place; $('briefText').innerHTML = L.story.map(s => `<p>${s}</p>`).join('');
+function brief() { const L = st.L; show('brief');
+  if (L.survival) { document.title = 'Survival · Army vs Aliens'; $('briefTitle').textContent = 'Survival'; $('briefPlace').textContent = L.place; $('briefText').innerHTML = `<p>Hold your ${BUILDINGS[SIDES[st.side].hall].name} through ${WAVES} waves. They come from the edges of the map, and every fifth wave brings something big.</p><p>After each wave you pick one of ${L.survival.choice ? 'four' : 'three'} random bonuses. The first wave comes after 1:40.</p><p>Every wave you beat earns a medal for lasting upgrades, also when you lose.</p>`; const b = survival().best[st.side]; $('briefGoal').textContent = b ? `Your best so far: ${b} of ${WAVES} waves.` : `Goal: beat all ${WAVES} waves.`; return; } document.title = `${L.name} · Army vs Aliens`; $('briefTitle').textContent = `${st.level + 1}. ${L.name}`; $('briefPlace').textContent = L.place; $('briefText').innerHTML = L.story.map(s => `<p>${s}</p>`).join('');
   if (L.stages) $('briefGoal').innerHTML = `Your mission, in ${L.stages.length} steps:</p><ol>${L.stages.map(s => `<li>${goalText(L, s, st.side)}</li>`).join('')}</ol>`; else $('briefGoal').textContent = L.goal === 'survive' ? `Goal: hold out for ${L.time / 60} minutes.` : L.goal === 'kill' ? `Goal: destroy the enemy ${BUILDINGS[L.target].name}.` : 'Goal: destroy every enemy building.'; }
 async function start(film = true) { const L = st.L; show('loading'); const bar = k => $('loadBar').style.width = Math.round(k * 100) + '%'; bar(0); $('loadName').textContent = L.name; $('loading').className = `screen on ${st.side}`; await new Promise(r => setTimeout(r, 30));
   // the ground is made to fit this map, so its size has to be known before the 3D code loads
   globalThis.FIELD ||= L.size; const [{ Game }, { Renderer }, { UI }] = await Promise.all([import('./game.js'), import('./render.js'), import('./ui.js')]);
-  const diff = +(localStorage.getItem('ava.diff') ?? 1), g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + diff - 1)) }, seed: L.seed, diff });
+  const diff = +(localStorage.getItem('ava.diff') ?? 1), g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + diff - 1)) }, seed: L.seed, diff, luck: (Math.random() * 1e6) | 0 });
   const r = new Renderer($('view'), g, $('ov')); await r.build(bar); show('hud'); r.resize(innerWidth, innerHeight);
   const hall = g.bldgs('p').find(b => b.d.hall); const at = hall ? { x: hall.x + hall.d.size / 2, y: hall.y + hall.d.size / 2 + 2 } : g.quest?.from || g.map.pBase; r.center(at.x, at.y);
   const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.held });
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
-  onresize = () => r.resize(innerWidth, innerHeight); if (film) opening(L); requestAnimationFrame(loop); }
+  onresize = () => r.resize(innerWidth, innerHeight); if (film && L.story.length) opening(L); requestAnimationFrame(loop); }
 // The opening cut scene: one story line per shot, over the real battlefield. Any key, click or the button skips it.
 function opening(L) { const r = battle.r, hud = $('hud'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const off = new AbortController(), say = i => { const p = $('filmText'); p.textContent = L.story[i] || ''; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; };
@@ -36,13 +39,15 @@ function loop(now) { if (!battle) return; const b = battle; const dt = Math.min(
   if (b.g.over && !b.ended) { b.ended = true; setTimeout(() => end(b.g.over), 1200); }
   if (!window.AVASHOT) requestAnimationFrame(loop); }
 function pause(on, e) { if (!battle) return; if (on) mouse.release(); else mouse.hold(e); battle.paused = on; $('pause').classList.toggle('on', on); $('sndBtn').textContent = 'Sound: ' + (battle.ui.snd.on ? 'on' : 'off'); }
-function end(res) { const g = battle.g, L = st.L, before = record(st.side, st.level)?.time, win = res === 'win', last = st.level === LEVELS[st.side].length - 1, army = st.side === 'army'; mouse.release(); mouse.allowScroll(false); leave(); finished(st.side, st.level, win, g.time, g.stats.p.lost);
+function endRun(res) { const g = battle.g, n = g.surv.beaten, { got, record: best } = survived(st.side, n); mouse.release(); mouse.allowScroll(false); leave(); show('end'); $('endTitle').textContent = res === 'win' ? 'You held the valley' : `You beat ${n} ${n === 1 ? 'wave' : 'waves'}`;
+  $('endText').textContent = `${res === 'win' ? `All ${WAVES} waves are beaten. ` : `Your ${BUILDINGS[SIDES[st.side].hall].name} fell in wave ${g.surv.wave || 1}. `}${best ? 'That is your best yet. ' : ''}${got ? `You earned ${got} ${got === 1 ? 'medal' : 'medals'}. Spend them on upgrades for your next try.` : 'Beat a wave to earn medals.'} ${g.stats.p.killed} enemies destroyed in ${clock(g.time)}.`; $('endMap').textContent = 'Upgrades'; $('endNext').style.display = 'none'; $('endRetry').style.display = ''; }
+function end(res) { if (st.surv) return endRun(res); const g = battle.g, L = st.L, before = record(st.side, st.level)?.time, win = res === 'win', last = st.level === LEVELS[st.side].length - 1, army = st.side === 'army'; mouse.release(); mouse.allowScroll(false); leave(); finished(st.side, st.level, win, g.time, g.stats.p.lost);
   show('end'); $('endTitle').textContent = win ? (last ? (army ? 'Victory. The planet is safe.' : 'The gold of Earth is yours.') : 'Victory') : 'Defeat';
   const time = L.goal === 'survive' ? '' : ` Time ${clock(g.time)}${before ? g.time < before ? ', your best yet' : `, best ${clock(before)}` : ''}.`;
   $('endText').textContent = win ? (last ? (army ? 'The Mothership crater is quiet. The general pins the medal on you himself: Captain, now. A true field promotion.' : 'The holds are full and the last fort is silent. Vael looks up. There are other worlds.') : `${L.name} is won. ${g.stats.p.killed} enemies destroyed, ${g.stats.p.lost} lost.`) + time : 'The enemy held. Try a different plan: more workers early, towers at choke points, and the right counter units.';
   $('endNext').style.display = win && !last ? '' : 'none'; $('endRetry').style.display = win ? 'none' : ''; }
 
-$('briefBack').onclick = $('quit').onclick = $('endMap').onclick = home; $('briefGo').onclick = e => { mouse.hold(e); started(st.side, st.level); start(); }; $('endNext').onclick = () => go(st.level + 1); $('endRetry').onclick = () => go(st.level);
+$('briefBack').onclick = $('quit').onclick = $('endMap').onclick = home; $('briefGo').onclick = e => { mouse.hold(e); if (!st.surv) started(st.side, st.level); start(); }; $('endNext').onclick = () => go(st.level + 1); $('endRetry').onclick = () => { if (st.surv) location.reload(); else go(st.level); };
 $('resume').onclick = e => pause(false, e);
 // Esc takes the mouse out of the game and does what Esc always does here. Leaving the window pauses the battle.
 mouse.onLost(focused => { if (!battle || battle.paused || battle.ended || battle.r.film) return; if (focused) battle.ui.key({ key: 'Escape' }, true); else pause(true); });
@@ -57,5 +62,5 @@ choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(
 addEventListener('pagehide', () => { const gl = $('view').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
 // test hook: jump straight into any battle. The ground is made big enough for all of them.
-window.AVAquick = async (side = 'army', i = 0, film = false) => { globalThis.FIELD ||= Math.max(...Object.values(LEVELS).flat().map(l => l.size)); leave(); st.side = side; st.level = i; st.L = await loadLevel(side, i); return start(film); };
-if (window.AVASHOT && !ask.has('side')) show('loading'); else if (!LEVELS[st.side] || !open(st.side, st.level)) location.replace('index.html#sides'); else { st.L = await loadLevel(st.side, st.level); brief(); }
+window.AVAquick = async (side = 'army', i = 0, film = false) => { globalThis.FIELD ||= Math.max(...Object.values(LEVELS).flat().map(l => l.size)); leave(); st.side = side; st.level = i; st.surv = i === 'survival'; st.L = st.surv ? await wild(side) : await loadLevel(side, i); return start(film); };
+if (window.AVASHOT && !ask.has('side')) show('loading'); else if (st.surv && LEVELS[st.side]) { st.L = await wild(st.side); brief(); } else if (!LEVELS[st.side] || !open(st.side, st.level)) location.replace('index.html#sides'); else { st.L = await loadLevel(st.side, st.level); brief(); }

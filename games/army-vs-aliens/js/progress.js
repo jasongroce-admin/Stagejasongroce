@@ -1,5 +1,6 @@
 // What the player has won so far. It is kept in this browser, so every page of the game can read it.
 import { LEVELS } from '../levels/index.js';
+import { PERKS, medals } from './perks.js';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
 
 /** How many battles of a side are won. Battles are won in order, so this is also the number of the next one, counted from 0. */
@@ -12,6 +13,13 @@ export function started(side, i) { write('ava.last', { side, i }); const R = rea
 export function finished(side, i, win, time, lost) { if (!win) return; const P = read('ava.progress', {}), R = read('ava.records', {}), k = `${side}-${i + 1}`, o = R[k] || {};
   if ((P[side] || 0) <= i) { P[side] = i + 1; write('ava.progress', P); } R[k] = { ...o, time: Math.min(o.time ?? 1e9, Math.round(time)), lost: Math.min(o.lost ?? 1e9, lost) }; write('ava.records', R); }
 export function forget(side) { const P = read('ava.progress', {}), R = read('ava.records', {}); P[side] = 0; for (const k in R) if (k.startsWith(side)) delete R[k]; write('ava.progress', P); write('ava.records', R); if (read('ava.last', {})?.side === side) localStorage.removeItem('ava.last'); }
+
+// ---------- survival ----------
+const run = () => ({ medals: 0, tries: 0, perks: {}, best: {}, ...read('ava.survival', {}) });
+/** Medals in hand, upgrades bought, and the most waves beaten by each side. */
+export const survival = run;
+export function survived(side, beaten) { const s = run(), got = medals(beaten), record = beaten > (s.best[side] || 0); s.medals += got; s.tries++; if (record) s.best[side] = beaten; write('ava.survival', s); return { got, record }; }
+export function buy(k) { const s = run(), n = s.perks[k] || 0, c = PERKS[k].cost[n]; if (c === undefined || s.medals < c) return false; s.medals -= c; s.perks[k] = n + 1; write('ava.survival', s); return true; }
 
 export const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 // the settings buttons that both pages share
