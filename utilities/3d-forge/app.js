@@ -545,6 +545,6 @@ if (!(await lib.all()).length) {
     const sample = await (await fetch('samples/jeep.forge.json')).json();
     current = { item: { id: 'sample', kind: 'claude', name: sample.name, prompt: '', created: Date.now(), spec: sample, history: [] }, spec: sample };
     showSpec(sample); $('#summary').textContent = `Sample: ${sample.summary || sample.name}. Build your own on the left.`;
-  } catch { /* no sample */ }
+  } catch (e) { console.warn('Sample failed', e); toast('Sample failed: ' + e.message); }
 }
 window.__forge = { viewer, THREE, buildModel };
