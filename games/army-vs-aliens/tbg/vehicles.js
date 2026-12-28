@@ -14,7 +14,7 @@ const ball=(r,x=0,y=0,z=0,sx=1,sy=1,sz=1,n=18)=>strip(new THREE.SphereGeometry(r
 const tube=(pts,r)=>strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p))),pts.length*4,r,5));
 // For every corner: how far it is from the opposite edge, if that edge is a real corner of the metal. The paint shader
 // turns this into worn, bright edges. Stored plus one, so parts without it read as "no edge".
-function edges(g){const p=g.attributes.position.array,n=p.length/9,map=new Map(),N=new Float32Array(n*3),K=new Array(n*3),out=new Float32Array(n*9);
+export function edges(g){const p=g.attributes.position.array,n=p.length/9,map=new Map(),N=new Float32Array(n*3),K=new Array(n*3),out=new Float32Array(n*9);
   const key=i=>Math.round(p[i]*200)+','+Math.round(p[i+1]*200)+','+Math.round(p[i+2]*200);
   for(let t=0;t<n;t++){const o=t*9,ax=p[o+3]-p[o],ay=p[o+4]-p[o+1],az=p[o+5]-p[o+2],bx=p[o+6]-p[o],by=p[o+7]-p[o+1],bz=p[o+8]-p[o+2];let x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx;const l=Math.hypot(x,y,z)||1;N[t*3]=x/l;N[t*3+1]=y/l;N[t*3+2]=z/l;
     const k=[key(o),key(o+3),key(o+6)];for(let e=0;e<3;e++){const a=k[(e+1)%3],b=k[(e+2)%3],q=a<b?a+'|'+b:b+'|'+a;K[t*3+e]=q;const m=map.get(q);m===undefined?map.set(q,t):map.set(q,Array.isArray(m)?[...m,t]:[m,t]);}}
@@ -26,21 +26,21 @@ const M=(a)=>edges(mergeGeometries(a.map(strip)));
 // Weather that sits on the metal, shared by every painted surface: rain darkens it and makes it shine, snow settles on top.
 export const WEATHER={wet:{value:0},snow:{value:0}};
 const cache=new Map();
-export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62){const key=[c1,c2,camo,dirt,rough].join();if(cache.has(key))return cache.get(key);const m=new THREE.MeshStandardMaterial({color:c1,roughness:rough,metalness:.18});
-  m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;
-    s.vertexShader='attribute vec3 aE;attribute float aL;varying float vH;varying vec3 vO,vOn,vE;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vOn=normal;vE=aE;vH=position.y+aL;vUp=normalize(mat3(modelMatrix)*normal).y;');
-    s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
+export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62,k=1,org=0){const key=[c1,c2,camo,dirt,rough,k,org].join();if(cache.has(key))return cache.get(key);const m=new THREE.MeshStandardMaterial({color:c1,roughness:rough,metalness:.18});
+  m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;s.uniforms.uK={value:k};s.uniforms.uOrg={value:org};
+    s.vertexShader='attribute vec3 aE;attribute float aL;uniform float uK;varying float vH;varying vec3 vO,vOn,vE;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position*uK;vOn=normal;vE=aE;vH=(position.y+aL)*uK;vUp=normalize(mat3(modelMatrix)*normal).y;');
+    s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi;uniform float uCa,uWet,uSnow,uK,uOrg;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.6?q.xy:an.y>.6?q.xz:q.zy;vec4 a=texture2D(uN,uv*.07+q.z*.05),b=texture2D(uN,uv*.37),c=texture2D(uN,uv*1.7);
       vec3 col=mix(diffuseColor.rgb,uC2,smoothstep(.0,.03,a.r*.75+b.r*.25-(1.-uCa)));
       col*=.72+.4*b.g+.16*c.a;float dk=smoothstep(1.55,.1,vH+(b.r-.5)*1.3)*.72+smoothstep(.62,.85,b.b*.5+a.g*.5)*.3;col=mix(col,uDi*(.6+.5*c.g),clamp(dk,0.,.85));
-      float ch=smoothstep(.79,.86,c.b*.55+b.b*.45);col=mix(col,vec3(.17,.15,.13),ch*.8);
+      float ch=smoothstep(.79,.86,c.b*.55+b.b*.45)*(1.-uOrg);col=mix(col,vec3(.17,.15,.13),ch*.8);
       float st=smoothstep(.6,.9,texture2D(uN,vec2(uv.x*1.2,uv.y*.09)).r)*(1.-an.y)*.35;col*=1.-st;
       // Worn edges: paint rubs off to bare metal first where plates meet, with a pale scuffed rim around it.
-      float ed=min(vE.x,min(vE.y,vE.z))-1.;pM=.1;if(ed>-.5){float w=c.r*.6+b.r*.6+a.g*.3;float rim=smoothstep(.075,.0,ed)*smoothstep(.35,.8,w);col=mix(col,col*1.35+.03,rim*.55);float bare=smoothstep(.03*w*1.5,.0,ed)*smoothstep(.55,.95,w);col=mix(col,vec3(.36,.35,.33),bare*.85);pM=mix(pM,.85,bare);ch=max(ch,bare);
+      float ed=(min(vE.x,min(vE.y,vE.z))-1.)*uK;pM=.1;if(ed>-.5&&uOrg<.5){float w=c.r*.6+b.r*.6+a.g*.3;float rim=smoothstep(.075,.0,ed)*smoothstep(.35,.8,w);col=mix(col,col*1.35+.03,rim*.55);float bare=smoothstep(.03*w*1.5,.0,ed)*smoothstep(.55,.95,w);col=mix(col,vec3(.36,.35,.33),bare*.85);pM=mix(pM,.85,bare);ch=max(ch,bare);
         // Grime settles in thin lines just inside the panels.
         col*=1.-.22*smoothstep(.16,.08,ed)*smoothstep(.05,.09,ed)*b.b;}
       // Rust runs down from chips, dust lies on top, rain streaks it.
-      float rs=smoothstep(.72,.95,texture2D(uN,vec2(uv.x*.9+.3,uv.y*.06)).g+ch*.1)*(1.-an.y);col=mix(col,vec3(.21,.1,.045),rs*.35);
+      float rs=(1.-uOrg)*smoothstep(.72,.95,texture2D(uN,vec2(uv.x*.9+.3,uv.y*.06)).g+ch*.1)*(1.-an.y);col=mix(col,vec3(.21,.1,.045),rs*.35);
       float du=smoothstep(.45,1.,vUp)*(1.-uWet)*(.35+.4*b.r);col=mix(col,uDi*1.15,du*.42);
       pR=mix(roughness,.95,clamp(dk+du*.5,0.,1.))-ch*.25;pR=mix(pR,.2+.25*b.r,uWet*(.55+.45*smoothstep(.3,.7,b.g)));col*=1.-.32*uWet;
       float sn=uSnow*smoothstep(.55,.85,vUp+(b.r-.5)*.5)*smoothstep(.25,.5,b.g+a.r*.4);col=mix(col,vec3(.86,.9,.95),sn);pR=mix(pR,.85,sn);pM*=1.-sn;
