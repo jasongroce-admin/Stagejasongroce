@@ -38,9 +38,15 @@ function sideScreen() {
   $('side').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; snd.play('click'); if (b.dataset.act === 'back') return show('title'); const k = b.dataset.n; if (!k) return;
     const n = NATIONS[k], typed = $('officerName').value.trim(); const name = typed || n.officer.replace(/^Lt\. /, '');
     if (quick) { save = save || null; quickPick(k, name); return; }
-    if (save && save.done.length && !confirm('Start a new campaign? Your current campaign progress will be replaced.')) return;
+    const begin = () => {
     save = { nation: k, side: n.side, name, done: [], started: Date.now() }; store();
     const first = campaignBattles(k)[0]; storyScreen(STORY.intro(n.side, k, fullName(save, 0), first), first.date, () => openMap()); };
+    if (save && save.done.length) ask('Start a new campaign? Your current campaign progress will be replaced.', 'Start new campaign', begin); else begin(); };
+}
+// A question inside the game's own page: some places the game is shown in do not allow the browser's pop-up.
+function ask(text, yes, then) {
+  const o = document.createElement('div'); o.className = 'overlay show'; o.style.zIndex = 30; o.innerHTML = '<div class="sheet small"><p></p><div class="row"><button class="ghost">Cancel</button><button></button></div></div>';
+  o.querySelector('p').textContent = text; const [no, ok] = o.querySelectorAll('button'); ok.textContent = yes; no.onclick = () => o.remove(); ok.onclick = () => { o.remove(); then(); }; document.body.append(o); ok.focus();
 }
 let quickSave = null;
 function quickPick(nation, name) { quickSave = { nation, side: NATIONS[nation].side, name, done: [] }; openMap(true); }
@@ -99,7 +105,7 @@ function startBattle(b, enemy) {
   const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); battle?.pipe.resize(); }; addEventListener('resize', resize); battle.resize = resize;
   $('btnPause').onclick = () => pause(!battle.paused); $('btnFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }; $('btnMenu').onclick = () => pause(true);
   $('btnSpeed').onclick = () => { battle.speed = battle.speed === 1 ? 1.5 : battle.speed === 1.5 ? 2 : 1; $('btnSpeed').textContent = battle.speed + 'x'; };
-  $('pausecard').onclick = (e) => { const a = e.target.closest('button')?.dataset.act; if (a === 'resume') pause(false); if (a === 'quit') { if (confirm('Leave this battle? It will count as a retreat.')) endBattle(); else pause(false); } if (a === 'sound') { snd.on = !snd.on; e.target.textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); } if (a === 'look') { look.comic = !look.comic; try { localStorage.setItem('fieldPromotion.look2', look.comic ? 'comic' : 'real'); } catch (err) {} e.target.textContent = 'Look: ' + (look.comic ? 'comic' : 'realistic') + ' (next battle)'; } if (a === 'voice') { snd.voice = !snd.voice; e.target.textContent = 'Voices: ' + (snd.voice ? 'on' : 'off'); } };
+  $('pausecard').onclick = (e) => { const a = e.target.closest('button')?.dataset.act; if (a === 'resume') pause(false); if (a === 'quit') { ask('Leave this battle? It will count as a retreat.', 'Leave battle', endBattle); } if (a === 'sound') { snd.on = !snd.on; e.target.textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); } if (a === 'look') { look.comic = !look.comic; try { localStorage.setItem('fieldPromotion.look2', look.comic ? 'comic' : 'real'); } catch (err) {} e.target.textContent = 'Look: ' + (look.comic ? 'comic' : 'realistic') + ' (next battle)'; } if (a === 'voice') { snd.voice = !snd.voice; e.target.textContent = 'Voices: ' + (snd.voice ? 'on' : 'off'); } };
   if (!$('pausecard').querySelector('[data-act=sound]')) $('pausecard').querySelector('.row').insertAdjacentHTML('beforeend', '<button class="ghost" data-act="sound">Sound: on</button><button class="ghost" data-act="voice">Voices: on</button><button class="ghost" data-act="look">Look: ' + (look.comic ? 'comic' : 'realistic') + '</button>');
   requestAnimationFrame(frame);
 }
