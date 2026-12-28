@@ -1,0 +1,37 @@
+# Graphics log
+
+Every change from the graphics round of 28 December 2026, built from a list of twelve techniques. Each one has its own switch.
+
+**To compare:** open the game with `?off=name` in the address, for example `?off=mist,clouds`. `?off=all` turns off every switch below.
+**To take one back for good:** set its number to 0 in the `GFX` line of `js/gfx.js`. Nothing else needs to change.
+**To take everything back:** use the version before this round (the "Nijmegen fix" build), or set every number to 0. A few colour settings in `js/maps.js` have no switch; they are listed at the end.
+
+| Switch | Technique | What it does | Where |
+| --- | --- | --- | --- |
+| `ground` | 1 noise, 3 roughness | Large and small colour patches on soil and rock. Ruts, snow and paving shine differently. Rocks sit in the ground. Duller straw. | `terrain.js`, `props.js` |
+| `walls` | 1 noise | Weathered boards, rain streaks, damp at the foot of walls, moss on roofs, snow with real edges. | `structures.js` |
+| `ao` | 4 ambient occlusion | The reach of the corner shading grows with distance. | `sky.js` |
+| `ambient` | 5 sky lighting | Grass blades get light from the sky, so they are no longer black. | `ground.js` |
+| `clouds` | 5 sky | New clouds lit by the sun, different on every map. | `sky.js` |
+| `cloudShade` | 6 soft shadows | Cloud shadows drift over the land. | `sky.js` |
+| `soft` | 6 soft shadows | Shadows are crisp where a thing touches the ground and softer further away. Off on phones. | `gfx.js` |
+| `mirror` | 7 planar reflection | Rivers and the sea mirror the scene, bent by ripples. Third size, only when water is in view, only at full detail. | `sky.js`, `main.js` |
+| `glow` | 8 subsurface scattering | Sun shines through leaves and grass. | `terrain.js`, `ground.js` |
+| `crowns` | 4 and 8 | Tree crowns made of several clumps, darker inside. | `terrain.js` |
+| `fire` | 9 particles | Explosions show flame and smoke instead of a white dome. Their light is weaker. | `fx.js` |
+| `mist` | 10 volumetric light | Thin mist that catches the sun. Full detail only. | `sky.js` |
+| `blur` | 11 motion blur | Edges of the picture blur when driving fast. Your tank and the centre stay sharp. Off in the cockpit, zoom and top view, and at low detail. | `sky.js`, `main.js` |
+| `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
+| `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
+
+## Already in the game, so nothing was added
+- 2, normal maps: ground, walls and vehicles already had bumps from noise.
+- 9, dust, snow and dirt from tracks: already there. More would hide the fight.
+
+## Left out, and why
+- 5, a photographed sky: each battle needs its own weather and hour, and the pictures are large to download. The drawn sky lights the scene and matches its sun.
+- 8, light through snow and skin: too small to see from a tank.
+- 10, headlight beams: every battle is by day.
+
+## Colour settings without a switch (`js/maps.js`)
+Zossen is 14% brighter (`ex`). Sun `0xffc890` became `0xffd8b0`. One ground pair `g1 0x96803c, g2 0xc8ad68` became `0x928252, 0xc4b482`. `b1:1.35, b2:1.25` was added on one map. Grades: `ex 1.02, sat .98, tint [1.01,1,1]` became `ex 1.0, sat .82, tint [1,1,1.03]`; `sat 1.04` became `.95`; `sat 1.05` became `.96`.

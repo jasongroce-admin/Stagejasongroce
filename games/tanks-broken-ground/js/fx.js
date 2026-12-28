@@ -1,6 +1,7 @@
 // Fire, smoke, dust, sparks, flashes. One instanced draw for every particle.
 import * as THREE from 'three';
 import {rand,clamp,lerp,fbm,smooth} from './core.js';
+import {GFX} from './gfx.js';
 // Smoke that takes light properly. Four small clouds are modelled in 3D when the game loads, and each one is lit from
 // six sides: right, top, back, left, bottom and front. The shader then blends those by where the sun really is.
 const h3=(x,y,z)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(z,1440662683);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296;};
@@ -27,7 +28,9 @@ export class FX{
       if(aM.w>0.){vec3 v=(viewMatrix*vec4(aV,0.)).xyz;vec2 d=length(v.xy)>.01?normalize(v.xy):vec2(0.,1.);r=d*q.y*(1.+aM.w*length(v.xy))+vec2(-d.y,d.x)*q.x;}
       mv.xy+=r*aP.w;mv.z+=aP.w*.35;vQ=q;vU=(q*.5+.5)*.5+vec2(mod(aM.y,2.),floor(aM.y/2.))*.5;vC=aC;vM=aM.zw;vec3 sv=(viewMatrix*vec4(uSun,0.)).xyz;vS=vec3(sv.x*c+sv.y*s,-sv.x*s+sv.y*c,sv.z);vD=-mv.z;vW=aP.w;vR=vec2(c,s);vL=vec3(0.);for(int i=0;i<3;i++){vec3 d=uLP[i]-aP.xyz;vL+=uLC[i]/(dot(d,d)+7.);}vL=min(vL*.2,vec3(5.));if(aP.w>2.8&&aM.z<.05)vC.a*=smoothstep(1.5,aP.w*2.2,vD);gl_Position=projectionMatrix*mv;}`,
       fragmentShader:`uniform sampler2D t,t2,tD;uniform vec2 uRes,uNF;varying vec3 vL;varying float vW;varying vec2 vR;uniform vec3 uSunC,uAmb,uFog;uniform float uFd;varying vec2 vU,vQ;varying vec4 vC;varying vec2 vM;varying vec3 vS;varying float vD;
-      vec3 heat(float h){return vec3(1.,.36,.07)*smoothstep(0.,.5,h)*1.7+vec3(1.1,.5,.12)*smoothstep(.5,1.1,h)*1.9+vec3(1.,.88,.62)*smoothstep(1.05,1.75,h)*5.;}
+      ${GFX.fire?`// From dull red through orange to straw yellow; only the very heart is close to white.
+      vec3 heat(float h){h=clamp(h,0.,1.9);return vec3(.85,.13,.015)*smoothstep(.08,.55,h)*1.1+vec3(1.3,.5,.07)*smoothstep(.45,1.05,h)*1.5+vec3(1.1,.85,.4)*smoothstep(1.,1.8,h)*2.4;}`:''}
+      vec3 heat${GFX.fire?'Old':''}(float h){return vec3(1.,.36,.07)*smoothstep(0.,.5,h)*1.7+vec3(1.1,.5,.12)*smoothstep(.5,1.1,h)*1.9+vec3(1.,.88,.62)*smoothstep(1.05,1.75,h)*5.;}
       void main(){vec3 c;float a;
       // Fade out where the puff meets the ground or a wall, so there is no hard line.
       float zb=texture2D(tD,gl_FragCoord.xy/uRes).r*2.-1.,sz=2.*uNF.x*uNF.y/(uNF.y+uNF.x-zb*(uNF.y-uNF.x)),soft=clamp((sz-vD)/max(vW*.7,.12),0.,1.);if(soft<=0.)discard;
@@ -36,7 +39,8 @@ export class FX{
       vec3 w=vS*vS;float l=w.x*(vS.x>0.?x.r:y.r)+w.y*(vS.y>0.?x.g:y.g)+w.z*(vS.z>0.?y.b:x.b);
       // Light that has bounced around inside: sky from above, a little from everywhere else.
       vec2 up=vec2(vR.y,vR.x);float am=.45*(x.r+y.r+x.g+y.g+x.b+y.b)/6.+.55*(up.x*up.x*(up.x>0.?x.r:y.r)+up.y*up.y*(up.y>0.?x.g:y.g));
-      c=vC.rgb*(uAmb*(.42+1.05*am)+uSunC*(l*1.12+.04)+vL*(.35+.65*y.b));float h=vM.x*(.3+(1.-y.b)*.55+y.a*.75)*(1.12-r2*.62);c+=heat(h);}
+      c=vC.rgb*(uAmb*(.42+1.05*am)+uSunC*(l*1.12+.04)+vL*(.35+.65*y.b));
+      ${GFX.fire?`float lump=clamp((1.-y.b)*.55+(y.a-.42)*1.9+.42,0.,1.45),h=vM.x*lump*(1.15-r2*.85);if(vM.x>.05){a*=smoothstep(-.12,.3,y.a+x.a*.55-.34-r2*.3);c*=.55+.6*y.b;}c+=heat(h);`:'float h=vM.x*(.3+(1.-y.b)*.55+y.a*.75)*(1.12-r2*.62);c+=heat(h);'}}
       float f=1.-exp(-vD*vD*uFd*uFd);c=mix(c,uFog,f*step(vM.x,.05));gl_FragColor=vec4(c*a,a*(1.-clamp(vM.x*.75,0.,.92)));}`}));
     this.mesh.frustumCulled=false;this.mesh.renderOrder=10;g.instanceCount=0;this.layer=new THREE.Scene();this.layer.add(this.mesh);this.g=g;this.fine=new THREE.Mesh(gf,this.mesh.material);this.fine.frustumCulled=false;this.layer.add(this.fine);
     this.lights=[0,1,2].map(()=>{const l=new THREE.PointLight(0xffa04a,0,60,1.7);scene.add(l);l.k=0;return l;});this.li=0;this.soil=[.3,.24,.17];this.dustC=[.55,.5,.43];this.wind=0;}
@@ -64,7 +68,7 @@ export class FX{
     if(R>=9){// mushroom: a hot stem and a cap that spreads as it climbs
       for(let i=0;i<9;i++)this.add({x:x+rand(-.15,.15)*R,y:y+i*R*.07,z:z+rand(-.15,.15)*R,vx:rand(-.4,.4),vy:rand(5,9)*Math.sqrt(s)*(.6+i/24),vz:rand(-.4,.4),life:rand(3,5),s0:R*.22,s1:R*.5,c:[.1,.09,.085],a:.6,heat:i<5?.9:.3,cool:1,drag:.75,w:.5});
       for(let i=0;i<11;i++){const a=i/11*6.28;this.later.push({t:rand(.5,.9),f:()=>this.add({x:x+Math.cos(a)*R*.3,y:y+R*1.4,z:z+Math.sin(a)*R*.3,vx:Math.cos(a)*rand(2.5,4.5),vy:rand(2,4),vz:Math.sin(a)*rand(2,3.5),life:rand(4,6.5),s0:R*.4,s1:R*1.05,c:[.12,.11,.1],a:.5,heat:.25,cool:1,drag:.55,w:.8})});}}
-    this.add({x,y:y+.5,z:z+1,vx:0,vy:0,vz:0,life:.13,s0:R*1.15,s1:R*1.5,c:[1,.8,.5],a:1,heat:2.1,drag:0});
+    this.add({x,y:y+.5,z:z+1,vx:0,vy:0,vz:0,life:GFX.fire?.09:.13,s0:R*(GFX.fire?.7:1.15),s1:R*(GFX.fire?1:1.5),c:[1,.8,.5],a:1,heat:2.1,drag:0});
     for(let i=0;i<13+R;i++){const a=rand(6.28),e=rand(low?.05:-1,1),v=rand(3,13)*Math.sqrt(s);this.add({x:x+Math.cos(a)*R*.18,y:y+.4+e*R*.15,z:z+Math.sin(a)*R*.18,vx:Math.cos(a)*v,vy:e*v*1.15+1,vz:Math.sin(a)*v*.7,life:rand(.4,1.05),s0:R*rand(.2,.36),s1:R*rand(.45,.75),c:[.05,.045,.04],a:1,heat:rand(1.05,1.6),cool:1,drag:3.4,w:.3});}
     for(let i=0;i<8+R;i++)this.add({x:x+rand(-R,R)*.4,y:y+rand(0,R*.5),z:z+rand(-R,R)*.3,vx:rand(-2.4,2.4),vy:rand(1.4,5.5)*Math.sqrt(s),vz:rand(-1,1),life:rand(1.8,4.6),s0:R*.3,s1:R*rand(.7,1.15),c:o.dirt?[...this.dustC].map(v=>v*.55):[.085,.08,.075],a:.56,drag:1,w:1});
     this.spark(x,y+.3,z,10+R*3,13+R*2,1.25);
@@ -80,6 +84,6 @@ export class FX{
     for(const q of this.later)q.t-=dt;for(const q of this.later.filter(q=>q.t<=0))q.f();this.later=this.later.filter(q=>q.t>0);
     for(const w of this.waves)w.t+=dt;this.waves=this.waves.filter(w=>w.t<.85);
     this.g.instanceCount=cnt[0];this.gf.instanceCount=cnt[1];this.sets.forEach((B,i)=>{if(cnt[i])for(const t of B){t.clearUpdateRanges();t.addUpdateRange(0,cnt[i]*t.itemSize);t.needsUpdate=true;}});
-    for(const l of this.lights){l.k*=Math.exp(-dt*8);l.intensity=l.k>1?l.k:0;}
+    for(const l of this.lights){l.k*=Math.exp(-dt*8);l.intensity=l.k>1?l.k*(GFX.fire?.55:1):0;}
     this.lights.forEach((l,i)=>{this.u.uLP.value[i].copy(l.position);this.u.uLC.value[i].set(l.color.r,l.color.g,l.color.b).multiplyScalar(l.intensity);});}
 }

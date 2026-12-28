@@ -1,6 +1,7 @@
 // What the ground is made of up close: detail textures, a map of what grows where, blades of grass, pebbles and tank tracks.
 import * as THREE from 'three';
 import {NOISE,clamp,seeded,noise2} from './core.js';
+import {GFX,LIGHT} from './gfx.js';
 // ---- detail textures ----
 // One tiling picture holds four height maps: matted turf (red), crumbly dirt with small stones (green), gravel (blue) and
 // dried mud (alpha). They are painted with thousands of small strokes, so they look like something instead of noise.
@@ -42,7 +43,7 @@ export class Blades{
     for(let k=0;k<5;k++){const a=k*2.4+r(),d=.05+r()*.2,x=Math.cos(a)*d,z=Math.sin(a)*d,h=.62+r()*.38,o=a+(r()-.5)*1.6,b=P.length/3;for(const[s,y]of[[-1,0],[1,0],[-.72,.45],[.72,.45],[0,1]]){P.push(x,y*h,z);B.push(s,y,o,.4+r()*.02+k*.12);}ix.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(P.length).map((_,i)=>i%3===1?1:0),3));g.setAttribute('aB',new THREE.Float32BufferAttribute(B,4));g.setIndex(ix);
     const u=this.u={...field.u,uN:{value:NOISE},uC:{value:new THREE.Vector2()},uE:{value:new THREE.Vector2()},uS:{value:S},uT:{value:0},uW:{value:0},uHt:{value:.6},uC1:{value:new THREE.Color()},uC2:{value:new THREE.Color()},uFrost:{value:0},uSunD:{value:new THREE.Vector3(0,1,0)}};
-    const m=this.mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});m.onBeforeCompile=s=>{Object.assign(s.uniforms,u);
+    const m=this.mat=new THREE.MeshLambertMaterial({side:THREE.DoubleSide});m.onBeforeCompile=s=>{Object.assign(s.uniforms,u,LIGHT);
       s.vertexShader='attribute vec4 aI,aB;varying vec3 vK;varying float vY;uniform float uHt;'+READ+s.vertexShader.replace('#include <beginnormal_vertex>',`
         vec2 P=aI.xy+floor((uC-aI.xy)/uS+.5)*uS;vec4 gm=grow(P);float far=length(P-uE)/(uS*.92);vec2 dc=abs(P-uC)/(uS*.5);
         float nn=texture2D(uN,P*.035).r,n2=texture2D(uN,P*.21+.4).g;
@@ -57,10 +58,10 @@ export class Blades{
         vec2 W=P+ro+si*step(.01,hh)+lean*hh;vec3 bp=vec3(W.x,ground(P+ro)-.03+position.y*hh*(1.-fl*.86),W.y);
         vY=y;vK=vec3(nn*.6+aB.w*.4,n2,aI.z);if(hh<.02)bp=vec3(P.x,-200.,P.y);
         vec3 objectNormal=normalize(vec3(ca*.35,1.,sa*.35));`).replace('#include <begin_vertex>','vec3 transformed=bp;');
-      s.fragmentShader='varying vec3 vK;varying float vY;uniform vec3 uC1,uC2;uniform float uFrost;uniform vec3 uSunD;\n'+s.fragmentShader.replace('#include <color_fragment>',`{vec3 c=mix(uC1,uC2,clamp(vK.x*1.1-.1+(vK.z-.5)*.35,0.,1.));c=mix(c,c*vec3(1.12,1.,.72),smoothstep(.55,.8,vK.y)*.6);diffuseColor.rgb=c*mix(.55,1.5,vY*vY*.55+vY*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.9),uFrost*smoothstep(.35,.95,vY));}`)
+      s.fragmentShader='varying vec3 vK;varying float vY;uniform vec3 uC1,uC2;uniform float uFrost;uniform vec3 uSunD,uAm;\n'+s.fragmentShader.replace('#include <color_fragment>',`{vec3 c=mix(uC1,uC2,clamp(vK.x*1.1-.1+(vK.z-.5)*.35,0.,1.));c=mix(c,c*vec3(1.12,1.,.72),smoothstep(.55,.8,vK.y)*.6);diffuseColor.rgb=c*mix(.55,1.5,vY*vY*.55+vY*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.83,.9),uFrost*smoothstep(.35,.95,vY));}`)
         .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
         // Light coming through the blades when you look towards the sun
-        .replace('#include <emissivemap_fragment>',`{float b=pow(max(0.,dot(normalize(vViewPosition),-uSunD)),3.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.,.5)*b*vY*.9;}`);};
+        .replace('#include <emissivemap_fragment>',`{float b=pow(max(0.,dot(normalize(vViewPosition),-uSunD)),3.);totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.05,1.,.5)*b*vY*.9;${GFX.ambient?'totalEmissiveRadiance+=diffuseColor.rgb*uAm*(.35+.75*vY);':''}}`);};
     const M=this.mesh=new THREE.Mesh(scatter(g,n,S,21),m);M.frustumCulled=false;M.receiveShadow=true;scene.add(M);}
   set(m){const F=m.flora,u=this.u;this.on=!!F.grass;this.mesh.visible=this.on;if(!this.on)return;u.uC1.value.set(F.g1).multiplyScalar(F.b1||.82);u.uC2.value.set(F.g2).multiplyScalar(F.b2||.95);u.uHt.value=F.bh||.62*(F.gs||1);u.uFrost.value=m.snow?.55:0;this.full=Math.round(this.n*Math.min(1,F.bd||(F.grass>4000?1:.55)));const e=m.sky.elev*Math.PI/180,a=m.sky.az*Math.PI/180;this.sun=new THREE.Vector3(Math.cos(e)*Math.cos(a),Math.sin(e),Math.cos(e)*Math.sin(a));}
 }
