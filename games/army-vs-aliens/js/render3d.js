@@ -10,6 +10,7 @@ import { T as TT } from './map.js';
 import { TEAM, SIDES, UNITS } from './data.js';
 import { cx, cy } from './game.js';
 import * as B from './bake.js';
+import { wearify } from './wear.js';
 
 export const TS = 2; // metres per tile
 const SKY = { zen: 0x3f74ae, hor: 0xdadfdd, gnd: 0x7d7a56, sun: 0xfff1d4, c1: 0x97a3ae, c2: 0xffffff, cloud: 0.42, elev: 48, az: 130, power: 3.9, amb: 0.85, haze: 0.0016 };
@@ -106,10 +107,10 @@ export class Renderer {
   toScreen(x, y, h = 0) { const v = new THREE.Vector3(x * TS, this.hAt(x, y) + h, y * TS).project(this.camera); return { x: (v.x + 1) / 2 * this.W, y: (1 - v.y) / 2 * this.H, z: v.z }; }
   // ---------- views of entities ----------
   view(e) { let v = this.views.get(e.id); if (v) return v; v = { e }; const fac = this.g.fac[e.side];
-    if (e.cls === 'bldg') { v.obj = B.building(e.type, e.side, e.d.size).root; v.site = B.site(fac, e.d.size).root; for (const o of [v.obj, v.site]) { o.scale.setScalar(TS); o.position.set(e.x * TS, this.groundUnder(e), e.y * TS); shadows(o); this.scene.add(o); } }
-    else if (e.cls === 'node') { v.obj = (e.kind === 'oil' ? B.oil(0.5) : B.crystal(0)).root; v.obj.scale.setScalar(TS); v.obj.position.set(e.x * TS, this.groundUnder(e), e.y * TS); shadows(v.obj); this.scene.add(v.obj); if (e.kind === 'oil') v.beam = v.obj.children[0].children.find(c => c.isGroup); }
+    if (e.cls === 'bldg') { v.obj = wearify(B.building(e.type, e.side, e.d.size).root, TS, fac === 'army' ? { rough: 0.8 } : { org: 1, dirt: 0x3e3226, rough: 0.6 }); v.site = wearify(B.site(fac, e.d.size).root, TS, { rough: 0.85 }); for (const o of [v.obj, v.site]) { o.scale.setScalar(TS); o.position.set(e.x * TS, this.groundUnder(e), e.y * TS); shadows(o); this.scene.add(o); } }
+    else if (e.cls === 'node') { v.obj = (e.kind === 'oil' ? B.oil(0.5) : B.crystal(0)).root; if (e.kind === 'oil') wearify(v.obj, TS, { dirt: 0x2a2420 }); v.obj.scale.setScalar(TS); v.obj.position.set(e.x * TS, this.groundUnder(e), e.y * TS); shadows(v.obj); this.scene.add(v.obj); if (e.kind === 'oil') v.beam = v.obj.children[0].children.find(c => c.isGroup); }
     else if (e.cls === 'unit') { if (fac === 'army' && RIG[e.type]) { v.rig = RIG[e.type]; }
-      else { v.m = fac === 'army' ? B.vehicle(e.type, e.side) : B.alien(e.type, e.side); if (v.m.turret) v.m.turret.userData.z0 = v.m.turret.position.z; v.obj = v.m.root; const k = fac === 'army' ? TS * 0.78 : TS * (e.big ? 0.75 : 0.62); v.obj.scale.setScalar(k); shadows(v.obj); this.scene.add(v.obj); } }
+      else { v.m = fac === 'army' ? B.vehicle(e.type, e.side) : B.alien(e.type, e.side); if (v.m.turret) v.m.turret.userData.z0 = v.m.turret.position.z; v.obj = v.m.root; const k = fac === 'army' ? TS * 0.78 : TS * (e.big ? 0.75 : 0.62); wearify(v.obj, k, fac === 'army' ? { rough: 0.6, dirt: 0x4a4232 } : { org: 1, dirt: 0x3a2e24, rough: 0.5 }); v.obj.scale.setScalar(k); shadows(v.obj); this.scene.add(v.obj); } }
     this.views.set(e.id, v); return v; }
   groundUnder(e) { const s = e.cls === 'bldg' ? e.d.size : e.size; let h = 1e9; for (let j = 0; j <= s; j++) for (let i = 0; i <= s; i++) h = Math.min(h, this.hAt(e.x + i, e.y + j)); return h; }
   drop(id) { const v = this.views.get(id); if (!v) return; for (const o of [v.obj, v.site]) if (o) { this.scene.remove(o); o.traverse(c => c.geometry?.dispose()); } this.views.delete(id); }
