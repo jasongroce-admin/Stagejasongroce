@@ -40,3 +40,4 @@ People: `js/rig.js` draws jointed soldiers as instances, `js/troops.js` runs the
 
 - `js/vista.js`: the towns and landmarks beyond the field, and extra homes and farms on it.
 - `js/story.js`: solid wrecks, the journey through each battle, and its surprises.
+- `js/audio.js` plays the recordings in `sounds/`. `sounds/SOURCES.md` lists where each came from (all Creative Commons 0). Only the made-up shells still use synthesised sound.
