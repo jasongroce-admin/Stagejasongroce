@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {NOISE,BUMP} from './core.js';
+import {GFX,LIGHT} from './gfx.js';
 import {slim,many} from './slim.js';
 const strip=g=>{g=g.index?g.toNonIndexed():g;for(const k in g.attributes)if(k!=='position'&&k!=='normal')g.deleteAttribute(k);return g;};
 const box=(w,h,d,x=0,y=0,z=0,rz=0,ry=0,rx=0)=>strip(new THREE.BoxGeometry(w,h,d).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x,y,z));
@@ -26,10 +27,34 @@ const M=(a)=>edges(mergeGeometries(a.map(strip)));
 // Weather that sits on the metal, shared by every painted surface: rain darkens it and makes it shine, snow settles on top.
 export const WEATHER={wet:{value:0},snow:{value:0}};
 const cache=new Map();
+// Armor plate. Rolled steel is flat with only a fine grain, so the surface stays smooth and the light does the work:
+// sprayed camouflage with soft edges, sun-bleached tops, chips and scuffs along real edges, streaks that run down
+// upright plates only, and mud thrown up in spots from the tracks.
+function steelPaint(s){Object.assign(s.uniforms,LIGHT);
+  s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi,uSv,uSk,uAm;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.62?q.xy:an.y>an.x?q.xz:q.zy;vec4 a=texture2D(uN,q.xy*vec2(.075,.06)+q.z*vec2(.05,.06)),b=texture2D(uN,uv*.41),c=texture2D(uN,uv*2.1);
+    float top=smoothstep(.35,.95,vUp),wall=1.-smoothstep(.35,.7,an.y);
+    vec3 col=mix(diffuseColor.rgb,uC2,smoothstep(-.035,.035,a.r+(b.r-.5)*.1-(1.-uCa)));
+    col*=.93+.16*(a.g-.5)+.1*(b.g-.5)+.07*(c.a-.5);col=mix(col,col*1.16+.012,top*.6*b.r);
+    // Worn edges: a pale scuffed rim, bare steel where it is rubbed most, and grime in the corner beside it.
+    float ed=min(vE.x,min(vE.y,vE.z))-1.,ch=0.;pM=.05;
+    if(ed>-.5){float w=c.r*.55+b.b*.5;float rim=smoothstep(.05,.0,ed)*smoothstep(.3,.75,w);col=mix(col,col*1.45+.035,rim*.5);ch=smoothstep(.022*w*1.5,.0,ed)*smoothstep(.5,.8,w);col*=1.-.3*smoothstep(.13,.05,ed)*smoothstep(.02,.05,ed)*(.4+.6*b.g);}
+    float cp=smoothstep(.93,.96,c.b*.5+b.b*.55)*smoothstep(.45,.6,a.g);col=mix(col,vec3(.13,.1,.08),cp*.75);col=mix(col,vec3(.3,.3,.29),ch*.8);pM=mix(pM,.75,ch);
+    // Rain and rust streaks run down upright plates.
+    float st=texture2D(uN,vec2((an.z>.62?q.x:q.z)*1.35,q.y*.05+.3)).r*wall;col*=1.-.26*smoothstep(.55,.85,st);col=mix(col,vec3(.2,.11,.06),smoothstep(.72,.95,st+(cp+ch)*.12)*.3);
+    // Dust lies on top. Mud is thick below and breaks up into spots higher up.
+    float du=(top*(.28+.45*b.r)+.12)*(1.-uWet*.8);col=mix(col,uDi*1.2,du*.5);
+    float h=vH+(b.r-.5)*.9,mud=smoothstep(.95,.3,h),spot=smoothstep(.62,.7,c.r*.6+b.g*.4+smoothstep(1.7,.4,h)*.22-.1)*smoothstep(1.9,.7,h);float mk=clamp(max(mud*.82,spot*.7*(1.-.85*top)),0.,.9);col=mix(col,uDi*(.5+.5*c.g),mk);
+    pR=roughness-.1+.22*(b.g-.5)+.1*(c.a-.5);pR=mix(pR,.94,clamp(mk+du*.45,0.,1.));pR=mix(pR,.36,ch);pR=mix(pR,.16+.25*b.r,uWet*(.6+.4*smoothstep(.3,.7,b.g))*(1.-.5*mk));col*=1.-.3*uWet;
+    float sn=uSnow*smoothstep(.55,.85,vUp+(b.r-.5)*.5)*smoothstep(.25,.5,b.g+a.r*.4);col=mix(col,vec3(.86,.9,.95),sn);pR=mix(pR,.85,sn);pM*=1.-sn;
+    diffuseColor.rgb=col;pB=c.a*.0011+c.g*.0012+b.g*.0016+mk*(c.g*.006+.004)+sn*.05;`)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(pR,.08,1.);').replace('#include <metalnessmap_fragment>','float metalnessFactor=pM;').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,pB,1.);')
+    // Light thrown back up by the ground, so shaded sides keep their shape.
+    .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*(uAm*.26+uSk*vec3(.55,.45,.32)*(.5-.5*vUp)*.75)*smoothstep(-.2,.9,vH);');}
 export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62){const key=[c1,c2,camo,dirt,rough].join();if(cache.has(key))return cache.get(key);const m=new THREE.MeshStandardMaterial({color:c1,roughness:rough,metalness:.18});
   m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;
     s.vertexShader='attribute vec3 aE;attribute float aL;varying float vH;varying vec3 vO,vOn,vE;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vOn=normal;vE=aE;vH=position.y+aL;vUp=normalize(mat3(modelMatrix)*normal).y;');
-    s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
+    if(GFX.steel)return steelPaint(s);s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.6?q.xy:an.y>.6?q.xz:q.zy;vec4 a=texture2D(uN,uv*.07+q.z*.05),b=texture2D(uN,uv*.37),c=texture2D(uN,uv*1.7);
       vec3 col=mix(diffuseColor.rgb,uC2,smoothstep(.0,.03,a.r*.75+b.r*.25-(1.-uCa)));
       col*=.72+.4*b.g+.16*c.a;float dk=smoothstep(1.55,.1,vH+(b.r-.5)*1.3)*.72+smoothstep(.62,.85,b.b*.5+a.g*.5)*.3;col=mix(col,uDi*(.6+.5*c.g),clamp(dk,0.,.85));
@@ -46,8 +71,8 @@ export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62){const key=[c1,c2,ca
       float sn=uSnow*smoothstep(.55,.85,vUp+(b.r-.5)*.5)*smoothstep(.25,.5,b.g+a.r*.4);col=mix(col,vec3(.86,.9,.95),sn);pR=mix(pR,.85,sn);pM*=1.-sn;
       diffuseColor.rgb=col;pB=b.g*.011+c.a*.003+c.g*.003+sn*.05;`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=pR;').replace('#include <metalnessmap_fragment>','float metalnessFactor=pM;').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,pB,1.);');};cache.set(key,m);return m;}
-const steel=new THREE.MeshStandardMaterial({color:0x2a2a29,roughness:.55,metalness:.7}),rubber=new THREE.MeshStandardMaterial({color:0x1b1a19,roughness:.95}),glass=new THREE.MeshStandardMaterial({color:0x101a1e,roughness:.08,metalness:.2}),burnt=paint(0x1a1816,0x3a2216,.42,0x15110e,.95),glow=c=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(4)}),redGlow=glow(0xff3a18);
-const trackM=paint(0x3b3733,0x57432f,.45,0x4a3b2c,.55),grille=new THREE.MeshStandardMaterial({color:0x0c0b0a,roughness:.9}),canvas=paint(0x6e6748,0x5a5238,.5,0x5d4f3a,.96),wood=paint(0x7a5a34,0x5e4124,.5,0x4a3b2c,.85),brass=new THREE.MeshStandardMaterial({color:0x9a7a3a,roughness:.4,metalness:.8});
+const steel=new THREE.MeshStandardMaterial({color:0x2a2a29,roughness:.55,metalness:.7}),rubber=new THREE.MeshStandardMaterial({color:0x1b1a19,roughness:.95}),glass=new THREE.MeshStandardMaterial({color:GFX.steel?0x2c3536:0x101a1e,roughness:.08,metalness:.2}),burnt=paint(0x1a1816,0x3a2216,.42,0x15110e,.95),glow=c=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(4)}),redGlow=glow(0xff3a18);
+const trackM=GFX.steel?paint(0x55504a,0x6a5a48,.45,0x6b5a45,.5):paint(0x3b3733,0x57432f,.45,0x4a3b2c,.55),grille=new THREE.MeshStandardMaterial({color:0x0c0b0a,roughness:.9}),canvas=paint(0x6e6748,0x5a5238,.5,0x5d4f3a,.96),wood=paint(0x7a5a34,0x5e4124,.5,0x4a3b2c,.85),brass=new THREE.MeshStandardMaterial({color:0x9a7a3a,roughness:.4,metalness:.8});
 const skin=new THREE.MeshStandardMaterial({color:0xb98465,roughness:.7});
 // One track link: shoe, two raised bars that bite the ground, a guide horn inside, and the pins at its ends.
 const linkG=M([box(.24,.05,.54),box(.05,.06,.5,-.05,-.045,0),box(.05,.06,.5,.06,-.045,0),box(.08,.14,.07,0,.09,.05),box(.08,.14,.07,0,.09,-.05),cylZ(.032,.56,-.14,.005,0,6),box(.1,.04,.12,.13,0,.2),box(.1,.04,.12,.13,0,-.2)]);
