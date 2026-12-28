@@ -6,7 +6,7 @@ import {strip,box,cylX,cylY,ball,tube} from './vehicles.js';
 import {KIT,HATS,FACE,stack,limb,hand} from './people.js';
 import {NOISE,BUMP,clamp} from './core.js';
 import {GFX,LIGHT} from './gfx.js';
-import {body,rifle,WEAR} from './squad.js';
+import {body,rifle,smg,lmg,WEAR} from './squad.js';
 const UA=.265,FA=.25,TH=.41,SH=.41,NECK=.6;
 // Helmets worn on foot
 const FOOT={us:()=>[stack([[-.01,.14,.124,-.004],[.0,.142,.126,-.004],[.05,.135,.118,-.006],[.1,.108,.094,-.006],[.135,.06,.052,-.006]],16),box(.05,.01,.15,.145,.0,0,-.15)],
@@ -24,7 +24,7 @@ let cloth;const material=()=>{if(cloth)return cloth;const m=cloth=new THREE.Mesh
   // and skin lets a little sun through where it turns away from it.
   m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};Object.assign(s.uniforms,LIGHT);s.vertexShader='attribute float aK;varying vec3 vO,vOn;varying float vK,vWy;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vOn=normal;vK=aK;').replace('#include <project_vertex>','#include <project_vertex>\n#ifdef USE_INSTANCING\nvWy=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal).y;\n#else\nvWy=normal.y;\n#endif');
     s.fragmentShader='varying vec3 vO,vOn;varying float vK,vWy;uniform sampler2D uN;uniform vec3 uSv,uSk,uAm;float cB,kR,kM,kS;'+BUMP+'\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      {vec2 u=abs(vOn.x)>abs(vOn.z)?vO.zy:vO.xy;vec4 f=texture2D(uN,u*1.9+.37),w=texture2D(uN,u*9.);float K=floor(vK+.5),wool=K<.5?1.:0.,cv=K>4.5?1.:0.;kS=K>.5&&K<1.5?1.:0.;float lea=K>1.5&&K<2.5?1.:0.,st=K>2.5&&K<3.5?1.:0.;
+      {vec2 u=abs(vOn.x)>abs(vOn.z)?vO.zy:vO.xy;vec4 f=texture2D(uN,u*1.9+.37),w=texture2D(uN,u*9.);float K=floor(vK+.5),wool=K<.5||K>5.5&&K<6.5?1.:0.,cv=K>4.5&&K<5.5||K>6.5?1.:0.;if(K>5.5&&K<6.5){vec4 e=texture2D(uN,u*3.1+.13);diffuseColor.rgb=mix(diffuseColor.rgb*1.15,vec3(.055,.065,.03),smoothstep(.5,.54,e.g));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.07,.035),smoothstep(.56,.6,e.r));}if(K>6.5){vec2 k=abs(fract(vec2(vO.x+vO.z,vO.x-vO.z+vO.y)*34.)-.5);diffuseColor.rgb*=mix(1.25,.5,smoothstep(.36,.46,max(k.x,k.y)));}kS=K>.5&&K<1.5?1.:0.;float lea=K>1.5&&K<2.5?1.:0.,st=K>2.5&&K<3.5?1.:0.;
       float soft=wool+cv;diffuseColor.rgb*=mix(mix(.9+.2*w.g,.8+.4*w.g,lea+st*.6),.7+.36*f.r+.24*w.g,soft);
       // dust on the shoulders, sweat and dirt in patches
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.19,.13),(soft*.3+lea*.35+st*.18)*smoothstep(.45,.75,f.g));diffuseColor.rgb*=1.-.3*smoothstep(.1,-.8,vWy)*(1.-kS*.6);
@@ -45,16 +45,20 @@ function parts(n,tank,medic,q=1){if(GFX.men)return modern(n,tank,medic,q);const 
     uarm:weld([[coat,limb([0,0,0],[0,-UA,0],.069,.054)],...band]),farm:weld([[coat,limb([0,0,0],[0,-.17,0],.053,.043)],[trim,limb([0,-.15,0],[0,-.185,0],.044,.043)],[SKIN,hand([0,0,0],[0,-.18,0])]]),
     thigh:weld([[legs,limb([0,0,0],[0,-TH,0],.09,.067)]]),shin:weld([[legs,limb([0,0,0],[0,-.2,0],.067,.058)],[BOOT,[...limb([0,-.17,0],[0,-SH+.02,0],.061,.05),stack([[0,.13,.045,.055],[.045,.125,.044,.05],[.085,.06,.045,0]],10).translate(0,-SH-.07,0)]]])};}
 // The newer, closer-modelled men. The crew keep their own headgear and overalls.
-function modern(n,tank,medic,q){let hat,cols;if(tank){const H=HATS[n]();H.hat=H.hat.map(g=>g.rotateZ(.06).translate(-.004,.022,0));const lift=g=>g.rotateZ(.06).translate(-.004,.022,0),K=KIT[n];hat=[[K.hat.color,H.hat,n==='uk'?0:n==='us'?5:2],[BOOT,[...(H.goggles?[tube([[.06,.045,-.105],[.115,.075,-.05],[.125,.078,0],[.115,.075,.05],[.06,.045,.105]],.012),...[1,-1].map(k=>cylX(.028,.03,.02,.108,.078,k*.036,10))]:[]),...(H.set?[tube([[0,-.02,-.1],[-.01,.1,-.11],[-.012,.142,0],[-.01,.1,.11],[0,-.02,.1]],.009)]:[])].map(lift),2]].filter(h=>h[1].length);cols={coat:K.coat.color,legs:K.legs.color,web:K.web.color};}
-  const B=body(n,{tank,medic,hat,cols,q});for(const k in B)B[k]=weld(B[k]);return B;}
+function modern(n,tank,medic,q,alt=0){let hat,cols;if(tank){const H=HATS[n]();H.hat=H.hat.map(g=>g.rotateZ(.06).translate(-.004,.022,0));const lift=g=>g.rotateZ(.06).translate(-.004,.022,0),K=KIT[n];hat=[[K.hat.color,H.hat,n==='uk'?0:n==='us'?5:2],[BOOT,[...(H.goggles?[tube([[.06,.045,-.105],[.115,.075,-.05],[.125,.078,0],[.115,.075,.05],[.06,.045,.105]],.012),...[1,-1].map(k=>cylX(.028,.03,.02,.108,.078,k*.036,10))]:[]),...(H.set?[tube([[0,-.02,-.1],[-.01,.1,-.11],[-.012,.142,0],[-.01,.1,.11],[0,-.02,.1]],.009)]:[])].map(lift),2]].filter(h=>h[1].length);cols={coat:K.coat.color,legs:K.legs.color,web:K.web.color};}
+  const B=body(n,{tank,medic,hat,cols,q,alt});if(alt)return{torso2:weld(B.torso),head2:weld(B.head)};for(const k in B)B[k]=weld(B[k]);return B;}
 // Things held in the hand. The hand is at zero and forward is +x.
 const TOOLS={rifle:()=>GFX.men?weld(rifle()):weld([[WOOD,[box(.34,.075,.04,-.2,-.03,0,.16),box(.52,.045,.042,.2,.03,0)]],[STEEL,[cylX(.011,.01,.5,.42,.045,0,8),box(.2,.035,.03,.02,.045,0),cylX(.007,.007,.06,.02,.05,.04,6)]]]),
+  ...Object.fromEntries(['us','uk','su','de','jp'].flatMap(n=>[['rifle-'+n,()=>weld(rifle(n))],['smg-'+n,()=>weld(smg(n))],['lmg-'+n,()=>weld(lmg(n))]])),
   smg:()=>weld([[WOOD,[box(.26,.07,.04,-.16,-.02,0,.12)]],[STEEL,[cylX(.022,.022,.34,.02,.035,0,10),cylX(.012,.012,.12,.34,.035,0,8),box(.035,.2,.03,.13,-.08,0)]]]),
   pistol:()=>weld([[STEEL,[box(.19,.036,.028,.075,.05,0),box(.036,.1,.026,-.005,-.005,0,-.2)]]]),
   glasses:()=>weld([[BOOT,[1,-1].flatMap(s=>[cylX(.024,.031,.1,0,0,s*.034,12),cylX(.017,.02,.05,-.05,0,s*.032,10)]).concat(box(.05,.018,.07,.02,.01,0))]]),
   grenade:()=>weld([[C(0x3c4129),[ball(.045,0,-.02,0,1,1.25,1,10)]],[STEEL,[cylY(.012,.012,.03,0,.03,0,6)]]]),
   stretcher:()=>weld([[WOOD,[1,-1].map(s=>cylX(.022,.022,2.5,0,0,s*.27,8))],[C(0x6f6a4c),[box(1.85,.025,.54,0,.0,0)]],[STEEL,[box(.03,.03,.54,.95,-.02,0),box(.03,.03,.54,-.95,-.02,0)]]]),
   faust:()=>weld([[C(0x5a5a3c),[cylX(.024,.024,.95,-.05,.1,0,8),cylX(.075,.03,.16,.5,.1,0,10),cylX(.012,.075,.14,.65,.1,0,10)]]]),
+  bazooka:()=>weld([[C(0x4a4d33),[cylX(.034,.034,1.38,-.05,.1,0,12),cylX(.045,.045,.03,.63,.1,0,12),cylX(.045,.045,.03,-.73,.1,0,12)]],[WOOD,[box(.16,.09,.03,-.22,.01,0),box(.035,.11,.03,.02,.0,0)]]]),
+  piat:()=>weld([[C(0x4d4f36),[cylX(.045,.045,.62,-.1,.08,0,12),cylX(.055,.055,.3,.34,.06,0,10),box(.05,.2,.12,-.44,.04,0)]],[STEEL,[cylX(.03,.055,.16,.5,.1,0,10),box(.02,.2,.02,.2,-.06,0)]]]),
+  mortar:()=>weld([[STEEL,[box(.4,.04,.34,-.42,.03,0),cylX(.044,.044,1.2,0,0,0,12).rotateZ(1.05).translate(-.38,.06,0),...[1,-1].map(s=>box(.025,.86,.025,.14,.4,s*.17,.34))]],[C(0x4a4d33),[box(.42,.2,.22,-.55,.1,.55),box(.42,.2,.22,-.1,.1,.6)]]]),
   wrench:()=>weld([[STEEL,[box(.3,.03,.014,.1,0,0),box(.07,.075,.018,.26,0,0)]]]),
   torch:()=>weld([[BRASS,[cylX(.015,.012,.26,0,0,0,8)]],[STEEL,[cylX(.008,.006,.08,.24,-.01,0,6)]]])};
 const v=()=>new THREE.Vector3(),A=v(),B=v(),D=v(),X=v(),Y=v(),Z=v(),E=v(),P=v(),M=new THREE.Matrix4(),R=new THREE.Matrix4(),TM=new THREE.Matrix4(),BM=new THREE.Matrix4(),R2=new THREE.Matrix4(),EUL=new THREE.Euler(),Q=new THREE.Quaternion(),ONE=new THREE.Vector3(1,1,1);
@@ -67,13 +71,13 @@ const TINT=new THREE.Color();
 export class Rigs{
   constructor(scene){this.scene=scene;this.sets=new Map();this.tools={};}
   mesh(g,n){const m=new THREE.InstancedMesh(g,material(),n);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.count=0;this.scene.add(m);return m;}
-  set(key){let s=this.sets.get(key);if(!s){const far=key.endsWith('~'),kk=far?key.slice(0,-1):key,tank=kk.startsWith('t-'),medic=kk.startsWith('m-'),n=tank||medic?kk.slice(2):kk,N=tank?1:medic?4:16,G=parts(n,tank,medic,far?0:1);s={N};for(const k in G)s[k]=this.mesh(G[k],k==='torso'||k==='head'?N:N*2);this.sets.set(key,s);}return s;}
+  set(key){let s=this.sets.get(key);if(!s){const far=key.endsWith('~'),kk=far?key.slice(0,-1):key,tank=kk.startsWith('t-'),medic=kk.startsWith('m-'),n=tank||medic?kk.slice(2):kk,N=tank?1:medic?4:16,G=parts(n,tank,medic,far?0:1);if(GFX.men&&!tank&&!medic)Object.assign(G,modern(n,tank,medic,far?0:1,1));s={N};for(const k in G)s[k]=this.mesh(G[k],/^(torso|head)/.test(k)?N:N*2);this.sets.set(key,s);}return s;}
   tool(k){return this.tools[k]??=this.mesh(TOOLS[k](),20);}
   begin(){for(const s of this.sets.values())for(const k in s)if(k!=='N')s[k].count=0;for(const k in this.tools)this.tools[k].count=0;}
   push(m,mat,tint){if(m.count<m.instanceMatrix.count){if(tint){m.setColorAt(m.count,tint);m.instanceColor.needsUpdate=true;}m.setMatrixAt(m.count++,mat);}}
   // root: where the man stands (a Matrix4). p: {hip:[x,y,z], lean, twist, roll, look, nod, hands:[right,left], feet:[right,left], half, tool, aim}
-  draw(key,root,p,ph=0,far=false){if(far&&GFX.men)key+='~';const s=this.set(key),t=GFX.men?TINT.setRGB(1+Math.sin(ph*7)*.09,1+Math.sin(ph*7+.5)*.08,1+Math.sin(ph*11)*.1):null;R.copy(root).multiply(BM.makeTranslation(...p.hip));TM.copy(R).multiply(BM.makeRotationFromEuler(EUL.set(p.roll||0,p.twist||0,-(p.lean||0),'YZX')));this.push(s.torso,TM,t);
-    M.copy(TM).multiply(BM.makeTranslation(.015,NECK+.075,0)).multiply(BM.makeRotationFromEuler(EUL.set(0,p.look||0,-(p.nod||0)+(p.lean||0)*.7,'YZX')));this.push(s.head,M);
+  draw(key,root,p,ph=0,far=false,alt=0){if(far&&GFX.men)key+='~';const s=this.set(key),t=GFX.men?TINT.setRGB(1+Math.sin(ph*7)*.13,1+Math.sin(ph*7+.5)*.11,1+Math.sin(ph*11)*.15):null;R.copy(root).multiply(BM.makeTranslation(...p.hip));TM.copy(R).multiply(BM.makeRotationFromEuler(EUL.set(p.roll||0,p.twist||0,-(p.lean||0),'YZX')));this.push(alt&&s.torso2||s.torso,TM,t);
+    M.copy(TM).multiply(BM.makeTranslation(.015,NECK+.075,0)).multiply(BM.makeRotationFromEuler(EUL.set(0,p.look||0,-(p.nod||0)+(p.lean||0)*.7,'YZX')));this.push(alt&&s.head2||s.head,M);
     for(const i of[0,1]){const e=i?-1:1;A.set(0,.405,e*.185);B.set(...p.hands[i]);joint(A,B,UA,FA,EL[i],E);this.push(s.uarm,M.multiplyMatrices(TM,seg(A,E,FRONT,BM)),t);this.push(s.farm,M.multiplyMatrices(TM,seg(E,B,FRONT,BM)),t);
       if(i===0&&p.tool){M.copy(TM).multiply(BM.compose(P.set(...(p.toolAt||p.hands[0])),Q.setFromEuler(EUL.set(0,p.tyaw||0,(p.lean||0)+(p.aim||0),'YZX')),ONE));this.push(this.tool(p.tool),M);}
       if(p.half)continue;A.set(0,-.05,e*.09);B.set(...p.feet[i]).sub(P.set(...p.hip));joint(A,B,TH,SH,KNEE,E);this.push(s.thigh,M.multiplyMatrices(R,seg(A,E,FRONT,BM)),t);this.push(s.shin,M.multiplyMatrices(R,seg(E,B,FRONT,BM)),t);}}
@@ -84,7 +88,8 @@ const FOOTY=.075;
 // Ready-made poses. t runs with time or distance.
 export const POSES={
   run(t,low=0){const s=S(t),c=Math.cos(t),st=.4-.12*low;return{hip:[0,.86-.2*low+Math.abs(c)*.035,0],lean:.2+.42*low,twist:s*.1,nod:-.05,feet:[[s*st,FOOTY+Math.max(0,c)*.26,.09],[-s*st,FOOTY+Math.max(0,-c)*.26,-.09]],hands:[[.2+s*.02,.2,.13],[.33,.36+c*.015,-.1]],tool:'rifle',tyaw:.62,aim:.45};},
-  stand(t){return{hip:[0,.87+S(t)*.004,0],lean:.03,look:S(t*.31)*.6,feet:[[.05,FOOTY,.13],[-.05,FOOTY,-.13]],hands:[[.2,.16,.13],[.34,.3,-.1]],tool:'rifle',tyaw:.6,aim:.35};},
+  // Weapon at the ready, knees bent, weight forward
+  stand(t){return{hip:[-.02,.81+S(t)*.005,0],lean:.17+S(t*.23)*.02,twist:-.12+S(t*.31)*.12,look:S(t*.31)*.55,nod:.02,feet:[[-.2,FOOTY,.17],[.2,FOOTY,-.13]],hands:[[.2,.2,.12],[.42,.27,-.1]],tool:'rifle',tyaw:.5,aim:-.2+S(t*.31)*.04};},
   kneel(t,k=0){return{hip:[-.05,.5,0],lean:.1,nod:.06,look:-.05,feet:[[-.38,.12,.12],[.3,FOOTY,-.1]],hands:[[.19-k*.04,.43,.1],[.45-k*.04,.45,-.02]],tool:'rifle',aim:k*.06,tyaw:.06};},
   throw(t,half){const w=[-.22,.62,.34],u=[.02,.86,.24],f=[.48,.62,.1],d=[.32,.12,.14],h=t<.45?mix([.2,.2,.15],w,t/.45):t<.6?mix(w,u,(t-.45)/.15):t<.7?mix(u,f,(t-.6)/.1):mix(f,d,(t-.7)/.3);return{hip:[0,.84,0],lean:t<.5?-.12:.24,twist:t<.55?-.5*Math.min(1,t/.4):.3*(1-t),half,feet:[[-.22,FOOTY,.13],[.26,FOOTY,-.11]],hands:[h,[.36-t*.2,.5-t*.25,-.18]],tool:t<.66?'grenade':null};},
   fix(t){return{hip:[-.02,.5,0],lean:.28,nod:.2,look:S(t*.5)*.12,feet:[[-.4,.12,.12],[.28,FOOTY,-.12]],hands:[[.42,.27+S(t*7)*.05,.08],[.4,.32,-.1]],tool:'torch',aim:-.1};},

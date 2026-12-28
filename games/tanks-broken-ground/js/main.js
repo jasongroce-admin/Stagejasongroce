@@ -11,7 +11,7 @@ import {KINDS,airView,markView} from './air.js';
 import {rankOf} from './brief.js';
 import {dailyRun} from './endless.js';
 import {BREAK,NOTES} from './grit.js';
-import {Story} from './story.js';
+import {Support} from './support.js';
 import {overlay3,planView} from './overlay.js';
 import {MAPS} from './maps.js';
 import {wrap} from './chase.js';
@@ -62,7 +62,7 @@ const ui={
     {const q=r.run;$('runp').hidden=!q;$('rs').hidden=!!q;if(q){$('rt').textContent=q.fresh?'New best score':$('rt').textContent;$('rw').textContent=`${q.daily?'Daily run, '+q.daily+'. ':''}${game.map.name}.`;$('runp').innerHTML=(q.perks.length?'<b>Upgrades this run:</b> '+esc(q.perks.join(', '))+'.':'No upgrades were taken this run.');$('rl').innerHTML=[['Waves faced',r.wave],['Best wave here',q.best],['Score',r.score],['Best score here',q.high],...q.daily?[['Best score today',q.dayBest]]:[],['Time',mm(r.t)],['Vehicles destroyed',r.kills],['Tasks done',q.tasks],['Aces destroyed',q.aces],['Shots on target',Math.round(r.acc*100)+'%']].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');}}
     const i=MAPS.indexOf(game.map);$('next').hidden=!(r.win&&!r.endless&&i<MAPS.length-1);show('result');}
 };
-const game=new Story({scene,ter,world,fx,sfx,sky,water,weather,flora,ui,low});
+const game=new Support({scene,ter,world,fx,sfx,sky,water,weather,flora,ui,low});
 const dials=setup(game,{elev:$('elev'),charge:$('chg'),fire:$('firebtn')});
 for(const e of document.querySelectorAll('[data-wild]'))e.textContent=WILD.name;for(const e of document.querySelectorAll('[data-wildl]'))e.textContent=WILD.line;$('ar1').title=WILD.line;
 const NAMES=['First','Third','High','Top'];

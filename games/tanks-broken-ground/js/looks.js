@@ -63,7 +63,7 @@ export function trail(fx,p,dt){const L=LOOK[p.look],[c,a,s0,s1,life,heat]=L.t,b=
   if(L.spin){p.m.children.forEach(m=>m.rotation.x+=L.spin*dt);}
   if((p.tr-=dt)>0)return;p.tr=.014;
   fx.add({x,y,z,vx:rand(-.3,.3),vy:.3,vz:rand(-.3,.3),life:life*rand(.8,1.2),s0:s0*b,s1:s1*b,c,a,heat,drag:1,w:.6,trail2:1});
-  if(L.core)fx.add({x:p.x-p.vx*.004,y:p.y-p.vy*.004,z:p.z-p.vz*.004,vx:p.vx*.5,vy:p.vy*.5,vz:p.vz*.5,life:.09,s0:.27*b,s1:.06,c:L.core,a:1,str:.085*(L.len||1),drag:0});
+  if(L.core)fx.add({x:p.x-p.vx*.004,y:p.y-p.vy*.004,z:p.z-p.vz*.004,vx:p.vx*.5,vy:p.vy*.5,vz:p.vz*.5,life:.09,s0:.25*b,s1:.05,c:L.core,a:1,str:.13*(L.len||1),drag:0});
   if(!p.w.small&&p.o&&(p.n2=(p.n2||0)+1)%2)fx.add({x,y,z,vx:rand(-.12,.12),vy:.12,vz:rand(-.12,.12),life:rand(.9,1.5),s0:.1,s1:.42,c:[.72,.7,.66],a:.2,drag:1,w:.5});
   if(L.jet){fx.add({x,y,z,vx:-p.vx*.1,vy:-p.vy*.1,vz:-p.vz*.1,life:.1,s0:.42,s1:.1,c:[.3,.1,.05],a:1,heat:1.3});}
   if(L.smoke&&Math.random()<.5)fx.smoke(x,y,z,.7,1.1,.06,.35,.7);
@@ -76,6 +76,12 @@ export function trail(fx,p,dt){const L=LOOK[p.look],[c,a,s0,s1,life,heat]=L.t,b=
 export function barrelBlast(fx,id,x,y,z,dx,dy,dz,s=1,k=1,own=1){const L=LOOK[id],c=L.col,h=Math.hypot(dx,dz)||1,sx=-dz/h,sz=dx/h,F=fx,warm=c[0]>c[2];
   F.light(x+dx,y,z+dz,420*s*own,new THREE.Color(c[0],c[1],c[2]).multiplyScalar(1/Math.max(...c)).getHex());F.shock(x,y,z,1.7*s);
   F.add({x:x+dx*.5,y:y+dy*.5,z:z+dz*.5,vx:0,vy:0,vz:0,life:.06,s0:1*s*own,s1:1.4*s*own,c,a:.6*own,str:.0001,drag:0});
+  // The bloom: one white-hot flash, then a ball of burning powder that rolls forward, swells and goes out in dark smoke.
+  F.add({x:x+dx*1.1,y:y+dy*1.1,z:z+dz*1.1,vx:dx*6,vy:dy*6,vz:dz*6,life:.07,s0:2.3*s*own,s1:3.6*s*own,c:c.map(v=>v*.3),a:.42*own,str:.0001,drag:0});
+  // A long tongue of flame down the line of the barrel, and two shorter ones out of the sides of the brake
+  for(const[e,l,n]of[[0,1,3],[1,.42,2],[-1,.42,2]])for(let i=0;i<n;i++){const u=e?sx*e*.9+dx*.3:dx,q=e?sz*e*.9+dz*.3:dz,f=rand(26,40)*l*s;F.add({x:x+u*.8*l,y:y+dy*.6,z:z+q*.8*l,vx:u*f+rand(-1,1),vy:(e?.05:dy)*f+rand(-1,1),vz:q*f+rand(-1,1),life:rand(.09,.14),s0:.75*s*own*(e?.7:1),s1:.3,c:c.map(v=>v*.55),a:.8*own,str:.11,drag:3});}
+  for(let i=0;i<13;i++){const u=i/12,f=(5+u*30)*s,w=rand(-1,1)*(1-u*.55)*5*s,v=rand(-1,1)*(1-u*.55)*4.2*s;F.add({x:x+dx*u*2.2*s,y:y+dy*u*2.2*s,z:z+dz*u*2.2*s,vx:dx*f+sx*w,vy:dy*f+v+.8,vz:dz*f+sz*w,life:rand(.16,.36),s0:rand(.5,.85)*s*own,s1:rand(1.3,2.1)*(1.15-u*.5)*s*own,c:warm?[.07,.055,.045]:c.map(v=>v*.35),a:.95*own,heat:warm?rand(1.05,1.55):0,cool:1,drag:5.5});}
+  for(let i=0;i<13;i++){const u=i/12,f=(3+u*17)*s;F.add({x:x+dx*(.6+u*1.6),y:y+dy*(.6+u*1.6),z:z+dz*(.6+u*1.6),vx:dx*f+rand(-2.4,2.4),vy:dy*f+rand(-.4,2.2),vz:dz*f+rand(-2.4,2.4),life:rand(1.3,2.7),s0:.7*s*own,s1:rand(2.2,3.6)*s,c:[.42,.4,.37],a:.4*k*own,drag:3.1,w:1.1});}
   for(let i=0;i<9;i++){const f=rand(8,46)*s,w=rand(-1.6,1.6);F.add({x:x+dx*i*.13*s,y:y+dy*i*.13*s,z:z+dz*i*.13*s,vx:dx*f+sx*w,vy:dy*f+rand(-1.2,1.2),vz:dz*f+sz*w,life:rand(.07,.2),s0:rand(.26,.55)*s*own,s1:.1,c:warm?[.2,.1,.05]:c.map(v=>v*.5),a:.85*own,heat:warm?1.25:0,str:warm?0:.02,drag:4});}
   for(const e of[-1,1])for(let i=0;i<4;i++){const f=rand(6,20)*s*e;F.add({x,y,z,vx:sx*f+dx*3,vy:rand(-.6,.9),vz:sz*f+dz*3,life:rand(.07,.16),s0:.3*s*own,s1:.08,c:warm?[.2,.1,.05]:c.map(v=>v*.5),a:.8*own,heat:warm?1.2:0,str:warm?0:.02,drag:5});}
   // Star-shaped flash and powder still burning as it leaves the barrel
@@ -84,7 +90,7 @@ export function barrelBlast(fx,id,x,y,z,dx,dy,dz,s=1,k=1,own=1){const L=LOOK[id]
   F.spark(x+dx,y+dy,z+dz,7,15,warm?1.1:0);
   for(let i=0;i<16;i++){const a=i/16*6.283,r=rand(5,9)*s,u=Math.cos(a)*r,v=Math.sin(a)*r,f=rand(7,15)*s;F.add({x:x+dx*.8,y:y+dy*.8,z:z+dz*.8,vx:dx*f+sx*u,vy:dy*f+v,vz:dz*f+sz*u,life:rand(.7,1.5),s0:.35*s,s1:1.7*s,c:[.56,.53,.49],a:.34*k*own,drag:4.2,w:1});}
   for(let i=0;i<9;i++)F.later.push({t:.12+i*.09,f:()=>F.add({x:x+rand(-.1,.1),y:y+.05,z:z+rand(-.1,.1),vx:dx*.8,vy:rand(.5,1.1),vz:dz*.8,life:rand(.8,1.5),s0:.12,s1:.6,c:[.66,.64,.6],a:.25*k,drag:.8,w:1})});
-  const g=F.ter.at(x,z);if(y-g<4.5)for(let i=0;i<16;i++){const a=i/16*6.283,v=rand(4,10)*s;F.add({x:x+Math.cos(a)*.8,y:g+.3,z:z+Math.sin(a)*.8,vx:Math.cos(a)*v,vy:rand(.3,1.3),vz:Math.sin(a)*v,life:rand(.8,1.7),s0:.6*s,s1:2*s,c:F.dustC.map(q=>q*.85),a:.34*k,drag:2.8,w:.6});}}
+  const g=F.ter.at(x,z);if(y-g<4.5)for(let i=0;i<22;i++){const a=i/22*6.283,v=rand(6,15)*s;F.add({x:x+Math.cos(a)*.8,y:g+.3,z:z+Math.sin(a)*.8,vx:Math.cos(a)*v,vy:rand(.3,1.3),vz:Math.sin(a)*v,life:rand(.9,2),s0:.7*s,s1:2.7*s,c:F.dustC.map(q=>q*.85),a:.42*k,drag:2.8,w:.6});}}
 // Launch sounds of the made-up shells, added on top of the gun's own blast. A real shell has a type and needs no more
 // than the recorded gun.
 export function launch(S,id,x,z,type){if(type)return;const q=S.place(x,z),v=q.v,n=(a,b,l,g,t='bandpass',r=1,d=0)=>S.noise(a,b,l,v*g,t,r,d,q),o=(a,b,l,g,t='sine',d=0,at)=>S.tone(a,b,l,v*g,t,d,q,at);

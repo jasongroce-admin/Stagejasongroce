@@ -24,6 +24,17 @@ Every change from the graphics round of 28 December 2026, built from a list of t
 | `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
 | `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
 
+## Sixth round, 28 December 2026: gun blast, soldiers, wrecks
+
+No switches in this round, because the changes are part of how the battle plays. To take it back, use the copy of the round before.
+
+- Firing: a short bright flash, flame, a rolling fireball, more smoke and a dust ring. The shell in flight is drawn smaller with a longer streak. The tank rocks and slides back, and the barrel recoils (`looks.js`, `fx.js`, `game.js`, `chase.js`).
+- Soldiers: broader build, combat stance, helmet nets, leaf scraps, ammunition belts, camouflage covers and caps, and each army's own rifles, submachine guns and machine guns. Our own models (`squad.js`, `rig.js`, `troops.js`).
+- Wrecks: the first shell that hits a burnt-out tank leaves twisted metal (`wrecks.js`).
+- New vehicles: M3 half-track, the same with a 75 mm gun, and the Universal Carrier (`fleet.js`, `support.js`).
+
+Drawing work on Smooth, measured in software at Nijmegen and Cologne, stayed level with the fifth round.
+
 ## Fifth round, 28 December 2026: steady picture
 
 | Switch | What changed | Where |

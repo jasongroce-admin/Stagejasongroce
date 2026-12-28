@@ -54,7 +54,9 @@ export class FX{
   spark(x,y,z,n,v=16,h=1.1){for(let i=0;i<n;i++){const a=rand(6.28),b=rand(-.1,1),s=v*rand(.3,1);this.add({x,y,z,vx:Math.cos(a)*s,vy:b*s+2,vz:Math.sin(a)*s*.6,life:rand(.25,.9),s0:rand(.035,.08),s1:.02,c:[1,.5,.2],a:1,heat:h,g:16,drag:.6,str:1.4});}}
   splash(x,y,z,s){for(let i=0;i<10*s+3;i++)this.add({x:x+rand(-s,s),y,z:z+rand(-s,s),vx:rand(-2,2)*s,vy:rand(4,13)*Math.sqrt(s),vz:rand(-1,1),life:rand(.7,1.4),s0:.4*s,s1:1.5*s,c:[.75,.8,.82],a:.5,g:15,drag:.4});}
   light(x,y,z,k,c=0xffa04a){const l=this.lights[this.li=(this.li+1)%3];l.position.set(x,y+1.5,z+3);l.k=k;l.color.set(c);}
-  muzzle(x,y,dx,dy,s=1,z=0,dz=0,k=1){this.light(x,y,z,260*s);for(let i=0;i<9;i++){const f=rand(2,16)*s;this.add({x:x+dx*i*.16*s,y:y+dy*i*.16*s,z:z+dz*i*.16*s,vx:dx*f,vy:dy*f,vz:dz*f+rand(-1,1),life:rand(.08,.2),s0:rand(.35,.75)*s,s1:.2,c:[.2,.1,.05],a:1,heat:1.5,drag:3});}
+  muzzle(x,y,dx,dy,s=1,z=0,dz=0,k=1){this.light(x,y,z,300*s);
+    // The same bloom as your own gun, seen from the wrong end
+    if(s>=.9){this.add({x:x+dx,y:y+dy,z:z+dz,vx:dx*5,vy:dy*5,vz:dz*5,life:.085,s0:1.9*s,s1:3*s,c:[1.6,.7,.2],a:.45,str:.0001,drag:0});for(let i=0;i<8;i++){const u=i/7,f=(4+u*24)*s;this.add({x:x+dx*u*1.8*s,y:y+dy*u*1.8*s,z:z+dz*u*1.8*s,vx:dx*f+rand(-4,4)*(1-u*.5),vy:dy*f+rand(-3,4)*(1-u*.5),vz:dz*f+rand(-4,4)*(1-u*.5),life:rand(.15,.32),s0:rand(.45,.75)*s,s1:rand(1.1,1.7)*s,c:[.07,.055,.045],a:.95,heat:rand(1.3,1.7),cool:1,drag:5.5});}}for(let i=0;i<9;i++){const f=rand(2,16)*s;this.add({x:x+dx*i*.16*s,y:y+dy*i*.16*s,z:z+dz*i*.16*s,vx:dx*f,vy:dy*f,vz:dz*f+rand(-1,1),life:rand(.08,.2),s0:rand(.35,.75)*s,s1:.2,c:[.2,.1,.05],a:1,heat:1.5,drag:3});}
     for(let i=0;i<10;i++){const f=rand(1,11)*s,q=rand(-3,3);this.add({x,y,z,vx:dx*f+rand(-1,1),vy:dy*f+rand(-.6,1.4),vz:dz*f+q,life:rand(.8,2),s0:.5*s,s1:2.1*s,c:[.5,.48,.45],a:.34*k,drag:3,w:1});}
     const g=this.ter.at(x,z);if(y-g<4)for(let i=0;i<8;i++)this.dust(x+rand(-3,3)*s,g+.3,z+rand(0,3),1.7*s);}
   // Burning chunks that arc out and trail smoke.

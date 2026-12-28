@@ -35,6 +35,8 @@ W/S throttle, A/D turn the hull, mouse aims, left click fires, right click locks
 - `js/vehicles.js`: shared model parts, the 88, rocket launcher, dive bomber, Goliath and Maus. The paint shader adds worn edges, rust, dust, rain and snow.
 - `js/fx.js`: smoke puffs are modelled in 3D at start-up and lit from six sides. `js/sky.js`: `Post` adds corner shading, contact shadows, soft smoke edges, light shafts, bloom and sharpening. It drops these by itself when the frame rate is low.
 
+Support: `js/support.js` brings in friendly units that come and go (`UNITS` lists them per battle). `js/wrecks.js` holds everything about burnt-out vehicles: what they block, crushing them, and the first hit that turns one into scrap.
+
 People: `js/rig.js` draws jointed soldiers as instances, `js/troops.js` runs the infantry, medics, commander and the engineer (hold H or Repair).
 `js/grit.js` is the last layer: tracks, engine and turret that can break (`BREAK`), Panzerfausts, men in trenches, the Bell, the notes about what was real (`NOTES`), automatic fire and the menu camera. The name of the made-up-shells mode is `WILD` in `js/core.js`.
 
