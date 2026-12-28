@@ -173,3 +173,6 @@ export function launch(p) { const b = new Kit(); b.add(conc, slab(oct(4.35, 0.5)
 
 // Wall section: wire baskets of earth with sandbags along the top. Sections join into one line.
 export function barrier() { const b = new Kit(), r = seeded(3); for (const s of [1, -1]) { b.add(canvas, box(1.44, 1.15, 1.35, s * 0.74, 0.55, 0, 0, s * 0.02)); b.add(earth, ball(0.7, s * 0.74, 1.08, 0, 1, 0.22, 0.95, 10)); for (const e of [1, -1]) b.add(zinc, ...list(6, i => box(0.018, 1.2, 0.018, s * 0.74 - 0.62 + i * 0.25, 0.58, e * 0.7)), ...list(5, i => box(1.46, 0.018, 0.018, s * 0.74, 0.1 + i * 0.25, e * 0.7))); b.add(grass, ...list(5, () => strip(new THREE.ConeGeometry(0.04, 0.3, 3)).translate(s * 0.74 + (r() - 0.5) * 1.2, 0.12, (r() > 0.5 ? 1 : -1) * (0.74 + r() * 0.08)))); } b.add(canvas, ...bags(-1.45, 0.35, 1.45, 0.35, 2, 1.12), ...bags(-1.45, -0.35, 1.45, -0.35, 1, 1.12)); return b.done(); }
+
+// parts the aliens' base shares: captured drums, crates and lamps look the same on both sides
+export { Kit, yard, drum, crate, pallet, lampPost, tyres, ladder, steps, aircon, flat, zinc, tin, rust, trim, inside, earth, soil2, rope };
