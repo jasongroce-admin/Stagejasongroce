@@ -1,4 +1,5 @@
 // Mouse, keyboard, the command panels, hints and sound.
+import { RECIPES, mix } from './sounds.js';
 import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, TEAM } from './data.js';
 import { cx, cy } from './game.js';
 import { picture } from './engine.js';
@@ -191,15 +192,19 @@ export class UI {
   toast(t, kind) { if (this.toasts.some(x => x.t === t)) return; this.toasts.push({ t, kind, life: 4 }); this.toastDirty = 1; }
   toastTick(dt) { for (const x of this.toasts) x.life -= dt; const n = this.toasts.length; this.toasts = this.toasts.filter(x => x.life > 0).slice(-4); if (n !== this.toasts.length || this.toastDirty) { this.toastDirty = 0; $('toasts').innerHTML = this.toasts.map(x => `<div class="toast ${x.kind || ''}">${x.t}</div>`).join(''); } }
   voice(k, u) { this.snd.play(k === 'attack' ? 'ack2' : 'ack'); }
-  sound(k, e) { if (e && e.x != null && !this.onScreen(e) && k !== 'strike') return; this.snd.play(k, e); }
+  sound(k, e) { if (e && e.x != null && !this.onScreen(e) && k !== 'strike') return; const at = e && e.x != null ? this.r.toScreen(cx(e), cy(e), 1) : null; this.snd.play(k, at && { pan: Math.max(-0.7, Math.min(0.7, (at.x / this.r.W - 0.5) * 1.4)), near: Math.max(0.45, Math.min(1, 1.25 - this.r.sd / 130)) }); }
 }
 
 // ---------- tiny synth: every sound is made on the fly, so nothing to download ----------
 class Sound {
   constructor() { this.on = localStorage.getItem('ava.sound') !== '0'; this.last = {}; }
-  resume() { if (!this.ctx) { try { this.ctx = new AudioContext(); this.master = this.ctx.createGain(); this.master.gain.value = 0.35; this.master.connect(this.ctx.destination); } catch { } } this.ctx?.resume?.(); }
+  // The first click may start sound, so the battle sounds are built then, one at a time so play never stalls.
+  async bank() { if (this.shots) return; this.shots = {}; const { ZZFX } = await import('../vendor/zzfx.js'); ZZFX.audioContext.close(); for (const k in RECIPES) { const V = []; for (const p of [0.94, 1, 1.07]) { const a = mix((...q) => ZZFX.buildSamples(...q), ZZFX.sampleRate, k, p), b = this.ctx.createBuffer(1, a.length, ZZFX.sampleRate); b.copyToChannel(a, 0); V.push(b); await new Promise(f => setTimeout(f, 8)); } this.shots[k] = V; } }
+  /** Play a battle sound: at = { pan: -1 to 1, near: 0 to 1 }. False when it is not built yet, and the simple version plays. */
+  shot(k, at) { const V = this.shots?.[k]; if (!V) return false; const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(); s.buffer = V[Math.random() * 3 | 0]; s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = at?.near ?? 1; p.pan.value = at?.pan ?? 0; s.connect(g).connect(p).connect(this.master); s.start(); return true; }
+  resume() { if (!this.ctx) { try { this.ctx = new AudioContext(); this.master = this.ctx.createGain(); this.master.gain.value = 0.35; const lim = this.ctx.createDynamicsCompressor(); this.master.connect(lim).connect(this.ctx.destination); this.bank().catch(() => { }); } catch { } } this.ctx?.resume?.(); }
   noise(d) { const c = this.ctx, b = c.createBuffer(1, c.sampleRate * d, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; const s = c.createBufferSource(); s.buffer = b; return s; }
-  play(k) { if (!this.on || !this.ctx) return; const now = this.ctx.currentTime; const gap = { bullet: 0.05, melee: 0.08, acid: 0.08, beam: 0.08 }[k] ?? 0.04; if (now - (this.last[k] || 0) < gap) return; this.last[k] = now; const c = this.ctx;
+  play(k, at) { if (!this.on || !this.ctx) return; const now = this.ctx.currentTime; const gap = { bullet: 0.05, melee: 0.08, acid: 0.08, beam: 0.08 }[k] ?? 0.04; if (now - (this.last[k] || 0) < gap) return; this.last[k] = now; const c = this.ctx; if (RECIPES[k] && this.shot(k, at)) return;
     const env = (node, v, d) => { const g = c.createGain(); g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.001, now + d); node.connect(g); g.connect(this.master); return g; };
     const tone = (f, d, v = 0.2, type = 'square', f2) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, now); if (f2) o.frequency.exponentialRampToValueAtTime(f2, now + d); env(o, v, d); o.start(now); o.stop(now + d); };
     const burst = (d, v, lp) => { const s = this.noise(d), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; s.connect(f); env(f, v, d); s.start(now); };

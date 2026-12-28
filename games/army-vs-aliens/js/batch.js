@@ -1,6 +1,7 @@
 // Drawing whole armies cheaply. Every kind of unit and building becomes a few shapes that the graphics card repeats,
 // so fifty tanks cost the same number of draws as one.
 import * as THREE from 'three';
+import { softlit } from '../tbg/light.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { strip } from '../tbg/vehicles.js';
 import { kindOf, bake, weld, SHADE } from '../tbg/slim.js';
@@ -24,7 +25,7 @@ const twins = new WeakMap();
 // A copy of a material for repeated shapes, with a brightness per copy (wrecks go dark) and the moving parts above.
 function tuned(m, mode, vat) {
   let set = twins.get(m); if (!set) twins.set(m, set = {}); if (!vat && set[mode]) return set[mode];
-  const q = m.clone(); q.userData = { ...m.userData }; const base = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const q = m.clone(); q.userData = { ...m.userData }; q.defines = { ...m.defines }; const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   q.onBeforeCompile = (s, r) => { base.call(m, s, r); let v = s.vertexShader;
     if (mode === 'roll') v = ROLL_HEAD + v.replace('#include <beginnormal_vertex>', ROLL_N).replace('#include <begin_vertex>', ROLL_P);
     else if (mode === 'vat') { Object.assign(s.uniforms, vat); v = VAT_HEAD + v.replace('#include <beginnormal_vertex>', VAT_N).replace('#include <begin_vertex>', VAT_P + 'vTint=aI.x;'); }
@@ -42,7 +43,7 @@ function fusedSkin(mats) { const k0 = mats[0]; let m = skinSets.get(k0); if (m &
   for (let i = 0; i < 6; i++) { const q = mats[i] || mats[0], s = q.userData.skin; const C = (h, k = 1) => { const c = new THREE.Color(h).multiplyScalar(k); return new V3(c.r, c.g, c.b); };
     if (s) { u.sA.value.push(C(s.c1)); u.sB.value.push(C(s.c2)); u.sV.value.push(C(s.vein)); u.sP.value.push(new V4(s.rough, s.vk, s.em, s.k)); u.sE.value.push(new V3()); }
     else { u.sA.value.push(new V3()); u.sB.value.push(new V3()); u.sV.value.push(new V3()); u.sP.value.push(new V4(0.4, 0, 0, 1)); u.sE.value.push(new V3(q.color.r, q.color.g, q.color.b)); } }
-  m = new THREE.MeshStandardMaterial({ metalness: 0.05 }); m.userData = { soft: 1, n: mats.length }; const f = base.onBeforeCompile;
+  m = softlit(new THREE.MeshStandardMaterial({ metalness: 0.05 }), [0.9, 0.42, 0.26]); m.userData = { soft: 1, n: mats.length }; const f = base.onBeforeCompile;
   m.onBeforeCompile = s => { f(s); Object.assign(s.uniforms, u);
     s.vertexShader = 'attribute float aM;uniform vec3 sA[6],sB[6],sV[6],sE[6];uniform vec4 sP[6];varying vec3 cA,cB,cV,cE;varying vec4 cP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{int k=int(aM+.5);cA=sA[k];cB=sB[k];cV=sV[k];cE=sE[k];cP=sP[k];}');
     s.fragmentShader = 'varying vec3 cA,cB,cV,cE;varying vec4 cP;\n#define uC2 cB\n#define uV cV\n#define uVk cP.y\n#define uEm cP.z\n#define uK cP.w\n' + s.fragmentShader.replace('uniform vec3 uC2,uV;uniform float uVk,uK,uEm;', '').replace('#include <map_fragment>', '').replace('vec3 q=vO*uK', 'diffuseColor.rgb=cA;vec3 q=vO*uK').replace('clamp(roughness+', 'clamp(cP.x+').replace('totalEmissiveRadiance+=uV*vK*uVk*2.2', 'totalEmissiveRadiance+=cE+uV*vK*uVk*2.2'); };
