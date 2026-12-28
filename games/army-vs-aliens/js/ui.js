@@ -4,6 +4,7 @@ import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, PORTAL, RANKS, MINE,
 import { cx, cy, hidden } from './game.js';
 import { picture } from './engine.js';
 import { doing } from './hunt.js';
+import { goalText } from './quest.js';
 import { layMines, minesLeft, jobName, wrecksNear, captureWhy } from './tricks.js';
 
 const $ = id => document.getElementById(id);
@@ -36,13 +37,14 @@ export class UI {
     mm.onmousedown = e => { mmGo(e); this.mmDrag = e.button === 0; }; mm.oncontextmenu = e => e.preventDefault(); addEventListener('mousemove', e => { if (this.mmDrag) mmGo(e); }); addEventListener('mouseup', () => this.mmDrag = false);
     $('hintGo').onclick = () => { const h = this.curHint; if (h?.at) { const p = h.at(); if (p) this.r.center(p.x, p.y); } }; $('hintHide').onclick = () => { this.hidden = !this.hidden; this.hintT = 0; };
     game.hooks.sound = (k, e) => this.sound(k, e); game.hooks.mark = (x, y, k) => this.r.marks.push({ x, y, k, t: 0 }); game.hooks.toast = (side, t) => { if (side === 'p') this.toast(t); };
-    game.hooks.gain = (u, c) => { if (u.side !== 'p') return; this.gathered[c.k] += c.n; if (this.onScreen(u)) this.r.floats.push({ x: u.x, y: u.y, s: '+' + c.n, c: { a: '#ffd98a', b: '#d9c08e', c: '#8fdcff' }[c.k], t: 0 }); };
+    game.hooks.gain = (u, c) => { if (u.side !== 'p') return; if (!c.found) this.gathered[c.k] += c.n; if (this.onScreen(u)) this.r.floats.push({ x: u.x, y: u.y, s: '+' + c.n, c: { a: '#ffd98a', b: '#d9c08e', c: '#8fdcff' }[c.k], t: 0 }); };
     game.hooks.attacked = e => { if (this.alertT > 0) return; this.alertT = 8; this.lastAlert = { x: cx(e), y: cy(e) }; this.toast(`${e.cls === 'bldg' ? 'Your base is' : 'Your troops are'} under attack! Press Space to look`, 'bad'); this.snd.play('alarm'); };
     game.hooks.built = b => { if (b.side === 'p') { this.toast(`${b.d.name} is ready`); this.snd.play('done'); this.dirty = 1; } };
     game.hooks.trained = u => { if (u.side === 'p') { this.snd.play('ready'); this.dirty = 1; } };
     game.hooks.levelUp = (s, l) => { if (s === 'p') { this.toast(`${BUILDINGS[SIDES[this.fac].hall].name} upgraded: ${SIDES[this.fac].levels[l - 1]}. New buildings and units unlocked`, 'good'); this.snd.play('levelup'); this.dirty = 1; } };
     game.hooks.researched = (s, k) => { if (s === 'p' && !TECH[k].level) { this.toast(`${TECH[k].name} done`, 'good'); this.snd.play('done'); this.dirty = 1; } };
     game.hooks.captured = (b, from) => { const n = b.d.name; if (b.side === 'p') { this.toast(b.d.site ? `You hold the ${n}. ${b.d.pays ? 'It pays you as long as you keep it' : b.d.cures ? 'Troops beside it heal' : 'You can see far from here'}` : `${n} captured! It works for you now`, 'good'); this.snd.play('ready'); } else if (from === 'p') { this.toast(b.side === 'n' ? `The ${n} is shot up. Nobody holds it now` : `The enemy took your ${n}!`, 'bad'); this.lastAlert = { x: cx(b), y: cy(b) }; } this.dirty = 1; };
+    game.hooks.stage = (i, s) => { const b = $('stage'); b.innerHTML = `<small>Step ${i + 1} of ${game.quest.list.length}</small><b>${goalText(game.L, s, this.fac)}</b><span>${s.say || ''}</span>`; b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); this.snd.play('levelup'); this.dirty = 1; };
     game.hooks.spotted = (m, u) => { if (u.side === 'p') { this.toast(`${u.d.name} spotted a mine. Right-click it with a worker to dig it out`, 'good'); this.r.marks.push({ x: m.x, y: m.y, k: 'attack', t: 0 }); } };
     game.hooks.hunted = (u, v) => { if (u.side !== 'p') return; this.r.floats.push({ x: u.x, y: u.y, s: `${v.d.name} ambushed`, c: '#ffd24a', t: 0 }); this.dirty = 1; if (!this.hunted || performance.now() - this.hunted > 45000) { this.hunted = performance.now(); this.toast(`Your ${u.d.name} took out a ${v.d.name} and is slipping away`, 'good'); } };
     game.hooks.rank = u => { if (u.side !== 'p') return; this.r.floats.push({ x: u.x, y: u.y, s: rankName(u), c: '#ffd24a', t: 0 }); this.dirty = 1; if (!this.ranked) { this.ranked = 1; this.toast(`${u.d.name} promoted to ${rankName(u)}! Troops that fight and survive hit harder and last longer`, 'good'); } else if (u.rank === 3) this.toast(`${u.d.name} reached the top rank: ${rankName(u)}`, 'good'); if (this.onScreen(u)) this.snd.play('ready'); };
@@ -165,9 +167,11 @@ export class UI {
       for (let j = 0; j < dd.size; j++) for (let i = 0; i < dd.size; i++) { const ok = z && this.g.map.buildable(tx + i, ty + j); const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => this.r.toScreen(tx + i + 0.06 + a * 0.88, ty + j + 0.06 + b * 0.88, 0.1)); x.fillStyle = ok ? 'rgba(90,255,120,0.26)' : 'rgba(255,50,40,0.42)'; x.beginPath(); c.forEach((p, k) => k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill(); } }
     else this.r.setGhost(null); }
   // ---------- top bar ----------
+  // the mission's steps, with the one to do now in full
+  steps() { const g = this.g, Q = g.quest, html = Q.list.map((s, i) => `<li class="${i < Q.i ? 'ok' : i === Q.i ? 'now' : ''}">${i === Q.i ? Q.text() : goalText(g.L, s, this.fac)}${i === Q.i && s.say ? `<small>${s.say}</small>` : ''}</li>`).join(''); if (html !== this._steps) { this._steps = html; const e = $('steps'); e.innerHTML = `<b>Mission</b><ol>${html}</ol>`; e.style.display = 'block'; } }
   top() { const g = this.g, r = g.res.p, F = SIDES[this.fac]; const pop = g.pop('p'), cap = g.popCap('p'); let goal = '';
-    const L = g.L; if (L.goal === 'survive') { const left = Math.max(0, L.time - g.time); goal = `Hold out: ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; } else if (L.goal === 'kill') goal = `Destroy the enemy ${BUILDINGS[L.target].name}`; else goal = 'Destroy every enemy building';
-    const html = ['a', 'b', 'c'].map(k => `<span class="res" title="${F.res[k]}"><i class="ic ${F.resIcon[k]}"></i>${Math.floor(r[k])}<small>${F.res[k]}</small></span>`).join('') + `<span class="res ${pop >= cap ? 'full' : ''}" title="Room"><i class="ic pop"></i>${pop}/${cap}</span><span class="goal">${goal}</span>`;
+    const L = g.L; if (g.quest) { this.steps(); } else if (L.goal === 'survive') { const left = Math.max(0, L.time - g.time); goal = `Hold out: ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`; } else if (L.goal === 'kill') goal = `Destroy the enemy ${BUILDINGS[L.target].name}`; else goal = 'Destroy every enemy building';
+    const html = ['a', 'b', 'c'].map(k => `<span class="res" title="${F.res[k]}"><i class="ic ${F.resIcon[k]}"></i>${Math.floor(r[k])}<small>${F.res[k]}</small></span>`).join('') + `<span class="res ${cap && pop >= cap ? 'full' : ''}" title="Room"><i class="ic pop"></i>${cap ? `${pop}/${cap}` : pop}</span>${goal ? `<span class="goal">${goal}</span>` : ''}`;
     if (html !== this._top) { $('topres').innerHTML = html; this._top = html; } }
   // ---------- bottom panel ----------
   img(key) { return picture('p:' + key.split(':')[1]); }
@@ -210,7 +214,13 @@ export class UI {
   hintList() { const g = this.g, F = SIDES[this.fac], A = this.fac === 'army', B = n => BUILDINGS[n].name, has = t => g.ents.some(e => e.cls === 'bldg' && e.side === 'p' && e.type === t && !e.gone), built = t => g.has('p', t), cnt = t => g.units('p').filter(u => u.type === t).length;
     const hall = () => g.bldgs('p').find(b => b.d.hall), at = t => () => { const e = g.ents.find(e => e.cls === 'node' && e.kind === t && g.map.explored('p', e.x, e.y) && !e.stump && !e.gone); return e && { x: cx(e), y: cy(e) }; }, atB = t => () => { const e = g.bldgs('p').find(b => b.type === t); return e && { x: cx(e), y: cy(e) }; };
     const W = A ? 'engineers' : 'gold moles', fight = g.units('p').filter(u => !u.d.worker && u.d.w).length;
-    return [
+    const Q = g.quest, zone = () => Q.zone, S = Q ? [
+      { t: `Press Q to select everyone, then press A and click the yellow ring around ${Q.zone.name.replace(/^./, c => c)}. They fight whatever they meet on the way.`, done: () => Q.i > 0 || Q.inside, at: zone },
+      { t: 'Clear out every enemy inside the ring, buildings too. Then keep your troops there. Watch for a counterattack.', done: () => Q.i > 0, at: zone },
+      { t: 'Send troops to the supplies marked around the camp. They pick them up by walking over them.', done: () => !Q.crates.length, show: () => Q.i > 0 && Q.crates.length > 0, at: () => Q.crates[0] },
+      { t: `Select your ${W}, press Build and place a ${B(F.hall)}. Nothing else can go up before it.`, done: () => has(F.hall), at: zone },
+    ] : [];
+    return [...S,
       { t: `Drag a box around your ${W}, then right-click a tree to gather ${F.res.b.toLowerCase()}. ${F.res.b} pays for buildings.`, done: () => this.gathered.b > 0, at: at('tree') },
       { t: `Build a ${B(A ? 'farm' : 'vats')}: select ${W}, press Build, then ${B(A ? 'farm' : 'vats')}. ${F.res.a} feeds every new unit.`, done: () => has(A ? 'farm' : 'vats') },
       { t: `Right-click the ${B(A ? 'farm' : 'vats')} with a worker. It carries ${F.res.a.toLowerCase()} back to your ${B(F.hall)}.`, done: () => this.gathered.a > 0, at: atB(A ? 'farm' : 'vats') },

@@ -5,11 +5,19 @@ export default {
   enemyLvl: 3, // the step its base has reached
   army: 150, // how big an army the computer builds up to
   wave: 3, // how many waves ahead its first attack counts as
-  start: { res: { a: 600, b: 700, c: 400 }, units: { mole: 6, grey: 9, slothcat: 5, toad: 3, octopus: 1, jelly: 2, armadillo: 1, nordic: 1, vael: 1 }, bldg: ['ark', 'genelab', 'habitat', 'habitat', 'habitat', 'habitat', 'habitat'] },
+  start: { res: { a: 700, b: 900, c: 500 }, units: { grey: 12, slothcat: 10, toad: 3, octopus: 1, jelly: 2, vael: 1 }, bldg: [] },
+  // played in stages, see js/quest.js
+  stages: [
+    { t: 'take', name: 'the burned crossroads', say: 'Clear the crossroads. Everything you build will stand on it.', guard: { units: { rifleman: 7, gunner: 2, rocket: 1 }, bldg: ['tower', 'tent'] }, counter: { rifleman: 3, bike: 3 } },
+    { t: 'camp', say: 'Gold moles and a Nordic are on their way. Collect the crates.', help: { mole: 6, nordic: 1 }, crates: 15 },
+    { t: 'army', n: 40, lvl: 2, say: 'Dig in, build up and get ready for their attacks.' },
+    { t: 'smash', type: 'motor', say: 'The Motor Pool builds their tanks. Break it first.' },
+    { t: 'finish', say: 'No more tanks. Leave nothing standing.' },
+  ],
   enemyStart: { bldg: ['hq', 'barracks', 'motor', 'workshop', 'tower', 'tower', 'bunker', 'tent', 'tent', 'tent', 'tent'], units: { engineer: 4, rifleman: 12, gunner: 5, rocket: 4, sniper: 2, medic: 2, jeep: 1, tank: 2, bike: 3 } },
   story: [
-    'The humans built a fortress in the burned forest.',
-    'Upgrade to a Dominion. Raise tortoises, and wake a giant.',
-    'Leave nothing standing.',
+    'One crossroads leads through the burned forest, and the humans have dug in on it.',
+    'Behind it stands their fortress, with a Motor Pool that never stops building tanks.',
+    'Take the crossroads, set up camp there and raise what it takes to break them.',
   ],
 };

@@ -2,6 +2,13 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: missions in stages
+
+The version before this is commit `90a8b60`.
+
+- **`js/quest.js`** (new): the stages a mission can have and how each one ends. Battles 3 and 5 of both sides list theirs under `stages` in `levels/`.
+- To make a battle ordinary again, remove `stages` from its file and from `levels/index.js`, and give it back workers and a main building in `start`.
+
 ## 2026-12-28: mines, wrecks and captures
 
 The version before this is commit `20c9c6c`.
