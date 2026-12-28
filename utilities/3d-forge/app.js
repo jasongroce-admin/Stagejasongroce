@@ -159,15 +159,20 @@ function download(blob, name) {
 const fileBase = () => (current?.item?.name || 'model').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'model';
 function exportRoot() {
   // export without the selection tint and clay/wire looks
-  const m = viewer.model; if (!m) return null;
+  const m = viewer.model;
+  if (!m) {
+    if (!current?.spec) return null;
+    const g = buildModel(current.spec).group; groundModel(g); return g;
+  }
   const c = m.clone(true);
   c.traverse((o) => { if (o.isMesh && o.userData.origMat) o.material = o.userData.origMat; });
   c.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.wireframe = false; });
   return c;
 }
 $('#exportBar').addEventListener('click', async (e) => {
-  const kind = e.target.closest('[data-export]')?.dataset.export; if (!kind || !viewer.model) return;
+  const kind = e.target.closest('[data-export]')?.dataset.export; if (!kind || (!viewer.model && !current?.spec)) return;
   const root = exportRoot();
+  if (!root && kind !== 'json') return;
   try {
     if (kind === 'glb') {
       const data = await new GLTFExporter().parseAsync(root, { binary: true, animations: viewer.clips || [] });
@@ -544,7 +549,7 @@ if (!(await lib.all()).length) {
   try {
     const sample = await (await fetch('samples/jeep.forge.json')).json();
     current = { item: { id: 'sample', kind: 'claude', name: sample.name, prompt: '', created: Date.now(), spec: sample, history: [] }, spec: sample };
-    showSpec(sample); $('#summary').textContent = `Sample: ${sample.summary || sample.name}. Build your own on the left.`;
+    showSpec(sample); $('#summary').textContent = `Sample: ${(sample.summary || sample.name).replace(/\.$/, '')}. Build your own on the left.`;
   } catch (e) { console.warn('Sample failed', e); toast('Sample failed: ' + e.message); }
 }
 window.__forge = { viewer, THREE, buildModel };
