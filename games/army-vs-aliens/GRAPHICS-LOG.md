@@ -2,6 +2,12 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: the mouse stays in the battle
+
+The version before this is commit `2be0ecc`.
+
+- **`js/grab.js`** holds the mouse (the browser's pointer lock), draws the game's own pointer and passes clicks on. `edges()` says which way the view should scroll, and `update()` in `js/ui.js` moves the camera. To undo only this, set `want` to false in `js/grab.js`: the mouse is free again, and the view scrolls near the edges as before.
+
 ## 2026-12-28: start page, one file per battle, larger maps, bigger armies
 
 The version before all of this is commit `80e2ff7`. To put the whole game back:
