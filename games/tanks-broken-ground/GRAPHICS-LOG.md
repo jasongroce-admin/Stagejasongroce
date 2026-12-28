@@ -24,6 +24,17 @@ Every change from the graphics round of 28 December 2026, built from a list of t
 | `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
 | `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
 
+## Fourth round, 28 December 2026: what still looked off in normal play
+
+| Switch | What changed | Where |
+|---|---|---|
+| `gables` | Houses and barns seen from a distance had stair-shaped ends. They now have smooth slopes, and houses also get eaves, edge boards and a chimney. Chimney brick is a duller red. | `js/structures.js` |
+| `copse` | Trees in the far distance have broad, broken crowns instead of a few round balls. | `js/vista.js` |
+| `sheets` | Metal walls on factories are made of overlapping sheets with bolts, seams and running rust. | `js/structures.js` |
+| `tufts` | Grass clumps beyond the blade grass match the ground, and shrink when seen from above, where they looked like dark stars. | `js/terrain.js` |
+
+Drawing time in a busy fight, measured in software, stayed level with the third round.
+
 ## Third round, 28 December 2026: soldiers and vehicles up close
 
 | Switch | What changed | Where |
