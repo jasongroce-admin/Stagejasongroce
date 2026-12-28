@@ -9,6 +9,7 @@ import * as W from './visitors.js';
 import * as N from './arks.js';
 import * as D from './buildings.js';
 import * as C from './carriers.js';
+import * as R from './airwar.js';
 import { MUT } from './hide.js';
 import { UNITS } from './data.js';
 import { goldRock } from './gold.js';
@@ -21,13 +22,13 @@ const green = () => paint(0x4d5638, 0x3a412b, 0.75, 0x5a4a35, 0.72), grey = () =
 // Soldiers and creatures stand a little taller than life beside the vehicles, so they read from the strategy camera.
 export const MAN = 1.42;
 const MEN = { engineer: { v: 1, role: 'engineer', gun: 'carbine' }, rifleman: { v: 0, gun: 'carbine' }, gunner: { v: 3, gun: 'lmg' }, rocket: { v: 2, pal: 'sand', gun: 'tube' }, sniper: { v: 0, role: 'sniper', gun: 'longrifle' }, medic: { v: 2, role: 'medic', gun: 'medkit' }, officer: { v: 0, role: 'officer', gun: 'carbine' } };
-const RIDE = { bike: [() => B.bike(green(), rider()), 1.3], jeep: [() => B.truck(green()), 0.6], transport: [() => C.lorry(green()), 0.72], boat: [() => C.boat(green()), 0.62], tank: [() => A.abrams(green()), 0.55], howitzer: [() => A.rockets(green()), 0.52], stealth: [() => A.jet(grey()), 0.4], recon: [() => A.drone(paint(0xb9bdb8, 0xa4a8a4, 0.3, 0x8a8a84, 0.5)), 0.62] };
+const RIDE = { bike: [() => B.bike(green(), rider()), 1.3], jeep: [() => B.truck(green()), 0.6], transport: [() => C.lorry(green()), 0.72], boat: [() => C.boat(green()), 0.62], tank: [() => A.abrams(green()), 0.55], howitzer: [() => A.rockets(green()), 0.52], stealth: [() => A.jet(grey()), 0.4], gunship: [() => R.gunship(paint(0x414a38, 0x2f372b, 0.5, 0x4a463a, 0.6)), 0.6], recon: [() => A.drone(paint(0xb9bdb8, 0xa4a8a4, 0.3, 0x8a8a84, 0.5)), 0.62] };
 // The Army's buildings are made to life size; the numbers only trim them to their tiles.
-const BASE = { hq: [D.command, 0.98], tent: [D.tent, 1], farm: [D.farm, 1], depot: [D.depot, 1], barracks: [D.barracks, 1], motor: [D.factory, 0.98], workshop: [D.workshop, 1], tower: [D.tower, 1], bunker: [D.bunker, 0.98], airstrip: [D.airstrip, 0.98], launch: [D.launch, 0.98], boathouse: [C.boathouse, 1], sandbags: [D.barrier, 1] };
-const BEAST = { mole: [M.mole, 0.95], slothcat: [M.slothcat, 0.85], toad: [M.toad, 0.9], jelly: [M.jelly, 1], chameleon: [M.chameleon, 0.85], eel: [M.eel, 0.9], hound: [M.hound, 0.88], octopus: [M.octopus, 0.95], tortoise: [M.tortoise, 0.98], quillback: [M.porcupine, 0.98], bat: [M.bat, 0.85], owl: [M.owl, 0.85], grey: [W.grey, 1.35], reptile: [W.reptile, 1.32], nordic: [W.nordic, 1.32], vael: [W.vael, 1.35], giant: [W.giant, 1.12], cow: [W.cow, 1.05], armadillo: [C.armadillo, 0.9], manta: [C.manta, 0.9] };
+const BASE = { hq: [D.command, 0.98], tent: [D.tent, 1], farm: [D.farm, 1], depot: [D.depot, 1], barracks: [D.barracks, 1], motor: [D.factory, 0.98], workshop: [D.workshop, 1], tower: [D.tower, 1], flak: [R.flak, 1], bunker: [D.bunker, 0.98], airstrip: [D.airstrip, 0.98], launch: [D.launch, 0.98], boathouse: [C.boathouse, 1], sandbags: [D.barrier, 1] };
+const BEAST = { mole: [M.mole, 0.95], slothcat: [M.slothcat, 0.85], toad: [M.toad, 0.9], jelly: [M.jelly, 1], chameleon: [M.chameleon, 0.85], eel: [M.eel, 0.9], hound: [M.hound, 0.88], octopus: [M.octopus, 0.95], tortoise: [M.tortoise, 0.98], quillback: [M.porcupine, 0.98], bat: [M.bat, 0.85], owl: [M.owl, 0.85], lancebill: [R.lancebill, 0.82], grey: [W.grey, 1.35], reptile: [W.reptile, 1.32], nordic: [W.nordic, 1.32], vael: [W.vael, 1.35], giant: [W.giant, 1.12], cow: [W.cow, 1.05], armadillo: [C.armadillo, 0.9], manta: [C.manta, 0.9] };
 const SKIFF = 0.72;
-const CAMP = { ark: [N.ark, 0.98], habitat: [N.habitat, 1], vats: [N.vats, 1], smelter: [N.smelter, 1], genelab: [N.geneLab, 1], works: [N.beastWorks, 0.98], splicer: [N.splicer, 1], mast: [N.mast, 1], burrow: [N.burrow, 0.98], aviary: [N.aviary, 0.98], caller: [N.caller, 0.98], tidepool: [C.tidepool, 1], fence: [N.fence, 1] };
-const team = side => { A.setTeam(side); B.teamPaint(side); D.teamPaint(side); C.teamPaint(side); TEAMC.v = side === 'p' ? 0x2a5cb0 : 0xa82a1e; };
+const CAMP = { ark: [N.ark, 0.98], habitat: [N.habitat, 1], vats: [N.vats, 1], smelter: [N.smelter, 1], genelab: [N.geneLab, 1], works: [N.beastWorks, 0.98], splicer: [N.splicer, 1], mast: [N.mast, 1], archer: [R.archer, 0.95], burrow: [N.burrow, 0.98], aviary: [N.aviary, 0.98], caller: [N.caller, 0.98], tidepool: [C.tidepool, 1], fence: [N.fence, 1] };
+const team = side => { A.setTeam(side); B.teamPaint(side); D.teamPaint(side); C.teamPaint(side); R.teamPaint(side); TEAMC.v = side === 'p' ? 0x2a5cb0 : 0xa82a1e; };
 const done = new Map();
 // A model ready for the battlefield. Kept for the next battle, because the shapes do not change.
 export function model(key, side) { const id = side + ':' + key; if (done.has(id)) return done.get(id); team(side); let m; DET.k = 0.62;
@@ -56,5 +57,5 @@ const rider = () => posedMan({ v: 1, gun: 'carbine' }, { hip: [-0.22, 0.93, 0], 
 // ---------- full-detail figures for the unit pictures ----------
 export function figure(key, side, v = '') { if (v) return dresser(side, v, 1)(() => figure(key, side))(); team(side); DET.k = 1; const g = new THREE.Group();
   if (MEN[key]) { const o = MEN[key]; return posedMan(o, o.gun === 'tube' ? { ...POSES.kneel(0), hip: [0, 0.84, 0], feet: [[-0.2, 0.075, 0.13], [0.2, 0.075, -0.1]], aim: 0.02 } : { ...POSES.stand(0.6), look: 0.12 }, true); }
-  const t = RIDE[key] || BASE[key]; if (t) { const v = t[0](RIDE[key] ? undefined : BASE_PAINT()); return v.g || v; } if (key === 'skiff') return C.skiff(M.SUIT[side]).g; if (BEAST[key]) return BEAST[key][0](M.SUIT[side], 0.7, 0.15); if (CAMP[key]) return CAMP[key][0](M.SUIT[side]); return g; }
+  const t = RIDE[key] || BASE[key]; if (t) { const v = t[0](RIDE[key] ? undefined : BASE_PAINT()); return v.g || v; } if (key === 'skiff') return C.skiff(M.SUIT[side]).g; if (BEAST[key]) return BEAST[key][0](M.SUIT[side], 0.7, 0.15); if (CAMP[key]) { const v = CAMP[key][0](M.SUIT[side]); return v.g || v; } return g; }
 export const isMan = k => !!MEN[k];

@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: ranks, flak and helicopters
+
+The version before this is commit `fccc6ea`.
+
+- **`js/airwar.js`** (new): the Attack Helicopter, the Flak Gun, the Lancebill (a giant hummingbird) and the Archerfish. Prices and strength are in `js/data.js`.
+- **Ranks**: `RANKS` in `js/data.js`, `earn()` in `js/game.js`, the chevrons in `overlay()` in `js/render.js`. To undo only this, make `earn()` return at once.
+- **What can hit aircraft**: `reaches()` in `js/data.js`. Claws, tank shells, mortars and exploding cows can't. Flak hits nothing else.
+
 ## 2026-12-28: the computer uses boats and troop carriers
 
 The version before this is commit `7c9dcdf`.
