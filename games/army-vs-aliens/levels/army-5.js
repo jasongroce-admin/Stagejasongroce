@@ -5,11 +5,19 @@ export default {
   enemyLvl: 3, // the step its base has reached
   army: 150, // how big an army the computer builds up to
   wave: 3, // how many waves ahead its first attack counts as
-  start: { res: { a: 600, b: 700, c: 400 }, units: { engineer: 6, rifleman: 9, gunner: 4, rocket: 3, medic: 2, jeep: 1, officer: 1 }, bldg: ['hq', 'barracks', 'tent', 'tent', 'tent', 'tent', 'tent'] },
+  start: { res: { a: 700, b: 900, c: 500 }, units: { rifleman: 12, gunner: 4, rocket: 4, medic: 2, jeep: 1, officer: 1 }, bldg: [] },
+  // played in stages, see js/quest.js
+  stages: [
+    { t: 'take', name: 'the burned crossroads', say: 'Clear the crossroads. Everything you build will stand on it.', guard: { units: { grey: 5, slothcat: 5, toad: 1, reptile: 1 }, bldg: ['burrow', 'habitat'] }, counter: { slothcat: 5, hound: 3 } },
+    { t: 'camp', say: 'Engineers and a battle tank are on their way. Collect the crates.', help: { engineer: 6, tank: 1 }, crates: 15 },
+    { t: 'army', n: 40, lvl: 2, say: 'Dig in, build up and get ready for their attacks.' },
+    { t: 'smash', type: 'works', say: 'The Beast Works raises their biggest creatures. Break it first.' },
+    { t: 'finish', say: 'Their beasts are done. Bring the whole colony down.' },
+  ],
   enemyStart: { bldg: ['ark', 'genelab', 'works', 'splicer', 'mast', 'mast', 'burrow', 'habitat', 'habitat', 'habitat', 'habitat'], units: { mole: 4, grey: 9, slothcat: 10, toad: 4, reptile: 3, eel: 2, tortoise: 2, hound: 3 } },
   story: [
-    'High command is sending you the new battle tanks.',
-    'Upgrade to a Fortress, build tanks and lead them in a spearhead. Stealth jets can strike from the air.',
-    'Their colony is past the burned forest. Bring it down.',
+    'One crossroads leads through the burned forest, and the aliens are sitting on it.',
+    'Their colony lies behind it, with a Beast Works that raises tortoises the size of tanks.',
+    'Take the crossroads, set up camp there and build the spearhead that ends this.',
   ],
 };

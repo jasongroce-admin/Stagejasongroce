@@ -32,7 +32,7 @@ const BEAST = { mole: [M.mole, 0.95], slothcat: [M.slothcat, 0.85], toad: [M.toa
 BEAST.strangler = [(S, ph, at) => strangler(!!(MUT.on && MUT.collar))(S, ph, at), 0.9];
 const SKIFF = 0.72;
 const CAMP = { ark: [N.ark, 0.98], habitat: [N.habitat, 1], vats: [N.vats, 1], smelter: [N.smelter, 1], genelab: [N.geneLab, 1], works: [N.beastWorks, 0.98], splicer: [N.splicer, 1], mast: [N.mast, 1], archer: [R.archer, 0.95], burrow: [N.burrow, 0.98], aviary: [N.aviary, 0.98], caller: [N.caller, 0.98], tidepool: [C.tidepool, 1], fence: [N.fence, 1] };
-const SITE = { station: [Y.station, 1], radio: [Y.radio, 1], clinic: [Y.clinic, 1], landmine: [Y.landmine, 1.1], puffer: [Y.puffer, 1.1] };
+const SITE = { station: [Y.station, 1], radio: [Y.radio, 1], clinic: [Y.clinic, 1], landmine: [Y.landmine, 1.1], puffer: [Y.puffer, 1.1], supplies: [Y.supplies, 1.25] };
 const team = side => { if (side === 'n') { D.teamPaint('n'); return; } A.setTeam(side); B.teamPaint(side); D.teamPaint(side); C.teamPaint(side); R.teamPaint(side); TEAMC.v = side === 'p' ? 0x2a5cb0 : 0xa82a1e; };
 const done = new Map();
 // A model ready for the battlefield. Kept for the next battle, because the shapes do not change.

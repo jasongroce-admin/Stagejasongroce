@@ -2,6 +2,7 @@
 // Only that battle's own file is loaded. Leaving goes to another page, which hands all of the memory back.
 import { SIDES, BUILDINGS } from './data.js';
 import { LEVELS, loadLevel } from '../levels/index.js';
+import { goalText } from './quest.js';
 import { open, started, finished, record, clock, choices } from './progress.js';
 import * as mouse from './grab.js';
 
@@ -11,13 +12,13 @@ const go = i => { location.href = `play.html?side=${st.side}&battle=${i + 1}`; }
 let battle = null;
 
 function brief() { const L = st.L; show('brief'); document.title = `${L.name} · Army vs Aliens`; $('briefTitle').textContent = `${st.level + 1}. ${L.name}`; $('briefPlace').textContent = L.place; $('briefText').innerHTML = L.story.map(s => `<p>${s}</p>`).join('');
-  $('briefGoal').textContent = L.goal === 'survive' ? `Goal: hold out for ${L.time / 60} minutes.` : L.goal === 'kill' ? `Goal: destroy the enemy ${BUILDINGS[L.target].name}.` : 'Goal: destroy every enemy building.'; }
+  if (L.stages) $('briefGoal').innerHTML = `Your mission, in ${L.stages.length} steps:</p><ol>${L.stages.map(s => `<li>${goalText(L, s, st.side)}</li>`).join('')}</ol>`; else $('briefGoal').textContent = L.goal === 'survive' ? `Goal: hold out for ${L.time / 60} minutes.` : L.goal === 'kill' ? `Goal: destroy the enemy ${BUILDINGS[L.target].name}.` : 'Goal: destroy every enemy building.'; }
 async function start(film = true) { const L = st.L; show('loading'); const bar = k => $('loadBar').style.width = Math.round(k * 100) + '%'; bar(0); $('loadName').textContent = L.name; $('loading').className = `screen on ${st.side}`; await new Promise(r => setTimeout(r, 30));
   // the ground is made to fit this map, so its size has to be known before the 3D code loads
   globalThis.FIELD ||= L.size; const [{ Game }, { Renderer }, { UI }] = await Promise.all([import('./game.js'), import('./render.js'), import('./ui.js')]);
   const diff = +(localStorage.getItem('ava.diff') ?? 1), g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + diff - 1)) }, seed: L.seed, diff });
   const r = new Renderer($('view'), g, $('ov')); await r.build(bar); show('hud'); r.resize(innerWidth, innerHeight);
-  const hall = g.bldgs('p').find(b => b.d.hall); r.center(hall ? hall.x + hall.d.size / 2 : g.map.pBase.x, hall ? hall.y + hall.d.size / 2 + 2 : g.map.pBase.y);
+  const hall = g.bldgs('p').find(b => b.d.hall); const at = hall ? { x: hall.x + hall.d.size / 2, y: hall.y + hall.d.size / 2 + 2 } : g.quest?.from || g.map.pBase; r.center(at.x, at.y);
   const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.held });
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
   onresize = () => r.resize(innerWidth, innerHeight); if (film) opening(L); requestAnimationFrame(loop); }
