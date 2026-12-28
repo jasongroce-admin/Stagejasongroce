@@ -2,6 +2,20 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: new aliens, detailed buildings, gold, groups, Recycle
+
+The version before all of this is commit `bb1c8c2`. To put the whole game back:
+
+    git rm -rq games/army-vs-aliens && git checkout bb1c8c2 -- games/army-vs-aliens
+
+- **Army buildings** (`js/buildings.js`): all twelve remodelled.
+- **Aliens** (`js/visitors.js` races, `js/mutants.js` creatures, `js/arks.js` buildings, `js/shapes.js` and `js/hide.js` skin and shapes): the whole faction is new. The spreading alien ground is gone from `tbg/terrain.js`.
+- **Weapons** (`js/game.js`, drawn in `js/render.js`, heard in `js/sounds.js`): pulse, chain lightning, sonic rings, exploding cow, falling giant.
+- **Groups** (`squad` in `js/data.js`): set it to 1 to train units singly again. The price covers the whole group.
+- **Path around buildings** (`gap` and `CLUSTER` in `js/data.js`): how many tiles stay open, and which buildings may touch.
+- **Recycle** (`REFUND` in `js/data.js`): share of the price that comes back.
+- **Sky** (`tbg/sky.js`): drifting cloud shadows no longer streak across the sky in cut scenes.
+
 ## 2026-12-28: twelve graphics techniques, opening cut scenes, new battle sounds
 
 The version before all of this is commit `a4a00e7`. To put the whole game back:

@@ -20,11 +20,10 @@ export class Terrain{
     
     const col=()=>({value:new THREE.Color()});
     this.u={uN:{value:NOISE},uG1:col(),uG2:col(),uD1:col(),uD2:col(),uR1:col(),uR2:col(),uSnow:{value:1e4},uStr:{value:0},uSl:{value:new THREE.Vector2(.18,.4)},uPatch:{value:.62},uWet:{value:0},uGlow:{value:0},uBare:{value:.85},uK:{value:detailTexture(LOW)},tM:this.field.u.tM,uG:this.field.u.uG,uGN:this.field.u.uGN};
-    this.creep={uCr:{value:null},uCw:{value:new THREE.Vector4(0,0,1,1)},uCc:{value:new THREE.Color(0x4a2a24)},uCg:{value:new THREE.Color(0xff5a10)}};
     this.mat=new THREE.MeshStandardMaterial({roughness:1,metalness:0});
-    this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u,this.creep);
+    this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u);
       s.vertexShader='attribute vec3 aDug,aRoad;varying vec3 vDug,vRd;varying vec3 vWp,vWn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDug=aDug;vRd=aRoad;vWp=position;vWn=normal;');
-      s.fragmentShader=`uniform sampler2D uCr;uniform vec4 uCw;uniform vec3 uCc,uCg;float cK=0.,cV=0.;varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n`+s.fragmentShader
+      s.fragmentShader=`varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n`+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec3 gn=normalize(vWn);vec2 p=vWp.xz;
         vec4 a=texture2D(uN,p*.011),b=texture2D(uN,p*.067+.3),c=texture2D(uN,p*.31);
@@ -66,10 +65,10 @@ export class Terrain{
           vec3 gh=vec3(dot(h4,kw),dot(texture2D(uK,kp+dx*.31),kw),dot(texture2D(uK,kp+dy*.31),kw))*kh;
           vec2 k2=vec2(.13,.19);vec3 rh=vec3(dot(texture2D(uN,rq*k2),vec4(.5,.14,.6,0.)),dot(texture2D(uN,(rq+rx)*k2),vec4(.5,.14,.6,0.)),dot(texture2D(uN,(rq+ry)*k2),vec4(.5,.14,.6,0.)));
           gB3=mix(gh,rh*.42+gh*.5,rr);}`)
-      .replace('#include <roughnessmap_fragment>',`{float w=texture2D(uCr,(vWp.xz-uCw.xy)/uCw.zw).r;if(w>.01){cK=smoothstep(.36,.6,w+(b.r-.5)*.4+(c.r-.5)*.18+(a.g-.5)*.2);float rv=1.-abs(b.g-.5)*2.;vec3 cc=uCc*(.35+.8*h4.b+.6*c.b)*(.7+.6*a.r);cV=smoothstep(.86,.97,rv)*smoothstep(.35,.6,a.b);cc=mix(cc,cc*2.2+uCc*.3,smoothstep(.55,.8,rv)*.6);diffuseColor.rgb=mix(diffuseColor.rgb,cc,cK);gRough=mix(gRough,.3+.35*c.r,cK);gB3*=1.+cK*1.2;}}
+      .replace('#include <roughnessmap_fragment>',`
         float roughnessFactor=gRough;`)
       .replace('#include <normal_fragment_maps>','normal=bump3(-vViewPosition,normal,gB3,1.);')
-      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=uCg*cV*cK*.045;totalEmissiveRadiance+=uGlow*vec3(1.,.16,.02)*smoothstep(.72,.95,b.b*.6+c.b*.4)*smoothstep(.12,.0,steep)*1.6;');};
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=uGlow*vec3(1.,.16,.02)*smoothstep(.72,.95,b.b*.6+c.b*.4)*smoothstep(.12,.0,steep)*1.6;');};
     // The field is drawn in tiles that share one set of points, so tiles out of view cost nothing.
     this.tiles=[];const S=44;for(let J=0;J<NZ-1;J+=S)for(let I=0;I<NX-1;I+=S){const jb=Math.min(NZ-1,J+S),ib=Math.min(NX-1,I+S),idx=new Uint32Array((jb-J)*(ib-I)*6);let k=0;for(let j=J;j<jb;j++)for(let i=I;i<ib;i++){const a=j*NX+i,b=a+1,c=a+NX,d=c+1;idx.set([a,c,b,b,c,d],k);k+=6;}
       const t=new THREE.BufferGeometry();for(const q of['position','normal','aDug','aRoad'])t.setAttribute(q,g.attributes[q]);t.setIndex(new THREE.BufferAttribute(idx,1));const x=X0+(I+ib)/2*DX,z=(ZS[J]+ZS[jb])/2;t.boundingSphere=new THREE.Sphere(new THREE.Vector3(x,0,z),Math.hypot((ib-I)*DX,ZS[jb]-ZS[J])/2+26);

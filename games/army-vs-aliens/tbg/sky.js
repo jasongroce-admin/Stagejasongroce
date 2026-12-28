@@ -109,7 +109,7 @@ export class Post{
       float l=dot(c,vec3(.3,.6,.1)),k=mix(a.r,1.,smoothstep(.4,2.2,l)*.45);c*=mix(vec3(k),vec3(k*.92+.08,k*.95+.05,k),.5)*mix(1.,a.g,.42);c+=uSun*a.b*uVol;}
       vec4 wq=uVI*vec4(vec3(v,texture2D(tD,v).r)*2.-1.,1.);
       // Cloud shadows drift over the land. Fire and lamps are left alone.
-      if(uCs>0.){vec2 w=wq.xz/wq.w*.0052+vec2(uTm*.0021,uTm*.0012);float k=texture2D(uN,w).r*.62+texture2D(uN,w*2.7+.4).g*.38,s=smoothstep(.54,.68,k)*uCs*(1.-smoothstep(1.2,2.6,max(c.r,c.g)));c*=mix(vec3(1.),vec3(.66,.71,.8),s);}
+      if(uCs>0.){vec2 w=wq.xz/wq.w*.0052+vec2(uTm*.0021,uTm*.0012);float k=texture2D(uN,w).r*.62+texture2D(uN,w*2.7+.4).g*.38,s=smoothstep(.54,.68,k)*uCs*(1.-smoothstep(12.,30.,wq.y/wq.w))*(1.-smoothstep(1.2,2.6,max(c.r,c.g)));c*=mix(vec3(1.),vec3(.66,.71,.8),s);}
       vec4 f=texture2D(tF,v);c=c*(1.-f.a)+f.rgb;c+=texture2D(tR,v).rgb*uR*uC;
       // Fog of war: find the spot on the ground behind this pixel and look up whether the player can see it.
       if(uWar>0.){vec2 m=(wq.xz/wq.w-uMp.xy)/uMp.zw,e=abs(m-.5)-.5;float s=texture2D(tW,m).r,o=max(e.x,e.y)*uMp.z;float k=mix(.045,.42,smoothstep(.05,.5,s));k=mix(k,1.,smoothstep(.55,1.,s));k*=1.-.72*smoothstep(0.,9.,o);float g=dot(c,vec3(.3,.6,.1));c=mix(mix(vec3(g),vec3(.55,.7,.95)*g,.6),c,smoothstep(.3,1.,s))*k;}
