@@ -69,6 +69,8 @@ export function posed(frames, mat, scale = 1) { const g0 = frames[0], P = g0.att
   const vat = { tV: { value: T(hp, THREE.HalfFloatType) }, tVn: { value: T(hn, THREE.ByteType, 'RGBA8_SNORM') }, uVN: { value: N } };
   return { kind: 'posed', scale, rest: [new M4()], mode: 'vat', vat, parts: [{ node: 0, mat, g }], verts: N, frames: F }; }
 // fn(S, phase, attack) makes the creature in one pose: `walk` poses of a stride, then `hit` poses of an attack.
+// The same, one pose at a time, so that a new shape can be made during a battle without a pause.
+export function* creatureSteps(fn, S, scale = 1, walk = 12, hit = 5) { const fr = []; for (let i = 0; i < walk + hit; i++) { SHADED.on = !i; fr.push(fn(S, i < walk ? i / walk * Math.PI * 2 : 0, i < walk ? 0 : (i - walk + 1) / hit).children[0].geometry); SHADED.on = true; yield; } const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; return p; }
 export function creature(fn, S, scale = 1, walk = 12, hit = 5) { const fr = [], F = (ph, at) => { SHADED.on = !fr.length; fr.push(fn(S, ph, at).children[0].geometry); }; for (let i = 0; i < walk; i++) F(i / walk * Math.PI * 2, 0); for (let i = 1; i <= hit; i++) F(0, i / hit); SHADED.on = true;
   const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; return p; }
 

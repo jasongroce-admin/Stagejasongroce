@@ -2,6 +2,18 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: airfield, carriers, boats, portals, upgrades you can see
+
+The version before all of this is commit `f66f707`. To put the whole game back:
+
+    git rm -rq games/army-vs-aliens && git checkout f66f707 -- games/army-vs-aliens
+
+- **Airfield and Aviary** (`PADS` in `js/data.js`, "aircraft" in `js/game.js`): where aircraft stand, how they scout, fly routes, come home, land and get repaired.
+- **Carriers** (`js/carriers.js` models, `carry` in `js/data.js`, "carrying troops" in `js/game.js`): how many troops each one takes.
+- **Boats** (`naval` and `shore` in `js/data.js`, `float` in `js/map.js`): they use the river tiles and pass under bridges.
+- **Portals** (`PORTAL` in `js/data.js`): reach, warning, time open, wait and price. Drawn by `gates` in `js/render.js`.
+- **Upgrades you can see** (`MUT` in `js/hide.js`, `variant` and `remodel` in `js/models.js`): to turn them off, let `variant` return ''.
+
 ## 2026-12-28: new aliens, detailed buildings, gold, groups, Recycle
 
 The version before all of this is commit `bb1c8c2`. To put the whole game back:

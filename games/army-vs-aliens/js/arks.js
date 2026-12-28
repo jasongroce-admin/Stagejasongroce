@@ -93,3 +93,4 @@ export function caller(S) { const b = new Hull(); pad(b, 4.2); around(5, a => fo
 
 // Shock fence: two posts and three live bars.
 export function fence(S) { const b = new Hull(); b.add(DARK, box(2.95, 0.3, 0.9, 0, 0.15, 0), box(0.9, 0.3, 2.95, 0, 0.15, 0)); for (const [x, z] of [[1.15, 0], [-1.15, 0], [0, 1.15], [0, -1.15]]) { b.add(HULL, box(0.36, 2.2, 0.36, x, 1.2, z)); b.add(TECH, box(0.46, 0.2, 0.46, x, 2.35, z)); b.add(S.glow, ball(0.13, x, 2.55, z, 1, 1, 1, 8)); } b.add(HULL, box(0.6, 1.9, 0.6, 0, 1.0, 0)); b.add(S.paint, box(0.66, 0.4, 0.66, 0, 1.55, 0)); for (const y of [0.65, 1.2, 1.8]) b.add(S.glow, box(2.3, 0.07, 0.07, 0, y, 0), box(0.07, 0.07, 2.3, 0, y, 0)); return b.done(); }
+export { Hull, HULL, PALE, DIRT, pad, turned, panels, around, clutter };

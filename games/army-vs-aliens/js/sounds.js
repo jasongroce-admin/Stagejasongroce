@@ -18,9 +18,12 @@ export const RECIPES = {
   sonic: [[0.7, 0, 1900, 0.02, 0.12, 0.25, 1, 0.8, -3, 0, 0, 0, 0, 0, 32], [0.4, 0, 1240, 0.02, 0.12, 0.3, 1, 0.8, -2, 0, 0, 0, 0, 0, 27], noise(0.5, 0.4, -500, 0.05)],
   beam: [[0.5, 0, 760, 0.005, 0.03, 0.2, 0, 1.6, -4.5, 0, 0, 0, 0, 0, 90], sweep(0.35, 190, 90, 0.22, 2), noise(0.2, 0.14, 2200)],
   melee: [noise(1.1, 0.07, -1300), sweep(0.8, 130, 60, 0.09), noise(0.35, 0.05, 1600, 0.01)],
+  portal: [[0.7, 0, 60, 0.6, 2.2, 0.8, 2, 1, 0.12, 0, 0, 0, 0, 0, 7, 0, 0.1], [0.35, 0, 420, 1.2, 1.6, 0.5, 0, 1, 0.5, 0, 0, 0, 0, 0, 19], noise(0.5, 1.4, 1600, 1, 1)],
+  warp: [noise(1, 0.12, 1400), sweep(0.8, 900, 120, 0.35, 1), sweep(0.8, 90, 45, 0.4), noise(0.5, 0.5, -500, 0.03)],
+  enter: [noise(0.7, 0.05, -1400), noise(0.4, 0.09, -900, 0.07), sweep(0.4, 140, 80, 0.06)],
   die: [[0.8, 0, 210, 0.02, 0.06, 0.28, 2, 1.3, -0.8, 0, 0, 0, 0, 0.02, 24, 0, 0, 1, 0, 0, -800], noise(0.4, 0.25, -700, 0.05)],
 };
-const LOUD = { bullet: 0.42, melee: 0.4, acid: 0.4, pulse: 0.36, zap: 0.55, sonic: 0.4, beam: 0.34, die: 0.36, rocket: 0.6, salvo: 0.65, shell: 0.85, impact: 0.7, collapse: 0.85, boomBig: 0.95, strike: 1 };
+const LOUD = { bullet: 0.42, melee: 0.4, acid: 0.4, pulse: 0.36, zap: 0.55, sonic: 0.4, beam: 0.34, die: 0.36, portal: 0.5, warp: 0.5, enter: 0.35, rocket: 0.6, salvo: 0.65, shell: 0.85, impact: 0.7, collapse: 0.85, boomBig: 0.95, strike: 1 };
 /** Mix one sound's layers to samples. pitch shifts it slightly, so repeated shots are not identical. */
 export function mix(build, rate, k, pitch = 1) { const L = RECIPES[k].map(p => { const q = [...p]; q[2] *= pitch; return build(...q); }), n = Math.max(...L.map(l => l.length)), out = new Float32Array(n); for (const l of L) for (let i = 0; i < l.length; i++) out[i] += l[i];
   let top = 0; for (let i = 0; i < n; i++) { out[i] = Math.tanh(out[i] * 1.2); top = Math.max(top, Math.abs(out[i])); } const g = LOUD[k] / (top || 1), end = Math.min(n, rate * 0.02); for (let i = 0; i < n; i++) out[i] *= g * Math.min(1, (n - i) / end); return out; }
