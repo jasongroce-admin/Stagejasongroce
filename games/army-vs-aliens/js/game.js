@@ -7,6 +7,9 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const cx = e => e.cls === 'bldg' ? e.x + e.d.size / 2 : e.cls === 'node' ? e.x + e.size / 2 : e.x, cy = e => e.cls === 'bldg' ? e.y + e.d.size / 2 : e.cls === 'node' ? e.y + e.size / 2 : e.y;
 const edgeDist = (u, e) => { if (e.cls !== 'bldg' && e.cls !== 'node') return dist(u, e); const s = e.cls === 'bldg' ? e.d.size : e.size; const dx = Math.max(e.x - u.x, 0, u.x - (e.x + s)), dy = Math.max(e.y - u.y, 0, u.y - (e.y + s)); return Math.hypot(dx, dy); };
 
+// how much ground each unit takes up, as a radius in tiles
+const ROOM = { tank: 0.95, howitzer: 0.9, jeep: 0.7, behemoth: 1.05, mortar: 0.9, stealth: 1.2, wasp: 1.1, brute: 0.65, stalker: 0.65, skimmer: 0.75 }, room = u => ROOM[u.type] || (u.big ? 0.7 : 0.34);
+
 export class Game {
   constructor(cfg) {
     this.cfg = cfg; this.time = 0; this.ents = []; this.id = 1; this.events = []; this.hooks = {}; this.over = null; this.diff = cfg.diff ?? 1;
@@ -14,7 +17,7 @@ export class Game {
     const L = cfg.level; this.L = L; this.map = new Map(L.size, cfg.seed ?? 7, { river: L.river !== false });
     this.res = { p: { ...L.start.res }, e: { a: 300, b: 400, c: 150, ...(L.enemyRes || {}) } };
     this.tech = { p: new Set(), e: new Set() }; this.level = { p: 1, e: 1 }; this.powerCd = { p: 0, e: 0 }; this.rallyCd = 0; this.sel = []; this.groups = {}; this.formation = { p: 'box', e: 'box' };
-    this.proj = []; this.fx = []; this.stats = { p: { killed: 0, lost: 0, built: 0 }, e: { killed: 0, lost: 0, built: 0 } };
+    this.byId = new globalThis.Map(); this.live = []; this.proj = []; this.fx = []; this.stats = { p: { killed: 0, lost: 0, built: 0 }, e: { killed: 0, lost: 0, built: 0 } };
     const M = this.map;
     for (const t of M.trees) this.addNode('tree', t.x, t.y, 1, { look: t.kind, v: t.v });
     for (const s of M.spots) this.addNode(s.kind, s.x, s.y, 2);
@@ -23,24 +26,27 @@ export class Game {
     this.ai = new AI(this, 'e'); this.visT = 0; this.updateVision();
   }
   // ---------- spawning ----------
-  addNode(kind, x, y, size, extra = {}) { const n = { id: this.id++, cls: 'node', kind, x, y, size, amount: NODES[kind].amount, max: NODES[kind].amount, ...extra }; this.ents.push(n); this.map.mark(x, y, size, kind === 'tree' ? 2 : 3, n.id); return n; }
+  addNode(kind, x, y, size, extra = {}) { const n = { id: this.id++, cls: 'node', kind, x, y, size, amount: NODES[kind].amount, max: NODES[kind].amount, ...extra }; this.ents.push(n); this.byId.set(n.id, n); this.map.mark(x, y, size, kind === 'tree' ? 2 : 3, n.id); return n; }
   setupSide(side, base, start) { const fac = this.fac[side]; const hallT = SIDES[fac].hall; let hall = null;
     const bl = start.bldg || [hallT]; const ring = [[0, 0], [5, 0], [-4, 0], [0, 5], [5, 5], [-4, 5], [0, -4], [5, -4], [-4, -4], [9, 2], [-8, 2], [2, 9], [2, -8], [9, -4], [-8, -4], [9, 7], [-8, 7]];
     let ri = 0; for (const t of bl) { const d = BUILDINGS[t]; let placed = null;
       while (ri < ring.length && !placed) { const [ox, oy] = ring[ri++]; const x = Math.round(base.x - 2 + ox), y = Math.round(base.y - 2 + oy); if (this.map.canPlace(x, y, d.size)) placed = this.addBldg(t, side, x, y, true); else { for (let k = 0; k < 30 && !placed; k++) { const xx = x + ((k * 7) % 5) - 2, yy = y + ((k * 3) % 5) - 2; if (this.map.canPlace(xx, yy, d.size)) placed = this.addBldg(t, side, xx, yy, true); } } }
+      for (let q = 5; q < 18 && !placed; q++) for (let a = 0; a < 40 && !placed; a++) { const x = Math.round(base.x - d.size / 2 + Math.cos(a * 0.157 + q) * q), y = Math.round(base.y - d.size / 2 + Math.sin(a * 0.157 + q) * q); if (this.map.canPlace(x, y, d.size)) placed = this.addBldg(t, side, x, y, true); }
       if (placed && d.hall) hall = placed; }
     hall ||= this.ents.find(e => e.side === side && e.cls === 'bldg'); const h = hall || { x: base.x, y: base.y, d: { size: 0 } };
-    const spots = this.map.spread(cx(h), cy(h) + (side === 'p' ? 3 : -3), (start.units || []).length);
-    (start.units || []).forEach((t, i) => { const s = spots[i] || { x: base.x, y: base.y }; this.addUnit(t, side, s.x, s.y); }); }
+    const spots = this.map.spread(cx(h), cy(h) + (side === 'p' ? 3 : -3), (start.units || []).length * 4 + 24);
+    // workers wait together, with the soldiers in their own group beside them
+    const taken = new Set(), spot = far => { const k = spots.findIndex((q, i) => !taken.has(i) && (far ? q.x > h.x + h.d.size + 0.6 : q.x < h.x + h.d.size * 0.6)), n = k >= 0 ? k : spots.findIndex((q, i) => !taken.has(i)); taken.add(n); return spots[n]; };
+    (start.units || []).forEach((t, i) => { const s = spot(!UNITS[t].worker) || { x: base.x, y: base.y }; this.addUnit(t, side, s.x, s.y); }); }
   addUnit(type, side, x, y) { const d = UNITS[type]; const u = { id: this.id++, cls: 'unit', type, d, side, x, y, rot: side === 'p' ? 3.14 : 0, hp: d.hp, max: d.hp, cd: Math.random(), path: [], order: null, carry: null, anim: 0, moving: false, air: !!d.air, big: !!d.big };
-    if (d.hero) { if (side === 'p') this.hero = u; else this.eHero = u; } this.ents.push(u); return u; }
+    if (d.hero) { if (side === 'p') this.hero = u; else this.eHero = u; } this.ents.push(u); this.live.push(u); this.byId.set(u.id, u); return u; }
   addBldg(type, side, x, y, built) { const d = BUILDINGS[type]; const b = { id: this.id++, cls: 'bldg', type, d, side, x, y, hp: built ? d.hp : d.hp * 0.1, max: d.hp, built: built ? 1 : 0, queue: [], cd: 0, inside: [], store: d.farm ? 100 : 0 };
-    this.map.mark(x, y, d.size, d.wall ? 4 : 1, b.id); this.ents.push(b); return b; }
+    this.map.mark(x, y, d.size, d.wall ? 4 : 1, b.id); this.ents.push(b); this.live.push(b); this.byId.set(b.id, b); return b; }
   // ---------- queries ----------
-  get(id) { return this.ents.find(e => e.id === id); }
+  get(id) { return this.byId.get(id); }
   alive(e) { return e && !e.dead && !e.gone; }
-  units(side) { return this.ents.filter(e => e.cls === 'unit' && e.side === side && !e.dead && !e.gone); }
-  bldgs(side) { return this.ents.filter(e => e.cls === 'bldg' && e.side === side && !e.gone); }
+  units(side) { return this.live.filter(e => e.cls === 'unit' && e.side === side && !e.dead && !e.gone); }
+  bldgs(side) { return this.live.filter(e => e.cls === 'bldg' && e.side === side && !e.gone); }
   pop(side) { return this.units(side).reduce((s, u) => s + (u.inside0 ? 0 : u.d.pop), 0) + this.bldgs(side).reduce((s, b) => s + b.queue.filter(q => q.unit).reduce((t, q) => t + UNITS[q.unit].pop, 0), 0); }
   popCap(side) { return Math.min(200, this.bldgs(side).filter(b => b.built >= 1).reduce((s, b) => s + (b.d.pop || 0), 0)); }
   has(side, type) { return this.bldgs(side).some(b => b.type === type && b.built >= 1); }
@@ -115,23 +121,23 @@ export class Game {
     if (e.side === 'p' && src && src.side === 'e') this.hooks.attacked?.(e);
     if (e.cls === 'unit' && e.side !== 'n' && src && !e.target && !e.order && this.alive(src) && e.d.w) { e.target = src; }
     if (e.hp <= 0) this.kill(e, src); }
-  kill(e, src) { if (e.dead || e.gone) return; if (e.cls === 'bldg') { e.gone = true; this.map.mark(e.x, e.y, e.d.size, 0, -1); if (e.inside.length) this.eject(e); this.fx.push({ k: 'boom', x: cx(e), y: cy(e), t: 0, T: 1.2, big: e.d.size }); this.hooks.sound?.('collapse', e); }
-    else { e.dead = true; e.deadT = 0; e.path = []; e.order = null; if (e.inside0) { const b = e.inside0; b.inside = b.inside.filter(x => x !== e); } this.hooks.sound?.(e.big ? 'boomBig' : 'die', e); if (e.big) this.fx.push({ k: 'boom', x: e.x, y: e.y, t: 0, T: 0.8, big: 1 }); }
+  kill(e, src) { if (e.dead || e.gone) return; if (e.cls === 'bldg') { e.gone = true; this.map.mark(e.x, e.y, e.d.size, 0, -1); if (e.inside.length) this.eject(e); this.fx.push({ k: 'boom', x: cx(e), y: cy(e), t: 0, T: 1.2, big: e.d.size, ent: e }); this.hooks.sound?.('collapse', e); }
+    else { e.dead = true; e.deadT = 0; e.path = []; e.order = null; if (e.inside0) { const b = e.inside0; b.inside = b.inside.filter(x => x !== e); } this.hooks.sound?.(e.big ? 'boomBig' : 'die', e); if (e.big) this.fx.push({ k: 'boom', x: e.x, y: e.y, t: 0, T: 0.8, big: 1, ent: e }); }
     this.stats[e.side === 'p' ? 'p' : 'e'].lost++; if (src) this.stats[src.side]?.killed !== undefined && this.stats[src.side].killed++;
     if (this.sel.includes(e)) this.sel = this.sel.filter(s => s !== e); }
   // ---------- main loop ----------
   step(dt) { if (this.over) return; this.time += dt; this.powerCd.p = Math.max(0, this.powerCd.p - dt); this.powerCd.e = Math.max(0, this.powerCd.e - dt); this.rallyCd = Math.max(0, this.rallyCd - dt);
-    for (const e of this.ents) { if (e.gone) continue; if (e.cls === 'unit') { if (e.dead) { e.deadT += dt; if (e.deadT > 20) e.gone = true; continue; } this.unit(e, dt); } else if (e.cls === 'bldg') this.bldg(e, dt); }
+    for (const e of this.live.slice()) { if (e.gone) continue; if (e.cls === 'unit') { if (e.dead) { e.deadT += dt; if (e.deadT > 20) e.gone = true; continue; } this.unit(e, dt); } else if (e.cls === 'bldg') this.bldg(e, dt); }
     this.projectiles(dt); this.effects(dt); this.separate(dt);
     this.visT -= dt; if (this.visT <= 0) { this.visT = 0.25; this.updateVision(); }
     this.ai.step(dt); this.checkEnd();
-    if (this.ents.length > 400 && (this.time | 0) % 10 === 0) this.ents = this.ents.filter(e => !e.gone || e.cls === 'node' && false); }
-  updateVision() { const M = this.map; for (const s of ['p', 'e']) { M.vis[s].fill(0); } for (const e of this.ents) { if (e.gone || e.dead || e.side === 'n' || e.cls === 'node' || e.inside0) continue; const sight = e.cls === 'bldg' ? (e.built >= 1 ? e.d.sight : 2) : e.d.sight; M.reveal(e.side, cx(e), cy(e), sight + (e.cls === 'bldg' ? e.d.size / 2 : 0), 1); } }
+    this.sweep = (this.sweep || 0) - dt; if (this.sweep <= 0) { this.sweep = 1; const out = e => { if (e.gone) this.byId.delete(e.id); return !e.gone; }; if (this.live.some(e => e.gone)) { this.live = this.live.filter(e => !e.gone); this.ents = this.ents.filter(out); } } }
+  updateVision() { const M = this.map; for (const s of ['p', 'e']) { M.vis[s].fill(0); } for (const e of this.live) { if (e.gone || e.dead || e.side === 'n' || e.inside0) continue; const sight = e.cls === 'bldg' ? (e.built >= 1 ? e.d.sight : 2) : e.d.sight; M.reveal(e.side, cx(e), cy(e), sight + (e.cls === 'bldg' ? e.d.size / 2 : 0), 1); } }
   checkEnd() { const L = this.L, t = this.time;
-    const anyB = s => this.ents.some(e => e.cls === 'bldg' && e.side === s && !e.gone && !e.d.wall), anyU = s => this.units(s).length > 0;
+    const anyB = s => this.live.some(e => e.cls === 'bldg' && e.side === s && !e.gone && !e.d.wall), anyU = s => this.units(s).length > 0;
     if (!anyB('p') && !this.units('p').some(u => u.d.worker)) { this.over = 'lose'; return; } if (this.hero && this.hero.dead && L.heroMust) { this.over = 'lose'; return; }
     if (L.goal === 'destroy' && !anyB('e')) this.over = 'win';
-    else if (L.goal === 'kill' && !this.ents.some(e => e.cls === 'bldg' && e.side === 'e' && e.type === L.target && !e.gone)) this.over = 'win';
+    else if (L.goal === 'kill' && !this.live.some(e => e.cls === 'bldg' && e.side === 'e' && e.type === L.target && !e.gone)) this.over = 'win';
     else if (L.goal === 'survive' && t >= L.time) this.over = 'win'; }
   // ---------- units ----------
   unit(u, dt) { u.cd -= dt; if (u.rally > 0) u.rally -= dt; if (u.hit > 0) u.hit -= dt; u.moving = false; u.shooting = Math.max(0, (u.shooting || 0) - dt);
@@ -139,7 +145,7 @@ export class Game {
     if (u.d.heal) this.heal(u, dt);
     const o = u.order;
     // look for a fight when idle, holding, or attack-moving; workers and scouts don't start fights
-    if (u.d.w && !u.d.worker && (!o || o.t === 'amove' || o.t === 'hold') && (!this.alive(u.target) || u.target.side === u.side)) { u.target = this.acquire(u, o?.t === 'hold' ? u.d.w.range : u.d.sight); }
+    if (u.d.w && !u.d.worker && (!o || o.t === 'amove' || o.t === 'hold') && (!this.alive(u.target) || u.target.side === u.side) && (u.look = (u.look ?? Math.random() * 0.25) - dt) <= 0) { u.look = 0.2 + Math.random() * 0.1; u.target = this.acquire(u, o?.t === 'hold' ? u.d.w.range : u.d.sight); }
     if (u.d.w && this.alive(u.target) && u.target.side !== u.side && (!o || o.t === 'amove' || o.t === 'hold' || o.t === 'attack')) { this.engage(u, u.target, dt, o?.t === 'hold'); return; }
     if (o && o.t === 'attack' && !this.alive(o.e)) { u.order = null; u.target = null; }
     if (!o) { if (u.d.worker && u.side === 'e') this.ai.idleWorker(u); return; }
@@ -149,7 +155,7 @@ export class Game {
     else if (o.t === 'enter') { const b = o.e; if (!this.alive(b)) { u.order = null; return; } if (edgeDist(u, b) < 1.2) { if (b.inside.length < b.d.garrison) { b.inside.push(u); u.inside0 = b; u.order = null; u.path = []; this.hooks.sound?.('enter', b); } else u.order = null; } else if (this.follow(u, dt)) { if (edgeDist(u, b) >= 1.2) this.go(u, cx(b), cy(b), true, b); } }
   }
   acquire(u, r) { let best = null, bs = 1e9; const air = u.d.w.kind !== 'melee';
-    for (const e of this.ents) { if (e.side === u.side || e.side === 'n' || e.cls === 'node' || !this.alive(e) || e.inside0) continue; if (e.air && !air) continue; if (e.cls === 'bldg' && e.built < 1 && e.d.wall) continue;
+    for (const e of this.live) { if (e.side === u.side || e.side === 'n' || !this.alive(e) || e.inside0) continue; if (e.air && !air) continue; if (e.cls === 'bldg' && e.built < 1 && e.d.wall) continue;
       const d = edgeDist(u, e); if (d > r + 0.5) continue; if (!this.map.seen(u.side, cx(e), cy(e))) continue; if (e.d.air && e.type === 'stealth' && !(e.shooting > 0) && d > 2.5) continue; // stealth jets are hidden until they fire
       let s = d + (e.cls === 'bldg' ? 6 + (e.d.w ? -4 : 0) : 0) + (e.d.worker ? 2 : 0) + (u.d.w.vsBig > 1 && (e.big || e.cls === 'bldg') ? -3 : 0) + (u.d.w.vsBig < 1 && e.big ? 3 : 0); if (s < bs) { bs = s; best = e; } }
     return best; }
@@ -159,17 +165,17 @@ export class Game {
     u.path = []; const want = Math.atan2(cy(t) - u.y, cx(t) - u.x); u.rot = want;
     if (u.cd <= 0) { let cd = w.cd; if (u.rally > 0) cd *= 0.75; u.cd = cd * (0.9 + Math.random() * 0.2); this.fire(u, t, w); } }
   fire(u, t, w, from) { const s = from || u, dmg = w.dmg * this.mult(u); u.shooting = 0.35; u.shotAt = { x: cx(t), y: cy(t) };
-    if (w.kind === 'bullet' || w.kind === 'beam' || w.kind === 'melee') { const hit = w.kind === 'melee' || Math.random() < (t.cls === 'bldg' ? 0.98 : 0.85); if (hit) this.damage(t, dmg, w, u); this.fx.push({ k: w.kind, x: cx(s), y: cy(s), tx: cx(t) + (Math.random() - 0.5) * 0.4, ty: cy(t) + (Math.random() - 0.5) * 0.4, t: 0, T: w.kind === 'beam' ? 0.18 : 0.08, side: u.side, big: !!u.big }); }
+    if (w.kind === 'bullet' || w.kind === 'beam' || w.kind === 'melee') { const hit = w.kind === 'melee' || Math.random() < (t.cls === 'bldg' ? 0.98 : 0.85); if (hit) this.damage(t, dmg, w, u); this.fx.push({ k: w.kind, x: cx(s), y: cy(s), tx: cx(t) + (Math.random() - 0.5) * 0.4, ty: cy(t) + (Math.random() - 0.5) * 0.4, t: 0, T: w.kind === 'beam' ? 0.18 : 0.12, side: u.side, big: !!u.big, src: u, from, tgt: t }); }
     else { const sp = w.arc ? 0 : w.kind === 'rocket' ? 11 : 14, D = Math.hypot(cx(t) - cx(s), cy(t) - cy(s)); const n = w.kind === 'salvo' ? 3 : 1;
-      for (let i = 0; i < n; i++) { const jx = (Math.random() - 0.5) * (w.arc ? 1.6 : 0.3), jy = (Math.random() - 0.5) * (w.arc ? 1.6 : 0.3); this.proj.push({ kind: w.kind, x: cx(s), y: cy(s), sx: cx(s), sy: cy(s), tx: cx(t) + jx, ty: cy(t) + jy, t: -i * 0.15, T: w.arc ? 1.6 + D * 0.05 : Math.max(0.1, D / sp), arc: !!w.arc, dmg: dmg / n * (n > 1 ? 1.2 : 1), w, src: u, target: t }); } }
+      for (let i = 0; i < n; i++) { const jx = (Math.random() - 0.5) * (w.arc ? 1.6 : 0.3), jy = (Math.random() - 0.5) * (w.arc ? 1.6 : 0.3); this.proj.push({ kind: w.kind, x: cx(s), y: cy(s), sx: cx(s), sy: cy(s), tx: cx(t) + jx, ty: cy(t) + jy, t: -i * 0.15, T: w.arc ? 1.6 + D * 0.05 : Math.max(0.1, D / sp), arc: !!w.arc, dmg: dmg / n * (n > 1 ? 1.2 : 1), w, src: u, from, target: t }); } }
     this.hooks.sound?.(w.kind, u); }
   projectiles(dt) { for (const p of this.proj) { p.t += dt; if (p.t < 0) continue; const k = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k; p.h = p.arc ? Math.sin(k * Math.PI) * (3 + p.T * 2) : 0.6;
-      if (k >= 1) { p.done = true; const sp = p.w.splash || 0; if (sp) { for (const e of this.ents) { if (!this.alive(e) || e.side === p.src.side || e.cls === 'node' || e.side === 'n') continue; const d = edgeDist({ x: p.tx, y: p.ty }, e); if (d <= sp) this.damage(e, p.dmg * (e === p.target ? 1 : 0.6), p.w, p.src); } }
+      if (k >= 1) { p.done = true; const sp = p.w.splash || 0; if (sp) { this.fell(p.tx, p.ty, sp, 45); for (const e of this.live) { if (!this.alive(e) || e.side === p.src.side || e.cls === 'node' || e.side === 'n') continue; const d = edgeDist({ x: p.tx, y: p.ty }, e); if (d <= sp) this.damage(e, p.dmg * (e === p.target ? 1 : 0.6), p.w, p.src); } }
         else if (this.alive(p.target) && edgeDist({ x: p.tx, y: p.ty }, p.target) < 0.8) this.damage(p.target, p.dmg, p.w, p.src);
-        this.fx.push({ k: 'hit', kind: p.kind, x: p.tx, y: p.ty, t: 0, T: p.kind === 'shell' || p.arc || p.kind === 'salvo' ? 0.6 : 0.35, big: sp > 1 ? 2 : sp ? 1 : 0 }); this.hooks.sound?.('impact', p); } }
+        this.fx.push({ k: 'hit', kind: p.kind, x: p.tx, y: p.ty, t: 0, T: p.kind === 'shell' || p.arc || p.kind === 'salvo' ? 0.6 : 0.35, big: sp > 1 ? 2 : sp ? 1 : 0, tgt: p.target }); this.hooks.sound?.('impact', p); } }
     this.proj = this.proj.filter(p => !p.done); }
-  effects(dt) { for (const f of this.fx) { f.t += dt; if (f.k === 'strike' && !f.done && f.t >= f.T * 0.6) { f.done = true; for (const e of this.ents) { if (!this.alive(e) || e.cls === 'node' || e.side === f.side || e.side === 'n') continue; if (edgeDist({ x: f.x, y: f.y }, e) <= f.r) this.damage(e, f.dmg, { kind: 'shell' }, null); } this.fx.push({ k: 'boom', x: f.x, y: f.y, t: 0, T: 1.4, big: 3 }); this.hooks.sound?.('boomBig'); } } this.fx = this.fx.filter(f => f.t < f.T); }
-  heal(u, dt) { u.healT = (u.healT || 0) - dt; if (u.healT > 0) return; u.healT = 1; for (const e of this.ents) if (e.cls === 'unit' && e.side === u.side && this.alive(e) && e !== u && !e.big && e.hp < e.max && dist(e, u) < 3.5) { e.hp = Math.min(e.max, e.hp + u.d.heal); this.fx.push({ k: 'heal', x: e.x, y: e.y, t: 0, T: 0.6 }); break; } }
+  effects(dt) { for (const f of this.fx) { f.t += dt; if (f.k === 'strike' && !f.done && f.t >= f.T * 0.6) { f.done = true; for (const e of this.live) { if (!this.alive(e) || e.cls === 'node' || e.side === f.side || e.side === 'n') continue; if (edgeDist({ x: f.x, y: f.y }, e) <= f.r) this.damage(e, f.dmg, { kind: 'shell' }, null); } this.fell(f.x, f.y, f.r, 999); this.fx.push({ k: 'boom', x: f.x, y: f.y, t: 0, T: 1.4, big: 3 }); this.hooks.sound?.('boomBig'); } } this.fx = this.fx.filter(f => f.t < f.T); }
+  heal(u, dt) { u.healT = (u.healT || 0) - dt; if (u.healT > 0) return; u.healT = 1; for (const e of this.live) if (e.cls === 'unit' && e.side === u.side && this.alive(e) && e !== u && !e.big && e.hp < e.max && dist(e, u) < 3.5) { e.hp = Math.min(e.max, e.hp + u.d.heal); this.fx.push({ k: 'heal', x: e.x, y: e.y, t: 0, T: 0.6 }); break; } }
   garrisonFire(u, dt) { const b = u.inside0; if (!u.d.w) return; const r = u.d.w.range + (b.type === 'tower' || b.type === 'spine' ? 2 : 1); if (!this.alive(u.target) || edgeDist(b, u.target) > r) u.target = this.acquire({ ...u, x: cx(b), y: cy(b), d: u.d }, r); if (this.alive(u.target) && u.cd <= 0) { u.cd = u.d.w.cd; this.fire(u, u.target, u.d.w, b); } }
   // walk the path; returns true on arrival. Re-plans when blocked or stuck, so units go around things.
   follow(u, dt) { if (!u.path.length) return true; const p = u.path[0]; const dx = p.x - u.x, dy = p.y - u.y, d = Math.hypot(dx, dy);
@@ -182,11 +188,13 @@ export class Game {
     u.chk = (u.chk || 0) + dt; if (u.chk > 1) { u.chk = 0; const gd = u.goal ? Math.hypot(u.goal.x - u.x, u.goal.y - u.y) : 0; if (gd > u.lastD - 0.15) { u.stuck++; if (u.stuck > 2 && u.goal) { u.stuck = 0; const keep = u.path[u.path.length - 1]; u.path = this.map.path(u.x, u.y, keep.x, keep.y); if (!u.path.length) return true; } } else u.stuck = 0; u.lastD = gd; }
     return false; }
   // soft push so units don't stack on one spot
-  separate(dt) { const us = this.ents.filter(e => e.cls === 'unit' && !e.dead && !e.gone && !e.inside0); const cell = new globalThis.Map();
+  separate(dt) { const us = this.live.filter(e => e.cls === 'unit' && !e.dead && !e.gone && !e.inside0); const cell = new globalThis.Map();
     for (const u of us) { const k = (Math.floor(u.x) * 4096 + Math.floor(u.y)) * 2 + (u.air ? 1 : 0); (cell.get(k) || cell.set(k, []).get(k)).push(u); }
-    for (const u of us) { const r = u.big ? 0.75 : 0.32; let px = 0, py = 0;
-      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const l = cell.get(((Math.floor(u.x) + i) * 4096 + Math.floor(u.y) + j) * 2 + (u.air ? 1 : 0)); if (!l) continue; for (const o of l) { if (o === u) continue; const rr = r + (o.big ? 0.75 : 0.32), dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy); if (d < rr && d > 0.001) { const f = (rr - d) / rr; px += dx / d * f; py += dy / d * f; } else if (d <= 0.001) { px += Math.random() - 0.5; } } }
-      if (px || py) { const k = Math.min(1, dt * (u.moving ? 2 : 4)); const nx = u.x + px * k, ny = u.y + py * k; if (u.air || this.map.walk(Math.floor(nx), Math.floor(ny))) { u.x = nx; u.y = ny; } } } }
+    for (const u of us) { const r = room(u), w = u.big ? 2 : 1; let px = 0, py = 0;
+      for (let j = -w; j <= w; j++) for (let i = -w; i <= w; i++) { const l = cell.get(((Math.floor(u.x) + i) * 4096 + Math.floor(u.y) + j) * 2 + (u.air ? 1 : 0)); if (!l) continue; for (const o of l) { if (o === u) continue; const rr = r + room(o), dx = u.x - o.x, dy = u.y - o.y, d = Math.hypot(dx, dy); if (d < rr && d > 0.001) { const f = (rr - d) / rr; px += dx / d * f; py += dy / d * f; } else if (d <= 0.001) { px += Math.random() - 0.5; } } }
+      // vehicles and big creatures keep their hulls away from banks, walls and trees when there is space to
+      if (u.big && !u.air) { const c = r * 0.85, open = (x, y) => this.map.walk(Math.floor(x), Math.floor(y)), side = (a, b) => (a ? 0 : 0.35) - (b ? 0 : 0.35); px += side(open(u.x - c, u.y), open(u.x + c, u.y)); py += side(open(u.x, u.y - c), open(u.x, u.y + c)); }
+      if (px || py) { const k = Math.min(1, dt * (u.moving ? 2.4 : 4)); const nx = u.x + px * k, ny = u.y + py * k; if (u.air || this.map.walk(Math.floor(nx), Math.floor(ny))) { u.x = nx; u.y = ny; } } } }
   // ---------- workers ----------
   dropFor(u) { let best = null, bd = 1e9; for (const b of this.bldgs(u.side)) { if (b.built < 1 || !b.d.drop) continue; const d = edgeDist(u, b); if (d < bd) { bd = d; best = b; } } return best; }
   resKey(u, node) { const fac = this.fac[u.side]; if (node.cls === 'bldg') return 'a'; return NODES[node.kind][fac]; }
@@ -201,16 +209,19 @@ export class Game {
     else if (o.phase === 'back') { u.working = false; if (!this.alive(o.drop)) { o.drop = this.dropFor(u); if (!o.drop) { u.order = null; return; } this.go(u, cx(o.drop), cy(o.drop), true, o.drop); }
       if (edgeDist(u, o.drop) < 1.1) { if (u.carry) { this.res[u.side][u.carry.k] += u.carry.n; this.hooks.gain?.(u, u.carry); u.carry = null; } if (!o.node || o.node.gone || (o.node.cls === 'node' && o.node.amount <= 0)) { const nn = o.node && o.node.cls === 'node' ? this.nearNode(u, o.node.kind) : null; if (nn) return this.gather(u, nn); u.order = null; return; } o.phase = 'to'; this.go(u, cx(o.node), cy(o.node), true, o.node); }
       else if (this.follow(u, dt) && edgeDist(u, o.drop) >= 1.1) this.go(u, cx(o.drop), cy(o.drop), true, o.drop); } }
+  // blasts splinter trees; one that has had enough comes down and opens the way
+  fell(x, y, r, n) { const M = this.map; for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) { if (!M.in(i, j) || M.block[j * M.n + i] !== 2 || Math.hypot(i + 0.5 - x, j + 0.5 - y) > r) continue; const e = this.get(M.occ[j * M.n + i]); if (e && e.amount > 0) { e.amount = Math.max(0, e.amount - n); if (!e.amount) this.depleted(e); } } }
   depleted(n) { n.gone = n.kind !== 'tree'; n.stump = n.kind === 'tree'; this.map.mark(n.x, n.y, n.size, 0, -1); if (n.kind !== 'tree') this.hooks.toast?.('p', `An ${NODES[n.kind].name.toLowerCase()} has run dry`); }
   nearNode(u, kind, not) { let best = null, bd = 1e9; for (const e of this.ents) { if (e.cls !== 'node' || e.kind !== kind || e.amount <= 0 || e === not || e.stump) continue; const d = dist(u, e); if (d < bd && d < 18) { bd = d; best = e; } } return best; }
   doBuild(u, o, dt) { const s = o.site; if (!this.alive(s)) { u.order = null; return; }
     if (edgeDist(u, s) < 1.2) { u.path = []; u.working = true; u.rot = Math.atan2(cy(s) - u.y, cx(s) - u.x);
       if (s.built < 1) { const k = dt / s.d.build * (u.type === 'engineer' || u.type === 'drone' ? 1 : 1); s.built = Math.min(1, s.built + k); s.hp = Math.min(s.max, s.hp + s.max * k * 0.9); if (s.built >= 1) { s.hp = Math.max(s.hp, s.max * 0.95); u.order = null; u.working = false; this.stats[u.side].built++; this.hooks.built?.(s); this.afterBuild(u, s); } }
       else if (s.hp < s.max) { const cost = this.fac[u.side] === 'army' ? 'b' : 'b'; if (this.res[u.side][cost] > 0.2) { s.hp = Math.min(s.max, s.hp + s.max * dt / s.d.build * 0.6); this.res[u.side][cost] -= dt * 0.6; } else u.order = null; if (s.hp >= s.max) { u.order = null; u.working = false; } }
-      else { u.order = null; u.working = false; } }
+      else { u.order = null; u.working = false; this.afterBuild(u, s); } }
     else { u.working = false; if (this.follow(u, dt) && edgeDist(u, s) >= 1.2) { o.tries = (o.tries || 0) + 1; if (o.tries > 4) u.order = null; else this.go(u, cx(s), cy(s), true, s); } } }
-  afterBuild(u, s) { // engineers go straight back to work after finishing a drop point or a farm
-    if (s.d.farm) return this.gather(u, s); if (s.d.drop) { const n = this.nearNode(u, this.fac[u.side] === 'army' ? 'tree' : 'tree'); if (n) this.gather(u, n); } }
+  afterBuild(u, s) { // help with the next unfinished building close by, or go straight back to work after a drop point or a farm
+    const next = this.live.filter(b => b.cls === 'bldg' && b.side === u.side && !b.gone && b.built < 1 && edgeDist(u, b) < 14).sort((a, b) => edgeDist(u, a) - edgeDist(u, b))[0]; if (next) return this.setBuild(u, next);
+    if (s.d.farm) return this.gather(u, s); if (u.lastNode && !u.lastNode.gone && (u.lastNode.cls === 'bldg' || u.lastNode.amount > 0)) return this.gather(u, u.lastNode); if (s.d.drop || u.lastNode) { const n = this.nearNode(u, this.fac[u.side] === 'army' ? 'tree' : 'tree'); if (n) this.gather(u, n); } }
   // ---------- buildings ----------
   bldg(b, dt) { if (b.hit > 0) b.hit -= dt; if (b.built < 1) return;
     if (b.d.farm) b.store = Math.min(200, b.store + dt * 1.2);

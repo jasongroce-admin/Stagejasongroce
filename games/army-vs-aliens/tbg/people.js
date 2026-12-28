@@ -12,15 +12,7 @@ const KIT={
   uk:{coat:dye(0x665539,0x54452d),legs:dye(0x5c4c33,0x4c3f2a),web:dye(0x8c8059,0x786d4b),trim:dye(0x4f4129,0x3f3421),hat:dye(0x1c1b1c,0x161516)},
   su:{coat:dye(0x33343a,0x292a2e),legs:dye(0x3b3b34,0x2f2f2a),web:dye(0x4a3524,0x3a2a1c),trim:dye(0x25252a,0x1e1e22),hat:dye(0x25221f,0x1b1917)},
   de:{coat:dye(0x565c4e,0x474d41),legs:dye(0x4f5450,0x424743),web:dye(0x1e1b18,0x171412),trim:dye(0x2f3a30,0x273028),hat:dye(0x4c5247,0x3b4038)},
-  jp:{coat:dye(0x84784d,0x72673f),legs:dye(0x786c45,0x665b39),web:dye(0x5b4128,0x46311d),trim:dye(0x6a5f3b,0x574e30),hat:dye(0x6d6239,0x57502e)},
-  // Army vs Aliens: modern kits. mod: rifleman in a mixed camouflage, eng: engineers in hi-vis orange,
-  // off: officer in dark fatigues, snp: sniper in ghillie greens, rkt: rocket trooper in desert tan, gun: machine gunner
-  mod:{coat:dye(0x7a7656,0x5f6040),legs:dye(0x6a6a4c,0x56583a),web:dye(0x4e5234,0x404428),trim:dye(0x5a5a40,0x48482f),hat:dye(0x4e5636,0x404a2c)},
-  gun:{coat:dye(0x5e6446,0x4c5236),legs:dye(0x575d40,0x474d33),web:dye(0x3c3f2a,0x313422),trim:dye(0x4a4e36,0x3d402c),hat:dye(0x46503a,0x3a422e)},
-  eng:{coat:dye(0xe26a12,0xb8520c),legs:dye(0x4a4a40,0x3c3c34),web:dye(0xd8d8c8,0xb8b8a8),trim:dye(0x3a3a34,0x2e2e2a),hat:dye(0xe8a020,0xc88010)},
-  off:{coat:dye(0x2e3036,0x24262a),legs:dye(0x2a2c30,0x222428),web:dye(0x5a4830,0x483a26),trim:dye(0xb8902a,0x98761e),hat:dye(0x8a1818,0x701010)},
-  snp:{coat:dye(0x4e5a2a,0x6a6a30),legs:dye(0x47502a,0x3a4422),web:dye(0x5a6630,0x3e4a22),trim:dye(0x3e4a22,0x323c1c),hat:dye(0x5a6630,0x46522a)},
-  rkt:{coat:dye(0x9a8a62,0x86784f),legs:dye(0x8a7c58,0x76694a),web:dye(0x6a5c3c,0x584c30),trim:dye(0x7a6c48,0x665a3a),hat:dye(0x8a7a56,0x786a48)}};
+  jp:{coat:dye(0x84784d,0x72673f),legs:dye(0x786c45,0x665b39),web:dye(0x5b4128,0x46311d),trim:dye(0x6a5f3b,0x574e30),hat:dye(0x6d6239,0x57502e)}};
 // Rounded slices stacked on each other: [height, half depth, half width, shift forward].
 function stack(R,n=12){const p=[],ix=[];for(const[y,a,b,d=0]of R)for(let i=0;i<n;i++){const t=i/n*PI*2;p.push(d+a*Math.cos(t),y,b*Math.sin(t));}
   for(let r=0;r<R.length-1;r++)for(let i=0;i<n;i++){const j=(i+1)%n,a=r*n+i,b=r*n+j;ix.push(a,a+n,b,b,a+n,b+n);}

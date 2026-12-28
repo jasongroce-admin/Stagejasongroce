@@ -2,7 +2,7 @@
 // and another for its shadow. Here the parts that never move against each other are welded together, and each moving
 // section casts its shadow from one plain copy.
 import * as THREE from 'three';
-import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
+import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
 import {NOISE,BUMP} from './core.js';
 // Layer that only the shadow pass looks at.
 export const SHADE=1;
@@ -17,11 +17,11 @@ const cloth=std();cloth.roughness=.97;cloth.onBeforeCompile=s=>{s.uniforms.uN={v
 const twin=new WeakMap();
 export function many(m){let q=twin.get(m);if(!q){q=m.clone();q.onBeforeCompile=m.onBeforeCompile;q.customProgramCacheKey=()=>m.customProgramCacheKey()+'*';q.userData.one=1;twin.set(m,q);twin.set(q,q);}return q;}
 const shade=new THREE.MeshBasicMaterial(),PLAIN=THREE.Material.prototype.onBeforeCompile;
-const kindOf=m=>m.userData.c2!==undefined?cloth:m.type==='MeshStandardMaterial'&&m.onBeforeCompile===PLAIN&&!m.map&&!m.transparent&&!m.vertexColors&&m.side===THREE.FrontSide&&!m.emissive.getHex()?flat:m;
+export const kindOf=m=>m.userData.c2!==undefined?cloth:m.type==='MeshStandardMaterial'&&m.onBeforeCompile===PLAIN&&!m.map&&!m.transparent&&!m.vertexColors&&m.side===THREE.FrontSide&&!m.emissive.getHex()?flat:m;
 const fill=(n,k,v)=>{const a=new Float32Array(n*k);for(let i=0;i<n;i++)for(let j=0;j<k;j++)a[i*k+j]=v[j];return new THREE.BufferAttribute(a,k);};
 // One part's shape with its place and its material's looks baked in.
-function bake(o,mat){const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()),n=g.attributes.position.count,m=o.material;o.updateMatrix();if(!o.isInstancedMesh)g.applyMatrix4(o.matrix);if(mat===m)return g;const c=m.color;g.setAttribute('color',fill(n,3,[c.r,c.g,c.b]));if(mat===flat)g.setAttribute('aRM',fill(n,2,[m.roughness,m.metalness]));else{const d=new THREE.Color(m.userData.c2);g.setAttribute('aC2',fill(n,3,[d.r,d.g,d.b]));}return g;}
-function weld(gs){const all=new Map();for(const g of gs)for(const k in g.attributes)all.set(k,g.attributes[k].itemSize);for(const g of gs)for(const[k,s]of all)if(!g.attributes[k])g.setAttribute(k,fill(g.attributes.position.count,s,k==='aE'?[9,9,9]:[0,0,0]));return mergeGeometries(gs);}
+export function bake(o,mat){const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()),n=g.attributes.position.count,m=o.material;o.updateMatrix();if(!o.isInstancedMesh)g.applyMatrix4(o.matrix);if(mat===m)return g;const c=m.color;g.setAttribute('color',fill(n,3,[c.r,c.g,c.b]));if(mat===flat)g.setAttribute('aRM',fill(n,2,[m.roughness,m.metalness]));else{const d=new THREE.Color(m.userData.c2);g.setAttribute('aC2',fill(n,3,[d.r,d.g,d.b]));}return g;}
+export function weld(gs){const all=new Map();for(const g of gs)for(const k in g.attributes)all.set(k,g.attributes[k].itemSize);for(const g of gs)for(const[k,s]of all)if(!g.attributes[k])g.setAttribute(k,fill(g.attributes.position.count,s,k==='aE'?[9,9,9]:[0,0,0]));return mergeGeometries(gs);}
 const only=g=>{const q=g.index?g.toNonIndexed():g.clone();for(const k in q.attributes)if(k!=='position')q.deleteAttribute(k);return q;};
 const M4=new THREE.Matrix4();
 export function slim(v){if(!v.g||!v.meshes)return v;
