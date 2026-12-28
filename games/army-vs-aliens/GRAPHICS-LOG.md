@@ -2,6 +2,20 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: start page, one file per battle, larger maps, bigger armies
+
+The version before all of this is commit `80e2ff7`. To put the whole game back:
+
+    git rm -rq games/army-vs-aliens && git checkout 80e2ff7 -- games/army-vs-aliens
+
+- **Pages**: `index.html` with `js/start.js` is the start page and loads no 3D. `play.html` with `js/play.js` is one battle, as in `play.html?side=army&battle=3`. Leaving a battle opens another page, so all of its memory goes back. `js/progress.js` keeps wins, best times and tries in the browser.
+- **Battles**: `levels/index.js` lists them, and each has its own file such as `levels/army-3.js`. To add one, add a line to the list and a file beside it.
+- **Map sizes**: 64, 76, 92, 108, 120 and 136 tiles (they were 56 to 96). `globalThis.FIELD` tells `tbg/terrain.js` how much ground to make.
+- **Armies**: `MOST` in `js/game.js` is the largest army, 250. `army` and `wave` in a battle's file set how far the computer builds up.
+- **Finding the way**: `ROUTES` and `plans()` in `js/game.js` spread the work of a large order over several steps.
+- **Plainer copies in a crowd** (`coarse` and `levels` in `js/batch.js`, `crowd` in `js/render.js`): large fights use simpler shapes, and so do all shadows. To undo only this, make `crowd` always false.
+- **Only the trees in view are drawn** (`show` in `tbg/terrain.js`).
+
 ## 2026-12-28: airfield, carriers, boats, portals, upgrades you can see
 
 The version before all of this is commit `f66f707`. To put the whole game back:

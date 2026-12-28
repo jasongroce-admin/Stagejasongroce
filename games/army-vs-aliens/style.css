@@ -42,3 +42,6 @@ button.big{font-size:18px;font-weight:600;padding:11px 34px;background:#1f5fa8;b
 #filmPlace{position:absolute;left:5vw;top:3vh;margin:0;font-size:15px;font-weight:600;color:#dfe7ec;text-shadow:0 1px 4px #000}#filmText{position:absolute;left:5vw;right:140px;bottom:-9.5vh;margin:0;font-size:clamp(16px,1.6vw,22px);line-height:1.35;animation:filmIn .8s both}#filmSkip{position:absolute;right:3vw;bottom:-9.5vh;margin:0}@keyframes filmIn{from{opacity:0}}
 
 #cmds small.tri{font-size:9px;letter-spacing:-.45px}#cmds small.tri .ic{width:7px;height:8px;margin:0 1px 0 0}
+
+#title>div:first-of-type{margin:0}.side .done{display:block;padding:12px 18px 0;font-size:13.5px;color:#c4d0d8}.done i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.14);margin-bottom:6px;overflow:hidden}.done u{display:block;height:100%;background:#7be08a}
+.lvl b{padding-right:120px}.lvl:not(.won):not(.locked) i{color:var(--gold)}#wipe{background:none;color:var(--dim)}

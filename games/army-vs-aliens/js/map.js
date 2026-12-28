@@ -79,15 +79,15 @@ export class Map {
     const S = sy * N + sx, G = gy * N + gx; if (S === G) return [];
     const gs = this._g ||= new Float32Array(N * N), from = this._f ||= new Int32Array(N * N), seen = this._s ||= new Uint32Array(N * N); this._stamp = (this._stamp || 0) + 1; const st = this._stamp;
     const heap = new Heap(); const h = (x, y) => { const dx = Math.abs(x - gx), dy = Math.abs(y - gy); return (dx + dy) + (1.414 - 2) * Math.min(dx, dy); };
-    gs[S] = 0; seen[S] = st; from[S] = -1; heap.push(S, h(sx, sy)); let best = S, bestH = h(sx, sy), n = 0; const max = opts.max || 6000;
+    gs[S] = 0; seen[S] = st; from[S] = -1; heap.push(S, h(sx, sy) * 1.2); let best = S, bestH = h(sx, sy), n = 0; const max = opts.max || 30000;
     const adjGoal = opts.adjacent ? (x, y) => Math.abs(x - gx) <= (opts.reach || 1) && Math.abs(y - gy) <= (opts.reach || 1) : null;
-    while (heap.size && n++ < max) { const c = heap.pop(), cx = c % N, cy = (c / N) | 0;
+    while (heap.size && n++ < max) { this.work = (this.work || 0) + 1; const c = heap.pop(), cx = c % N, cy = (c / N) | 0;
       if (c === G || (adjGoal && adjGoal(cx, cy))) { best = c; break; }
       const hc = h(cx, cy); if (hc < bestH) { bestH = hc; best = c; }
       for (let d = 0; d < 8; d++) { const dx = DX[d], dy = DY[d], nx = cx + dx, ny = cy + dy; if (!this.in(nx, ny) || !ok(nx, ny)) continue;
         if (dx && dy && (!ok(cx + dx, cy) || !ok(cx, cy + dy))) continue; // no corner cutting
         const ni = ny * N + nx, ng = gs[c] + (dx && dy ? 1.414 : 1) + (this.t[ni] === T.ROAD || this.t[ni] === T.BRIDGE ? -0.15 : 0);
-        if (seen[ni] !== st || ng < gs[ni]) { seen[ni] = st; gs[ni] = ng; from[ni] = c; heap.push(ni, ng + h(nx, ny)); } } }
+        if (seen[ni] !== st || ng < gs[ni]) { seen[ni] = st; gs[ni] = ng; from[ni] = c; heap.push(ni, ng + h(nx, ny) * 1.2); } } }
     const out = []; for (let c = best; c !== S && c >= 0; c = from[c]) out.push({ x: c % N + 0.5, y: ((c / N) | 0) + 0.5 }); out.reverse();
     return this.smooth(sx + 0.5, sy + 0.5, out, w);
   }

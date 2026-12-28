@@ -1,0 +1,22 @@
+// The start page: pick a side and a battle, and see what is won. It loads no 3D at all. Each battle is a page of its own, so the browser gives back all of its memory when it ends.
+import { SIDES, BUILDINGS } from './data.js';
+import { LEVELS } from '../levels/index.js';
+import { won, open, record, last, forget, clock, choices } from './progress.js';
+
+const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
+const play = (side, i) => { location.href = `play.html?side=${side}&battle=${i + 1}`; };
+let side = 'army', sure = false;
+
+function title() { show('title'); const l = last(), i = l ? Math.min(l.i === won(l.side) - 1 ? l.i + 1 : l.i, LEVELS[l.side].length - 1) : 0; $('btnOn').style.display = l ? '' : 'none'; $('btnPlay').classList.toggle('big', !l); $('btnPlay').textContent = l ? 'Choose a battle' : 'Play'; if (l) { $('btnOn').textContent = `Continue: ${LEVELS[l.side][i].name}`; $('btnOn').onclick = () => play(l.side, i); } }
+function sides() { show('sides'); for (const e of document.querySelectorAll('[data-done]')) { const s = e.dataset.done, n = won(s), N = LEVELS[s].length; e.innerHTML = `<i><u style="width:${n / N * 100}%"></u></i>${n} of ${N} battles won`; } }
+function campaign(s) { side = s; sure = false; const F = SIDES[s], n = won(s); show('camp'); $('campTitle').textContent = `${F.name} campaign`; $('campBlurb').textContent = F.blurb; $('wipe').textContent = 'Start this campaign over'; $('wipe').style.display = n ? '' : 'none';
+  $('levels').innerHTML = LEVELS[s].map((L, i) => { const r = record(s, i), ok = open(s, i); return `<button class="lvl ${ok ? '' : 'locked'} ${i < n ? 'won' : ''}" data-i="${i}" ${ok ? '' : 'disabled'}><span>${i + 1}</span><b>${L.name}</b><small>${L.place} · ${L.goal === 'survive' ? `Hold out ${L.time / 60} minutes` : L.goal === 'kill' ? `Destroy the ${BUILDINGS[L.target].name}` : 'Destroy the enemy base'}</small><i>${i < n ? `Won${r?.time ? ` · best ${clock(r.time)}` : ''}` : !ok ? 'Locked' : r?.tries ? 'Not won yet' : 'Next'}</i></button>`; }).join(''); }
+// the address says which screen is open, so Back in the browser works and a battle can return to its campaign
+function route() { const h = location.hash.slice(1); if (LEVELS[h]) campaign(h); else if (h === 'sides') sides(); else title(); }
+
+$('btnPlay').onclick = () => { location.hash = 'sides'; }; $('pickArmy').onclick = () => { location.hash = 'army'; }; $('pickAliens').onclick = () => { location.hash = 'aliens'; };
+$('campBack').onclick = () => { location.hash = 'sides'; }; $('sidesBack').onclick = () => { location.hash = ''; };
+$('levels').onclick = e => { const b = e.target.closest('.lvl'); if (b) play(side, +b.dataset.i); };
+$('wipe').onclick = () => { if (!sure) { sure = true; $('wipe').textContent = 'Click again to forget every win'; return; } forget(side); campaign(side); };
+choices('diff', localStorage.getItem('ava.diff') ?? '1'); choices('gfx', localStorage.getItem('ava.gfx') || 'auto');
+addEventListener('hashchange', route); addEventListener('pageshow', route); route();
