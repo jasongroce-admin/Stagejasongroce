@@ -15,7 +15,7 @@ export class Troops extends Battle{
   load(m){super.load(m);this.men=[];this.rigs??=new Rigs(this.scene);this.home=m.me.mark==='red'?'su':m.me.kind==='churchill'?'uk':'us';this.away=m.them.mark===''?'jp':'de';}
   begin(m,endless){super.begin(m,endless);const p=this.player;this.cmd={up:1,act:'look',t:0,kick:0,cool:4,calm:9,a:0};for(const c of p.v.crew?.children||[])c.visible=false;
     this.squad(false,p.x-9,p.z+3,this.low?3:4);this.medics();}
-  paradeMore(g){super.paradeMore?.(g);const r=this.rigs,p=this.player;r.begin();[this.home,this.away,'m-'+this.home,'t-'+(p.v.army||'us')].forEach((k,i)=>{r.draw(k,M.makeTranslation(p.x+14,p.y+1,p.z+i-2),POSES.stand(0));});for(const k of['rifle','pistol','glasses','grenade','torch','stretcher','faust'])r.push(r.tool(k),M.makeTranslation(p.x+14,p.y+2,p.z));r.end();}
+  paradeMore(g){super.paradeMore?.(g);const r=this.rigs,p=this.player;r.begin();[this.home,this.away,'m-'+this.home,'t-'+(p.v.army||'us')].forEach((k,i)=>{for(const far of[false,true])r.draw(k,M.makeTranslation(p.x+14,p.y+1,p.z+i-2),POSES.stand(0),1,far);});for(const k of['rifle','pistol','glasses','grenade','torch','stretcher','faust'])r.push(r.tool(k),M.makeTranslation(p.x+14,p.y+2,p.z));r.end();}
   get capM(){return this.low?{foe:5,ally:3}:{foe:9,ally:5};}
   // ---- raising men ----
   man(foe,x,z,o={}){const m={man:true,type:'man',name:'Infantry',foe,x,z,y:this.ter.at(x,z),h:foe?PI:0,hp:3,max:3,ht:1.7,hl:.45,hw:.45,vx:0,vz:0,st:'go',t:rand(3),cool:rand(2,5),shot:rand(1,2),ph:rand(6),run:0,nav:0,turn:0,re:0,...o};m.y=this.world.floor(x,m.y+1,z);this.men.push(m);return m;}
@@ -120,7 +120,7 @@ export class Troops extends Battle{
   paint(real){const r=this.rigs,p=this.player;if(!r)return;r.begin();if(this.state!=='menu'&&p){const e=this.eye,far=this.top||this.bs||this.state==='brief'?1e9:125;
       for(const m of this.men){if(hyp(m.x-p.x,m.z-p.z)>far)continue;const fast=m.mv&&m.st!=='care',P=ease(m,this.stance(m),fast?1:1-Math.exp(-13*real));M.makeRotationY(-m.h).setPosition(m.x,m.y,m.z);
         if(m.st==='dead'||m.st==='down'||m.st==='prone'){const k=clamp(m.t*3.2),q=m.st==='prone'&&m.t>1.35?1-(m.t-1.35)/.35:k;M.multiply(R.makeRotationZ((m.st==='prone'?-1:m.side||1)*1.48*q));M.multiply(T.makeTranslation(-.13*q*(m.st==='prone'?-1:m.side||1),0,0));if(m.st==='dead'&&m.t>7)M.elements[13]-=(m.t-7)*.35;}
-        r.draw((m.medic?'m-':'')+(m.foe?this.away:this.home),M,P);
+        r.draw((m.medic?'m-':'')+(m.foe?this.away:this.home),M,P,m.ph,hyp(m.x-e.x,m.z-e.z)>26*(55/(e.f||55)));
         if(m.medic===1){const c=m.st==='care',b=m.mate,x=(m.x+b.x)/2,z=(m.z+b.z)/2;if(c){const w=m.pt||m;M.makeRotationY(-m.h+1.57).setPosition(w.x+Math.cos(m.h)*.9,this.ter.at(w.x,w.z)+.1,w.z+Math.sin(m.h)*.9);}else M.makeRotationY(-Math.atan2(m.z-b.z,m.x-b.x)).setPosition(x,(m.y+b.y)/2+.8,z);r.push(r.tool('stretcher'),M);}}
       for(const n of this.nades)r.push(r.tool('grenade'),M.makeRotationZ(n.t*14).setPosition(n.x,n.y,n.z));
       const c=this.cmd,k=p.v.crew;if(c&&k&&k.visible&&p.v.g.visible&&!p.dead&&c.up>.04){k.updateWorldMatrix(true,false);const P=ease(c,c.act==='throw'?POSES.throw(Math.min(1,c.t/1.3),1):c.act==='pistol'?POSES.pistol(this.time,c.kick):c.act==='glasses'?POSES.glasses(this.time):POSES.hatch(this.time),1-Math.exp(-11*real));const y=-1.05*(1-c.up);P.hip=[0,y,0];c.r=(c.r||0)+wrap(-(c.a-(p.gy||0))-(c.r||0))*(1-Math.exp(-9*real));M.copy(k.matrixWorld).multiply(R.makeRotationY(c.r));r.draw('t-'+(p.v.army||'us'),M,P);}}

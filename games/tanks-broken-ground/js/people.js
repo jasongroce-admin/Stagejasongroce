@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import {strip,box,cylX,ball,tube,rubber,skin,brass,wood} from './vehicles.js';
 import {NOISE,BUMP} from './core.js';
+import {GFX} from './gfx.js';
+import {head as sculpt,drape,orb} from './squad.js';
 const PI=Math.PI,V3=(a)=>new THREE.Vector3(...a);
 // Wool and cotton: a fine weave, soft creases and a little road dust. No scratches or shine, unlike the vehicles.
 const dye=(a,b)=>{const m=new THREE.MeshStandardMaterial({color:a,roughness:.97});m.userData.c2=b;m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(b)};s.vertexShader='varying vec3 vO;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;');
@@ -11,7 +13,7 @@ const KIT={
   us:{coat:dye(0x6f6845,0x5c5638),legs:dye(0x55573a,0x474a30),web:dye(0x857a55,0x746a48),trim:dye(0x4b4a30,0x3c3b28),hat:dye(0x5a4630,0x46361f)},
   uk:{coat:dye(0x665539,0x54452d),legs:dye(0x5c4c33,0x4c3f2a),web:dye(0x8c8059,0x786d4b),trim:dye(0x4f4129,0x3f3421),hat:dye(0x1c1b1c,0x161516)},
   su:{coat:dye(0x33343a,0x292a2e),legs:dye(0x3b3b34,0x2f2f2a),web:dye(0x4a3524,0x3a2a1c),trim:dye(0x25252a,0x1e1e22),hat:dye(0x25221f,0x1b1917)},
-  de:{coat:dye(0x565c4e,0x474d41),legs:dye(0x4f5450,0x424743),web:dye(0x1e1b18,0x171412),trim:dye(0x2f3a30,0x273028),hat:dye(0x4c5247,0x3b4038)},
+  de:{coat:GFX.men?dye(0x6a6850,0x5a5844):dye(0x565c4e,0x474d41),legs:GFX.men?dye(0x646255,0x545248):dye(0x4f5450,0x424743),web:dye(0x1e1b18,0x171412),trim:dye(0x2f3a30,0x273028),hat:dye(0x4c5247,0x3b4038)},
   jp:{coat:dye(0x84784d,0x72673f),legs:dye(0x786c45,0x665b39),web:dye(0x5b4128,0x46311d),trim:dye(0x6a5f3b,0x574e30),hat:dye(0x6d6239,0x57502e)}};
 // Rounded slices stacked on each other: [height, half depth, half width, shift forward].
 function stack(R,n=12){const p=[],ix=[];for(const[y,a,b,d=0]of R)for(let i=0;i<n;i++){const t=i/n*PI*2;p.push(d+a*Math.cos(t),y,b*Math.sin(t));}
@@ -20,7 +22,9 @@ function stack(R,n=12){const p=[],ix=[];for(const[y,a,b,d=0]of R)for(let i=0;i<n
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return strip(g);}
 const UP=new THREE.Vector3(0,1,0);
 // A sleeve or trouser leg between two joints, fuller in the middle, with a rounded joint at the start.
-function limb(a,b,r1,r2,n=8){const A=V3(a),d=V3(b).sub(A),l=d.length(),g=new THREE.CylinderGeometry(r2,r1,l,n,2);{const p=g.attributes.position;for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i))<l*.2){p.setX(i,p.getX(i)*1.1);p.setZ(i,p.getZ(i)*1.1);}}
+function limb(a,b,r1,r2,n=8){const A=V3(a),d=V3(b).sub(A),l=d.length();
+  if(GFX.men){const g=drape([[r1*.75,r1*.2,r1*.2],[r1*.45,r1*.8,r1*.76],[0,r1,r1*.95],[-l*.3,(r1*.65+r2*.35)*1.04,r1*.62+r2*.38],[-l*.75,r1*.2+r2*.84,r1*.2+r2*.78],[-l,r2,r2*.95]],n,l>.12?.05:.01,a[2]*9+l*20,l>.12?8:5);g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,d.normalize().negate())).translate(...a);return[strip(g)];}
+  const g=new THREE.CylinderGeometry(r2,r1,l,n,2);{const p=g.attributes.position;for(let i=0;i<p.count;i++)if(Math.abs(p.getY(i))<l*.2){p.setX(i,p.getX(i)*1.1);p.setZ(i,p.getZ(i)*1.1);}}
   g.computeVertexNormals();g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP,d.normalize())).translate((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);return[strip(g),ball(r1,...a,1,1,1,8)];}
 // A hand: palm and curled fingers, pointing on from the forearm.
 const hand=(e,h)=>{const d=V3(h).sub(V3(e)).normalize(),q=k=>[h[0]+d.x*k,h[1]+d.y*k,h[2]+d.z*k];return[...limb(h,q(.075),.036,.04,7),...limb(q(.075),q(.12),.036,.022,7)];};
@@ -47,7 +51,7 @@ const HATS={
   jp:()=>({hat:[stack([[.0,.132,.116,-.004],[.03,.126,.11,-.004],[.08,.115,.102,-.004],[.12,.08,.072,-.004],[.137,.04,.036,-.004]],16),box(.02,.09,.13,-.12,-.05,0,.15)],strap:1})};
 const cylEar=(s,r)=>strip(new THREE.CylinderGeometry(r,r*.9,.03,12).rotateX(PI/2).translate(-.005,-.03,s*.122));
 // A face with a jaw, nose, brow, ears and eyes instead of a plain ball.
-const FACE=()=>({skin:[stack([[-.125,.05,.036,.03],[-.105,.076,.056,.018],[-.055,.093,.071,.006],[0,.1,.079,0],[.05,.1,.08,-.004],[.1,.08,.068,-.008],[.13,.045,.04,-.01]],14),box(.03,.05,.024,.103,-.02,0,-.32),ball(.014,.108,-.042,0,1,.8,1.5,6),box(.02,.014,.1,.09,.024,0),...[1,-1].flatMap(s=>[ball(.026,-.008,-.012,s*.08,.75,1.25,.45,7),ball(.02,.07,-.045,s*.042,1,1,1,6)]),box(.012,.011,.042,.093,-.071,0)],dark:[...[1,-1].map(s=>ball(.0105,.092,.003,s*.033,.7,.75,1.35,6)),box(.01,.006,.04,.0985,-.0705,0)]});
+const FACE=()=>GFX.men?{skin:[strip(sculpt(.5)),ball(.02,-.004,-.012,.078,.8,1.5,.5,6),ball(.02,-.004,-.012,-.078,.8,1.5,.5,6)],dark:[1,-1].flatMap(s=>[strip(orb(.0075,.079,.0085,s*.0302,.8,.6,1.3,6)),box(.006,.007,.034,.093,.032,s*.031,0,0,s*.12)])}:({skin:[stack([[-.125,.05,.036,.03],[-.105,.076,.056,.018],[-.055,.093,.071,.006],[0,.1,.079,0],[.05,.1,.08,-.004],[.1,.08,.068,-.008],[.13,.045,.04,-.01]],14),box(.03,.05,.024,.103,-.02,0,-.32),ball(.014,.108,-.042,0,1,.8,1.5,6),box(.02,.014,.1,.09,.024,0),...[1,-1].flatMap(s=>[ball(.026,-.008,-.012,s*.08,.75,1.25,.45,7),ball(.02,.07,-.045,s*.042,1,1,1,6)]),box(.012,.011,.042,.093,-.071,0)],dark:[...[1,-1].map(s=>ball(.0105,.092,.003,s*.033,.7,.75,1.35,6)),box(.01,.006,.04,.0985,-.0705,0)]});
 const spin=(gs,y,x=0,ty=0,z=0,rz=0)=>gs.map(g=>g.rotateZ(rz).rotateY(y).translate(x,ty,z));
 // One man, as lists of shapes by material. o: {pose, x,y,z, turn, hat, look}
 function figure(n,o){const P=POSE[o.pose||'sit'],K=KIT[n],out={coat:[],legs:[],web:[],trim:[],hat:[],skin:[],dark:[],metal:[],wood:[]},add=(k,...g)=>out[k].push(...g.flat()),bend=P.lean;
@@ -65,7 +69,7 @@ function figure(n,o){const P=POSE[o.pose||'sit'],K=KIT[n],out={coat:[],legs:[],w
   for(const k in out)out[k]=out[k].map(g=>g.rotateZ(-bend));
   if(P.K&&!o.half)for(const i of[0,1]){const s=i?-1:1,k=P.K[i],f=P.F[i],d=V3(f).sub(V3(k)),m=[k[0]+d.x*.45,k[1]+d.y*.45,k[2]+d.z*.45];add('legs',limb([0,-.05,s*.09],k,.088,.066),limb(k,m,.066,.056));add('dark',limb(m,f,.06,.05),stack([[0,.13,.045,.055],[.045,.125,.044,.05],[.085,.06,.045,0]],10).translate(f[0],f[1]-.075,f[2]));}
   // Head on top of the leaning neck
-  const c=Math.cos(bend),s=Math.sin(bend),hx=.02*c+.69*s,hy=.69*c-.02*s,head={skin:[],hat:[],dark:[],metal:[],glass:[]},F=FACE(),H=HATS[o.hat||n]();
+  const c=Math.cos(bend),s=Math.sin(bend),hx=.02*c+.69*s,hy=.69*c-.02*s,head={skin:[],hat:[],dark:[],metal:[],glass:[]},F=FACE(),H=HATS[o.hat||n]();if(GFX.men){const up=(o.hat||n)==='de'?.045:.026;H.hat=H.hat.map(g=>g.rotateZ(.08).translate(-.005,up,0));}
   head.skin.push(...F.skin);head.dark.push(...F.dark);head.hat.push(...H.hat);
   if(H.goggles)head.dark.push(tube([[.06,.045,-.105],[.115,.075,-.05],[.125,.078,0],[.115,.075,.05],[.06,.045,.105]],.012),...[1,-1].map(k=>cylX(.028,.03,.02,.108,.078,k*.036,10)));
   if(H.set)head.dark.push(tube([[0,-.02,-.1],[-.01,.1,-.11],[-.012,.142,0],[-.01,.1,.11],[0,-.02,.1]],.009),cylEar(1,.036),cylEar(-1,.036));
