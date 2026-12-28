@@ -2,6 +2,13 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: the Jungle Fighter and the Strangler
+
+The version before this is commit `1f04885`.
+
+- **`js/hunt.js`** (new): how both hunters stalk, ambush, plant charges and slip away. Prices and strength are `hunter` and `strangler` in `js/data.js`, the gun upgrades are `belts` and `collar`. To take them out of the game, remove those two names from the `trains` lists.
+- **Models**: `jungle()` in `js/soldier.js` (sculpted torso, arms, hair and beard), its knife and belt-fed gun in `TOOLS`, knife poses in `js/troops.js`, the python in `js/strangler.js`. A pose must always have the same number of corners, or the creature tears when it attacks.
+
 ## 2026-12-28: ranks, flak and helicopters
 
 The version before this is commit `fccc6ea`.

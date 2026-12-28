@@ -1,0 +1,37 @@
+// The lone hunters: the Army's Jungle Fighter and the aliens' Strangler.
+// Sent out once, they look after themselves: creep from wood to wood, wait for somebody on their own, strike, and melt away again.
+import { UNITS, BUILDINGS, reaches } from './data.js';
+import { cx, cy, hidden } from './game.js';
+const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), mid = e => ({ x: cx(e), y: cy(e) });
+export const CHARGE = { fuse: 5, dmg: 520, r: 2.2 };
+const treesBy = (g, x, y) => { const M = g.map; let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && M.in(x + i, y + j) && M.block[(y + j) * M.n + x + i] === 2) n++; return n; };
+export const wooded = (g, u) => treesBy(g, Math.floor(u.x), Math.floor(u.y)) >= 2;
+// After the workshop or the lab has done its work, a hunter carries guns as well, and keeps the blade for close up.
+const kit = {}; export const armed = type => kit[type] ||= { ...UNITS[type], w: UNITS[type].w2, blade: UNITS[type].w, armed: true };
+// a place to hide near a spot: between trees, away from guns, and not where it just was
+function lair(g, u, x, y, near, far, from) { let best = null, bs = 1e9; for (let k = 0; k < 70; k++) { const a = Math.random() * 6.283, r = near + Math.random() * (far - near), X = Math.floor(x + Math.cos(a) * r), Y = Math.floor(y + Math.sin(a) * r); if (!g.map.in(X, Y) || !g.map.walk(X, Y)) continue; const t = treesBy(g, X, Y); if (t < 2) continue; const p = { x: X + 0.5, y: Y + 0.5 }; if (danger(g, u, p) || from && D(p, from) < 4) continue; const s = r * 0.5 - t + Math.random() * 3 + D(p, u) * 0.15; if (s < bs) { bs = s; best = p; } } return best; }
+const foes = (g, u) => g.live.filter(e => e.side !== u.side && e.side !== 'n' && e.cls !== 'node' && !e.dead && !e.gone && !e.inside0);
+const danger = (g, u, p) => g.live.some(e => e.cls === 'bldg' && e.side !== u.side && e.d.w && !e.d.w.air && e.built >= 1 && !e.gone && D(mid(e), p) < e.d.w.range + 1.5);
+const crowd = (g, u, v, all) => all.filter(e => e !== v && e.cls === 'unit' && e.d.w && !e.d.worker && !e.air && D(e, v) < 5).length;
+// who is worth it: workers, medics and stragglers. Never into the middle of an army or under a tower.
+function victim(g, u, o, r) { const all = foes(g, u), most = u.d.armed ? 3 : 1; let best = null, bs = 1e9; for (const e of all) { if (e.cls !== 'unit' || !reaches(u.d.w, e) || e.type === 'giant' || e.d.naval || !g.map.seen(u.side, e.x, e.y)) continue; const d = D(u, e); if (d > r || D(o, e) > 26 || d > 2.5 && hidden(e) || danger(g, u, e)) continue; const c = crowd(g, u, e, all); if (c > most) continue; if (e.d.vehicle && u.type === 'hunter' && !u.d.armed) continue;
+    const s = d + c * 3 + e.hp / 90 - (e.d.worker ? 1.5 : 0) - (e.d.heal || e.d.sneak ? 2 : 0); if (s < bs) { bs = s; best = e; } } return best; }
+// a building nobody is watching gets a charge under it
+function soft(g, u, o) { const all = foes(g, u); let best = null, bd = 18; for (const b of all) { if (b.cls !== 'bldg' || b.d.wall || !g.map.explored(u.side, cx(b), cy(b)) || g.charges.some(c => c.e === b)) continue; const p = mid(b), d = D(p, u); if (d < bd && D(p, o) < 26 && !danger(g, u, p) && crowd(g, u, { ...p }, all) < 2) { bd = d; best = b; } } return best; }
+export function hunt(g, units, pt) { for (const u of units) if (u.d.hunter && g.alive(u)) { u.queue = []; u.target = null; const p = lair(g, u, pt.x, pt.y, 0, 7) || lair(g, u, pt.x, pt.y, 5, 14) || g.map.spread(pt.x, pt.y, 1)[0] || pt; u.order = { t: 'hunt', x: pt.x, y: pt.y, st: 'go', at: p, kills: 0, w: 0, t0: 0 }; g.go(u, p.x, p.y); } }
+const to = (g, u, o, st, p) => { o.st = st; o.at = p; o.w = 0; u.target = null; if (p) g.go(u, p.x, p.y); };
+const slip = (g, u, o) => { const all = foes(g, u).filter(e => e.cls === 'unit' && D(e, u) < 12); let ax = 0, ay = 0; for (const e of all) { ax += u.x - e.x; ay += u.y - e.y; } const l = Math.hypot(ax, ay) || 1, p = lair(g, u, u.x + ax / l * 7, u.y + ay / l * 7, 0, 6, u) || lair(g, u, u.x, u.y, 4, 13, u) || lair(g, u, o.x, o.y, 0, 12); o.kills0 = 1; o.kills = 0; to(g, u, o, 'slip', p || { x: o.x, y: o.y }); };
+export function hunting(g, u, o, dt) { o.w += dt; const think = (o.think = (o.think ?? 0) - dt) <= 0; if (think) o.think = 0.35;
+  if (o.st === 'go' || o.st === 'slip') { if (o.st === 'go' && think && u.hp > u.max * 0.5) { const v = victim(g, u, { x: u.x, y: u.y }, 6); if (v) { o.v = v; to(g, u, o, 'strike'); return; } } if (g.follow(u, dt)) { if (D(u, o.at) > 2 && (o.miss = (o.miss || 0) + 1) < 4) g.go(u, o.at.x, o.at.y); else { o.miss = 0; to(g, u, o, 'lurk'); } } return; }
+  if (o.st === 'lurk') { const safe = u.hp >= u.max * 0.75; if (!(u.show > 0)) u.hp = Math.min(u.max, u.hp + dt * 8); if (!think) return;
+    if (u.hit > 0 && o.w > 0.5 || !safe && foes(g, u).some(e => e.cls === 'unit' && e.d.w && !e.d.worker && D(e, u) < 3)) { slip(g, u, o); return; } // found out: off to other trees
+    const v = victim(g, u, o, safe && o.w > (o.kills0 ? 5 : 1.5) ? 11 : 3); if (v && (safe || u.hp > u.max * 0.35)) { o.v = v; o.dry = 0; to(g, u, o, 'strike'); return; } if (!safe || o.w < 5) return;
+    o.dry = (o.dry || 0) + 1; const b = o.dry > 1 && soft(g, u, o); if (b) { o.v = b; o.st = 'plant'; o.w = 0; o.set = 0; g.go(u, cx(b), cy(b), true, b); return; }
+    const all = foes(g, u).filter(e => g.map.explored(u.side, cx(e), cy(e)) && D(mid(e), o) < 24), q = all[(Math.random() * all.length) | 0], c = q ? mid(q) : o, p = lair(g, u, c.x, c.y, q ? 5 : 0, q ? 12 : 11, u); if (p) to(g, u, o, 'go', p); else o.w = 0; return; }
+  if (o.st === 'strike') { const v = o.v; if (!g.alive(v) || v.inside0) { if (v?.dead) { o.kills++; u.score = (u.score || 0) + 1; g.hooks.hunted?.(u, v); } const next = o.kills < 3 && u.hp > u.max * 0.5 && victim(g, u, o, 5); if (next) { o.v = next; o.w = 0; } else slip(g, u, o); return; }
+    if (think && (u.hp < u.max * 0.4 && !(v.hp < v.max * 0.25) || crowd(g, u, v, foes(g, u)) > (u.d.armed ? 6 : 4) || o.w > 9 && D(u, v) > u.d.w.range + 1 || danger(g, u, u))) { slip(g, u, o); return; }
+    g.engage(u, v, dt); return; }
+  if (o.st === 'plant') { const b = o.v; if (!g.alive(b) || o.w > 25) { slip(g, u, o); return; } if (think) { const v = victim(g, u, o, 3); if (v) { o.v = v; o.st = 'strike'; o.w = 0; return; } }
+    const p = { x: Math.max(b.x, Math.min(b.x + b.d.size, u.x)), y: Math.max(b.y, Math.min(b.y + b.d.size, u.y)) }; if (D(p, u) < 1.3) { u.path = []; u.working = true; u.rot = Math.atan2(p.y - u.y, p.x - u.x); if ((o.set += dt) > 2) { u.working = false; g.charges.push({ e: b, x: p.x, y: p.y, t: 0, side: u.side, by: u }); g.hooks.sound?.('place', u); slip(g, u, o); } } else if (g.follow(u, dt)) g.go(u, cx(b), cy(b), true, b); } }
+export function charges(g, dt) { for (const c of g.charges) { const n = Math.floor(c.t * 2); c.t += dt; if (Math.floor(c.t * 2) !== n) g.fx.push({ k: 'tick', x: c.x, y: c.y, t: 0, T: 0.15, side: c.side }); if (!g.alive(c.e)) c.done = true; else if (c.t >= CHARGE.fuse) { c.done = true; const w = { kind: 'shell', dmg: CHARGE.dmg }; g.fx.push({ k: 'boom', x: c.x, y: c.y, t: 0, T: 1, big: 2 }); g.hooks.sound?.('boomBig', c); g.damage(c.e, w.dmg, w, c.by); g.burst(c.x, c.y, CHARGE.r, 90, w, c.by, c.e); } } if (g.charges.some(c => c.done)) g.charges = g.charges.filter(c => !c.done); }
+export const doing = u => u.order?.t !== 'hunt' ? '' : { go: 'Creeping through the woods', slip: 'Slipping away', lurk: u.hp < u.max * 0.75 ? 'Hiding and recovering' : 'Lying in wait', strike: 'Striking', plant: 'Planting a charge' }[u.order.st];
