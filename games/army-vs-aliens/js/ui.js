@@ -101,9 +101,12 @@ export class UI {
   // ---------- camera ----------
   update(dt) { const r = this.r, sp = dt * (4 + r.cam.dist * 0.27); let mx = 0, my = 0;
     if (this.keys.ArrowLeft) mx -= 1; if (this.keys.ArrowRight) mx += 1; if (this.keys.ArrowUp) my -= 1; if (this.keys.ArrowDown) my += 1;
-    // edge scrolling like the classics: push the mouse to any screen edge, faster the deeper you push
-    if (this.mouse.in && !this.drag && !this.pan && document.hasFocus()) { const W = innerWidth, H = innerHeight, x = this.mouse.cx ?? -1, y = this.mouse.cy ?? -1, B = 26;
+    // edge scrolling like the classics: push the mouse against any edge or corner. It also works while a selection box is being drawn
+    const box = this.drag && Math.hypot(this.drag.x1 - this.drag.x, this.drag.y1 - this.drag.y) > 10; let edge = false;
+    if (this.opts.held?.()) { const s = this.opts.edges(); if ((s.x || s.y) && !this.pan && (!this.drag || box)) { edge = true; this.push = Math.min(1, (this.push || 0.45) + dt * 2.5); mx += s.x * this.push; my += s.y * this.push; } else this.push = 0; }
+    else if (this.mouse.in && !this.still && !this.drag && !this.pan && document.hasFocus()) { const W = innerWidth, H = innerHeight, x = this.mouse.cx ?? -1, y = this.mouse.cy ?? -1, B = 26;
       const k = v => Math.min(1, (B - v) / B) * 0.7 + 0.3; if (x >= 0 && x < B) mx -= k(x); if (x > W - B) mx += k(W - x); if (y >= 0 && y < B) my -= k(y); if (y > H - B) my += k(H - y); }
+    if (box && (edge || this.drag.far)) { const d = this.drag; if (!d.far) d.far = r.toWorld(d.x, d.y); const p = r.toScreen(d.far.x, d.far.y); d.x = p.x; d.y = p.y; } // the first corner stays on the ground it was drawn from
     if (mx || my) { r.cam.x += mx * sp; r.cam.y += my * sp; r.clampCam(); }
     this.alertT -= dt; this.panelT -= dt; if (this.panelT <= 0 || this.dirty) { this.panel(); this.panelT = 0.25; this.dirty = 0; }
     this.mmT -= dt; if (this.mmT <= 0) { this.mmT = 0.2; r.minimap($('mini')); } this.top(); this.hints(dt); this.toastTick(dt); }

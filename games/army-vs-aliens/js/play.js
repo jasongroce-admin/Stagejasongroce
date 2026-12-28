@@ -3,6 +3,7 @@
 import { SIDES, BUILDINGS } from './data.js';
 import { LEVELS, loadLevel } from '../levels/index.js';
 import { open, started, finished, record, clock, choices } from './progress.js';
+import * as mouse from './grab.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
 const ask = new URLSearchParams(location.search), st = { side: ask.get('side') || 'army', level: (+ask.get('battle') || 1) - 1, L: null };
@@ -17,7 +18,7 @@ async function start(film = true) { const L = st.L; show('loading'); const bar =
   const diff = +(localStorage.getItem('ava.diff') ?? 1), g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + diff - 1)) }, seed: L.seed, diff });
   const r = new Renderer($('view'), g, $('ov')); await r.build(bar); show('hud'); r.resize(innerWidth, innerHeight);
   const hall = g.bldgs('p').find(b => b.d.hall); r.center(hall ? hall.x + hall.d.size / 2 : g.map.pBase.x, hall ? hall.y + hall.d.size / 2 + 2 : g.map.pBase.y);
-  const ui = new UI(g, r, { pause: () => pause(true) });
+  const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.held });
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
   onresize = () => r.resize(innerWidth, innerHeight); if (film) opening(L); requestAnimationFrame(loop); }
 // The opening cut scene: one story line per shot, over the real battlefield. Any key, click or the button skips it.
@@ -30,21 +31,26 @@ function leave() { if (!battle) return; battle.ui.destroy(); battle.r.free(); on
 function loop(now) { if (!battle) return; const b = battle; const dt = Math.min(0.05, (now - b.last) / 1000); b.last = now;
   if (b.r.film) { b.r.draw(dt, b.ui); if (!window.AVASHOT) requestAnimationFrame(loop); return; }
   if (!b.paused) { const steps = b.speed; for (let i = 0; i < steps; i++) b.g.step(dt); }
-  b.ui.update(dt); b.r.draw(b.paused ? 0 : dt, b.ui);
+  mouse.allowScroll(!b.paused && !b.ended); b.ui.still = b.paused; b.ui.update(dt); mouse.refresh(); b.r.draw(b.paused ? 0 : dt, b.ui);
   if (b.g.over && !b.ended) { b.ended = true; setTimeout(() => end(b.g.over), 1200); }
   if (!window.AVASHOT) requestAnimationFrame(loop); }
-function pause(on) { if (!battle) return; battle.paused = on; $('pause').classList.toggle('on', on); $('sndBtn').textContent = 'Sound: ' + (battle.ui.snd.on ? 'on' : 'off'); }
-function end(res) { const g = battle.g, L = st.L, before = record(st.side, st.level)?.time, win = res === 'win', last = st.level === LEVELS[st.side].length - 1, army = st.side === 'army'; leave(); finished(st.side, st.level, win, g.time, g.stats.p.lost);
+function pause(on, e) { if (!battle) return; if (on) mouse.release(); else mouse.hold(e); battle.paused = on; $('pause').classList.toggle('on', on); $('sndBtn').textContent = 'Sound: ' + (battle.ui.snd.on ? 'on' : 'off'); }
+function end(res) { const g = battle.g, L = st.L, before = record(st.side, st.level)?.time, win = res === 'win', last = st.level === LEVELS[st.side].length - 1, army = st.side === 'army'; mouse.release(); mouse.allowScroll(false); leave(); finished(st.side, st.level, win, g.time, g.stats.p.lost);
   show('end'); $('endTitle').textContent = win ? (last ? (army ? 'Victory. The planet is safe.' : 'The gold of Earth is yours.') : 'Victory') : 'Defeat';
   const time = L.goal === 'survive' ? '' : ` Time ${clock(g.time)}${before ? g.time < before ? ', your best yet' : `, best ${clock(before)}` : ''}.`;
   $('endText').textContent = win ? (last ? (army ? 'The Mothership crater is quiet. The general pins the medal on you himself: Captain, now. A true field promotion.' : 'The holds are full and the last fort is silent. Vael looks up. There are other worlds.') : `${L.name} is won. ${g.stats.p.killed} enemies destroyed, ${g.stats.p.lost} lost.`) + time : 'The enemy held. Try a different plan: more workers early, towers at choke points, and the right counter units.';
   $('endNext').style.display = win && !last ? '' : 'none'; $('endRetry').style.display = win ? 'none' : ''; }
 
-$('briefBack').onclick = $('quit').onclick = $('endMap').onclick = home; $('briefGo').onclick = () => { started(st.side, st.level); start(); }; $('endNext').onclick = () => go(st.level + 1); $('endRetry').onclick = () => go(st.level);
-$('resume').onclick = () => pause(false); $('menuBtn').onclick = () => pause(true);
+$('briefBack').onclick = $('quit').onclick = $('endMap').onclick = home; $('briefGo').onclick = e => { mouse.hold(e); started(st.side, st.level); start(); }; $('endNext').onclick = () => go(st.level + 1); $('endRetry').onclick = () => go(st.level);
+$('resume').onclick = e => pause(false, e);
+// Esc takes the mouse out of the game and does what Esc always does here. Leaving the window pauses the battle.
+mouse.onLost(focused => { if (!battle || battle.paused || battle.ended || battle.r.film) return; if (focused) battle.ui.key({ key: 'Escape' }, true); else pause(true); });
+$('hud').addEventListener('mousedown', e => { if (e.isTrusted && battle && !battle.paused && !battle.ended) mouse.hold(e); }, true);
+const holdText = () => { $('holdBtn').textContent = 'Keep mouse in game: ' + (mouse.wanted() ? 'on' : 'off'); }; holdText(); $('holdBtn').onclick = () => { mouse.setWanted(!mouse.wanted()); holdText(); };
+ $('menuBtn').onclick = () => pause(true);
 $('sndBtn').onclick = () => { const s = battle.ui.snd; s.on = !s.on; localStorage.setItem('ava.sound', s.on ? '1' : '0'); $('sndBtn').textContent = 'Sound: ' + (s.on ? 'on' : 'off'); };
 $('speed').onclick = () => { if (!battle) return; battle.speed = battle.speed === 1 ? 2 : 1; $('speed').textContent = battle.speed + 'x'; };
-$('fullBtn').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); };
+$('fullBtn').onclick = () => mouse.fullscreen();
 choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v));
 // browsers keep the last page in memory for the Back button. Let go of the graphics memory anyway, and begin again if the player does come back.
 addEventListener('pagehide', () => { const gl = $('view').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
