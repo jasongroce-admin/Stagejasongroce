@@ -87,7 +87,7 @@ export class Endless extends Command{
     if(q.road!==undefined){const back=p.x>140,x=clamp(back?p.x-64-q.road*9:p.x+44+q.road*9,-140,205),s=this.bank(x),c=this.cover(s,p.z+(q.road%2?18:-18),16,34),u=this.foe('truck',c[0],99,c[1],q.k);u.flee=true;u.exit=rand(-20,20);u.h=0;u.load=q.k==='blitz-ammo'?'ammo':'troops';u.seen=this.time+6;this.harden(u);return;}
     let a=q.a,x,z;for(let i=0;i<8;i++){x=this.bank(clamp(p.x+Math.cos(a)*q.d,-146,250));z=clamp(p.z+Math.sin(a)*q.d,this.zone[0]+8,this.zone[1]-8);if(Math.hypot(x-p.x,z-p.z)>Math.min(q.d,56)*.8)break;a+=.8;}
     if(q.men){this.squad?.(true,x,z,q.men);return;}
-    const c=['heli','drone','boss'].includes(q.t)?[x,z]:this.cover(x,z,20,q.wait?36:50);const u=this.foe(q.t,c[0],99,c[1]);u.h=Math.atan2(p.z-u.z,p.x-u.x);this.harden(u);if(q.wait)u.wait=q.wait;
+    const u=q.t==='heli'||q.wait?this.foe(q.t,...(c=>[c[0],99,c[1]])(q.wait?this.cover(x,z,20,36):[x,z])):this.arrive(q.t,q.a);u.h=Math.atan2(p.z-u.z,p.x-u.x);this.harden(u);if(q.wait)u.wait=q.wait;
     if(q.ace){u.ace=1;u.name+=' ace';u.hp*=1.7;u.max*=1.7;u.speed*=1.25;u.pay*=3;u.err=.5;u.seen=this.time+5;this.ui.toast(`${u.name} on the field. Its crew aims better and takes more hits. Go for the side.`);}}
   harden(u){u.hp*=this.hard;u.max*=this.hard;}
   // Keep attackers on your side of a river.

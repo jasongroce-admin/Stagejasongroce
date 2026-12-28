@@ -39,7 +39,7 @@ const scatter=(geo,n,S,seed)=>{const g=new THREE.InstancedBufferGeometry();for(c
 // Real blades around the camera. The graphics card places them: each clump keeps to its own spot on the ground and is
 // picked up from behind and set down ahead as you move, so nothing has to be sent over while you drive.
 export class Blades{
-  constructor(scene,field,low){this.low=low;const S=this.S=low?30:46,n=this.n=low?3000:9000,r=seeded(5),P=[],B=[],ix=[];
+  constructor(scene,field,low){this.low=low;const S=this.S=low?30:GFX.still?62:46,n=this.n=low?3000:GFX.still?13000:9000,r=seeded(5),P=[],B=[],ix=[];
     for(let k=0;k<5;k++){const a=k*2.4+r(),d=.05+r()*.2,x=Math.cos(a)*d,z=Math.sin(a)*d,h=.62+r()*.38,o=a+(r()-.5)*1.6,b=P.length/3;for(const[s,y]of[[-1,0],[1,0],[-.72,.45],[.72,.45],[0,1]]){P.push(x,y*h,z);B.push(s,y,o,.4+r()*.02+k*.12);}ix.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(new Float32Array(P.length).map((_,i)=>i%3===1?1:0),3));g.setAttribute('aB',new THREE.Float32BufferAttribute(B,4));g.setIndex(ix);
     const u=this.u={...field.u,uN:{value:NOISE},uC:{value:new THREE.Vector2()},uE:{value:new THREE.Vector2()},uS:{value:S},uT:{value:0},uW:{value:0},uHt:{value:.6},uC1:{value:new THREE.Color()},uC2:{value:new THREE.Color()},uFrost:{value:0},uSunD:{value:new THREE.Vector3(0,1,0)}};
@@ -48,7 +48,8 @@ export class Blades{
         vec2 P=aI.xy+floor((uC-aI.xy)/uS+.5)*uS;vec4 gm=grow(P);float far=length(P-uE)/(uS*.92);vec2 dc=abs(P-uC)/(uS*.5);
         float nn=texture2D(uN,P*.035).r,n2=texture2D(uN,P*.21+.4).g;
         float on=step(aI.z*.9+.08,gm.r)*step(aI.w*.75+.2,1.25-far)*step(max(dc.x,dc.y),.985);
-        float hh=on*uHt*(.42+.75*nn+.35*n2)*(.75+.5*aB.w)*(.6+.4*gm.r)*(1.-smoothstep(.75,1.,max(dc.x,dc.y)));
+        // Every clump gives out at its own distance, so the grass thins away and no edge moves over the ground
+        float cut=mix(.5,1.,fract(aI.z*37.+aI.w*11.));float hh=on*uHt*(.42+.75*nn+.35*n2)*(.75+.5*aB.w)*(.6+.4*gm.r)*(1.-${GFX.still?'smoothstep(cut-.38,cut,max(dc.x,dc.y))':'smoothstep(.75,1.,max(dc.x,dc.y))'});
         float ang=aI.w*40.+aB.z,ca=cos(ang),sa=sin(ang),y=aB.y,fl=gm.g*(.75+.25*aI.z);
         float gust=texture2D(uN,P*.011-vec2(uT*.035*sign(uW+.01),uT*.008)).r;
         float bend=(.22+.3*aB.w)*y*y;vec2 lean=vec2(ca,sa)*bend+vec2(1.,.25)*y*y*(uW*.1+(gust-.45)*(.5+abs(uW)*.4)+sin(uT*3.1+P.x*1.7+P.y+aB.w*9.)*.05);

@@ -2,7 +2,7 @@
 // 1 is on, 0 is off. To compare without editing, open the game with ?off=clouds,mist in the address.
 // What each one does, where it lives and why some were left out is written in GRAPHICS-LOG.md.
 import * as THREE from 'three';
-export const GFX={fire:1,fringe:1,clouds:1,cloudShade:1,soft:1,ao:1,mist:1,mirror:1,glow:1,ambient:1,ground:1,crowns:1,blur:1,grade:1,walls:1,rocks:1,trees:1,herd:1,far:1,fields:1,lean:1,men:1,steel:1,gables:1,copse:1,sheets:1,tufts:1};
+export const GFX={fire:1,fringe:1,clouds:1,cloudShade:1,soft:1,ao:1,mist:1,mirror:1,glow:1,ambient:1,ground:1,crowns:1,blur:1,grade:1,walls:1,rocks:1,trees:1,herd:1,far:1,fields:1,lean:1,men:1,steel:1,gables:1,copse:1,sheets:1,tufts:1,still:1,shutters:1};
 for(const k of(new URLSearchParams(location.search).get('off')||'').split(','))if(k==='all')for(const q in GFX)GFX[q]=0;else if(k in GFX)GFX[k]=0;
 const COARSE=matchMedia('(pointer:coarse)').matches;
 // Where the sun is as the camera sees it, and how strong its light and the sky's light are. Shared by everything that glows.
