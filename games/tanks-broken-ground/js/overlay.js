@@ -93,6 +93,8 @@ export function overlay3({g,h2,W,H,pt,label:text,cam,ter,top,lift,small,busy,min
   for(const r of g.raids||[])for(const q of r.planes)if(!q.dead){const[a,b]=to(q.x,q.z);h2.fillStyle=r.foe?RED:TEAL;h2.fillRect(a-3,b-1,6,2);h2.fillRect(a-1,b-3,2,6);}
   for(const c of g.cps||[])if(c.done&&Math.hypot(c.x-p.x,c.z-p.z)<100){const[a,b]=to(c.x,c.z);tick(a,b,4);}
   if(g.cp){const[a,b]=to(g.cp.x,g.cp.z);h2.fillStyle=GREEN;h2.strokeStyle=DARK;h2.lineWidth=2;h2.beginPath();h2.moveTo(a,b-6);h2.lineTo(a+6,b);h2.lineTo(a,b+6);h2.lineTo(a-6,b);h2.closePath();h2.stroke();h2.fill();}
+  // Engines you can hear but not see yet: an open ring that pulses, held at the edge while they are still beyond it
+  for(const u of g.units)if(u.foe&&!u.dead&&u.inb!==undefined&&!u.seen){const[a,b]=to(u.x,u.z);h2.globalAlpha=.65+.35*Math.sin(g.time*6);h2.strokeStyle=RED;h2.lineWidth=2;h2.beginPath();h2.arc(a,b,3.4,0,7);h2.stroke();h2.globalAlpha=1;}
   for(const u of g.marksFor()){const[a,b]=to(u.x,u.z);h2.fillStyle=u.pier?'#fff':RED;h2.beginPath();h2.arc(a,b,u.type==='boss'?6:u.goal||u.pier?4:3,0,7);h2.fill();if(u===c.lock){h2.strokeStyle='#fff';h2.lineWidth=1.5;h2.beginPath();h2.arc(a,b,6,0,7);h2.stroke();}}
   // Speed and cruise setting under the radar
   const v=(p.vx*Math.cos(p.h)+p.vz*Math.sin(p.h))*3.6;label(Math.abs(Math.round(v))+' km/h'+(v<-1?' R':c.cruise>0?' · C'+c.cruise:''),X,Y+R+17,14,'#fff',F);

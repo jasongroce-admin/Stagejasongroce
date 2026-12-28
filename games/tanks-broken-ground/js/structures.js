@@ -179,6 +179,7 @@ class Trim{
 }
 const NONE=[];
 // A building seen from far away: the same walls and roof, but joined into a few large faces.
+const PAINT=new THREE.Color();
 function farShape(s){const P=[],N=[],U=[],A=[],C=[],X=[],F=s.c,nx=s.nx,ny=s.ny,nz=s.nz,wear=s.wear||0,sd=s.seed,at=(x,y,z)=>{const i=s.idx(x,y,z);return i>=0&&F[i]&&!s.shape.has(i)?F[i]:0;};
   const quad=(p,n,uv,l,t)=>{const b=P.length/3;for(let k=0;k<4;k++){P.push(s.x+p[k][0],s.y+p[k][1],s.z+p[k][2]);N.push(...n);U.push(...uv[k]);A.push(l,p[k][1],wear,sd);C.push(...t);}X.push(b,b+1,b+2,b,b+2,b+3);};
   // Joins equal blocks on one face of a layer into rectangles. (u,v) runs over the layer.
@@ -197,6 +198,8 @@ function farShape(s){const P=[],N=[],U=[],A=[],C=[],X=[],F=s.c,nx=s.nx,ny=s.ny,n
       for(const d of[-1,1]){const X=d<0?-.13:nx+.13,b=[[X,H-.75,Z+e*.6],[X,H-.45,Z+e*.6],[X,H+h+.12,nz/2],[X,H+h-.2,nz/2]],k=[...b].reverse();quad(b,[d,0,0],b.map(v=>[v[2],v[1]]),L.PLASTER,W);quad(k,[d,0,0],k.map(v=>[v[2],v[1]]),L.PLASTER,W);}}
       const cx=nx-2.5,cy=H+Math.ceil(h)-.6,cz=Math.floor(h)-.5,r=.46,t=cy+2.5;for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const A=[cx+a*r-b*r,cy,cz+b*r+a*r],B=[cx+a*r+b*r,cy,cz+b*r-a*r],q=[A,B,[B[0],t,B[2]],[A[0],t,A[2]]];quad(q,[a,0,b],q.map(v=>[v[0]+v[2],v[1]]),L.BRICK,[.72,.6,.54]);}
       {const q=[[cx-r,t,cz+r],[cx+r,t,cz+r],[cx+r,t,cz-r],[cx-r,t,cz-r]];quad(q,[0,1,0],q.map(v=>[v[0],v[2]]),L.PLASTER,[.4,.36,.32]);}}}
+  // Doors, shutters, sills and drains, painted flat on the wall, so nothing seems to be added as you come closer.
+  if(GFX.shutters)for(const d of s.decor||[]){if(d.off||d.r)continue;const k=s.idx(...d.c);if(k<0||!F[k])continue;const[x,y,z]=d.p,[a,b,c]=d.s;let n=null,p;if(z>nz-.05||z<.05){if(a*b<.09)continue;const e=z<.05?-1:1,Z=z+e*c/2;n=[0,0,e];p=[[x-a/2,y-b/2,Z],[x+a/2,y-b/2,Z],[x+a/2,y+b/2,Z],[x-a/2,y+b/2,Z]];if(e<0)p=[p[1],p[0],p[3],p[2]];}else if(x>nx-.05||x<.05){if(c*b<.09)continue;const e=x<.05?-1:1,X=x+e*a/2;n=[e,0,0];p=[[X,y-b/2,z-c/2],[X,y-b/2,z+c/2],[X,y+b/2,z+c/2],[X,y+b/2,z-c/2]];if(e>0)p=[p[1],p[0],p[3],p[2]];}if(!n)continue;const q=PAINT.set(d.col);quad(p,n,p.map(v=>[n[0]?v[2]:v[0],v[1]]),L.PLASTER,[q.r/.48,q.g/.44,q.b/.37]);}
   if(!P.length){P.push(0,-99,0);N.push(0,1,0);U.push(0,0);A.push(0,0,0,0);C.push(0,0,0);X.push(0,0,0);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aFar',new THREE.Float32BufferAttribute(A,4));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(X);return g;}
 function farMaterial(T){const m=new THREE.MeshStandardMaterial({roughness:.92,metalness:0,vertexColors:true});m.defines={USE_UV:''};m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uSnowy:snowU,uWar:warU,uMud:mudU});s.vertexShader='attribute vec4 aFar;varying vec4 vF;varying vec2 vQ;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvF=aFar;vQ=uv;vUp=normal.y;');

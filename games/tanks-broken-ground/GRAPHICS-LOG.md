@@ -24,6 +24,15 @@ Every change from the graphics round of 28 December 2026, built from a list of t
 | `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
 | `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
 
+## Fifth round, 28 December 2026: steady picture
+
+| Switch | What changed | Where |
+|---|---|---|
+| `still` | Smooth no longer draws blade grass, so none grows in while driving. On High, grass thins out over a long distance instead of ending at a moving edge. The shadow grid moves in whole steps, so shadow edges hold still. | `js/main.js`, `js/ground.js`, `js/terrain.js`, `js/sky.js` |
+| `shutters` | Doors, shutters and sills are already painted on distant houses. | `js/structures.js` |
+
+No switch: Smooth is the default (`gfx` in `js/core.js`), Full is now called High, and shadows are redrawn for every picture (`sh:1` in `GRADES`, `js/main.js`). On Smooth they used to be redrawn for every third one, which made the shadow on the turret flicker.
+
 ## Fourth round, 28 December 2026: what still looked off in normal play
 
 | Switch | What changed | Where |

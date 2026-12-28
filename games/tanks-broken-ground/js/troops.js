@@ -23,8 +23,8 @@ export class Troops extends Battle{
   squad(foe,x,z,n=3,wait=false){const have=this.men.filter(m=>m.foe===foe&&!m.dead&&!m.medic&&!m.job).length,k=Math.min(n,this.capM[foe?'foe':'ally']-have),out=[];for(let i=0;i<k;i++){const[X,Z]=this.spot(clamp(x+rand(-3,3),-148,250),clamp(z+rand(-3,3),this.zone[0]+3,this.zone[1]-3));out.push(this.man(foe,X,Z,{st:wait?'hide':'go',slot:have+i}));}return out;}
   medics(){if(this.men.some(m=>m.medic&&!m.dead))return;const p=this.player,[x,z]=this.spot(p.x-13,p.z-4),a=this.man(false,x,z,{medic:1}),b=this.man(false,x-2.3,z,{medic:2});a.mate=b;b.mate=a;}
   lurk(c,i){super.lurk(c,i);if(!this.men)return;const q=this.cover(c.x+rand(-4,14),c.z,26,34);if(q)this.squad(true,q[0],q[1],2+(Math.random()*2|0)+(this.lv===undefined?0:0),true);}
-  spawnWave(l){super.spawnWave(l);if(this.waveI>0&&Math.random()<.5){const p=this.player,q=this.cover(clamp(p.x+rand(30,46),-140,245),p.z+rand(-20,20),20,30);if(q)this.squad(true,q[0],q[1],3);}}
-  surprise(x,z,n,msg){const r=super.surprise(x,z,n,msg);if(r&&Math.random()<.35){const q=this.cover(x,z,16,28);if(q)this.squad(true,q[0],q[1],2);}return r;}
+  spawnWave(l){super.spawnWave(l);if(this.waveI>0&&Math.random()<.5){const p=this.player,q=this.entry(this.way||'ahead',56,78);if(q)this.squad(true,q[0],q[1],3);}}
+  surprise(x,z,n,msg){const r=super.surprise(x,z,n,msg);if(r&&Math.random()<.35){const q=this.entry(Math.atan2(z-this.player.z,x-this.player.x),56,78);if(q)this.squad(true,q[0],q[1],2);}return r;}
   reach(c,quick){super.reach(c,quick);if(!quick&&this.state==='play'){const p=this.player,k=Math.cos(p.h),s=Math.sin(p.h);this.squad(false,p.x-k*22,p.z-s*22,5);this.medics();}}
   // ---- harm ----
   hurt(u,d,o,...a){if(!u.man)return super.hurt(u,d,o,...a);if(u.dead||u.st==='down'||this.state==='menu')return;if(u.medic)return this.dive(u);u.hp-=d;if(u.hp<=0)this.fall(u,o);}

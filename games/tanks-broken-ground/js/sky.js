@@ -47,8 +47,11 @@ uniform vec2 uOff;uniform sampler2D uN;uniform vec3 uZen,uHor,uGnd,uSunC,uSun,uC
     const disc=u.uDisc.value;u.uDisc.value=0;if(this.rt)this.rt.dispose();this.rt=this.pm.fromScene(this.envScene,.02,.1,100);u.uDisc.value=disc;
     this.scene.environment=this.rt.texture;this.scene.environmentIntensity=s.amb;
   }
-  follow(x,y,span,t,z=-6){this.mat.uniforms.uT.value=t;const q=Math.round(x/2)*2,s=this.sun;s.target.position.set(q,y,Math.round(z/2)*2);s.position.copy(this.dir).multiplyScalar(160).add(s.target.position);
-    const c=s.shadow.camera,w=Math.min(105,Math.max(48,Math.ceil(span/8)*8));if(c.right!==w){c.left=-w;c.right=w;c.top=w*.72;c.bottom=-w*.72;c.updateProjectionMatrix();}}
+  follow(x,y,span,t,z=-6){this.mat.uniforms.uT.value=t;const s=this.sun,c=s.shadow.camera,w=Math.min(105,Math.max(48,Math.ceil(span/8)*8)),T=s.target.position;
+    if(GFX.still){// The shadow picture moves in whole points of its own grid, so edges hold still while it follows the tank.
+      T.set(x,y,z);const X=this.sx??=new THREE.Vector3(),Y=this.sy??=new THREE.Vector3();X.set(0,1,0).cross(this.dir).normalize();Y.copy(this.dir).cross(X);const a=2*w/s.shadow.mapSize.x,b=a*.72,k=T.dot(X),l=T.dot(Y);T.addScaledVector(X,Math.round(k/a)*a-k).addScaledVector(Y,Math.round(l/b)*b-l);}
+    else T.set(Math.round(x/2)*2,y,Math.round(z/2)*2);s.position.copy(this.dir).multiplyScalar(160).add(T);
+    if(c.right!==w){c.left=-w;c.right=w;c.top=w*.72;c.bottom=-w*.72;c.updateProjectionMatrix();}}
 }
 export class Water{
   constructor(scene){
