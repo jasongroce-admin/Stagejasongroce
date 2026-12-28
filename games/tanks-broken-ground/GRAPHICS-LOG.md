@@ -24,6 +24,28 @@ Every change from the graphics round of 28 December 2026, built from a list of t
 | `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
 | `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
 
+## Fourth round, 28 December 2026: what still looked off in normal play
+
+| Switch | What changed | Where |
+|---|---|---|
+| `gables` | Houses and barns seen from a distance had stair-shaped ends. They now have smooth slopes, and houses also get eaves, edge boards and a chimney. Chimney brick is a duller red. | `js/structures.js` |
+| `copse` | Trees in the far distance have broad, broken crowns instead of a few round balls. | `js/vista.js` |
+| `sheets` | Metal walls on factories are made of overlapping sheets with bolts, seams and running rust. | `js/structures.js` |
+| `tufts` | Grass clumps beyond the blade grass match the ground, and shrink when seen from above, where they looked like dark stars. | `js/terrain.js` |
+
+Drawing time in a busy fight, measured in software, stayed level with the third round.
+
+## Third round, 28 December 2026: soldiers and vehicles up close
+
+| Switch | What changed | Where |
+|---|---|---|
+| `men` | Soldiers have modelled faces, uniforms with folds and pockets, proper boots, hands with fingers, and the gear of their own army. The crews in vehicles got the same faces and sleeves. Beyond about 26 m a lighter version is drawn. Each man's uniform differs a little in shade. | `js/squad.js` (new), `js/rig.js`, `js/people.js`, `js/troops.js` |
+| `steel` | Armor is smooth rolled steel with sprayed camouflage, scuffed edges, streaks on upright plates and mud thrown up from the tracks. Light from the ground keeps shaded sides from going black. | `js/vehicles.js`, `js/slim.js` |
+
+Also fixed, with no switch: dark stripes on sloped armor. The corner shading read depth between two pixels. The change is one line in `js/sky.js`, marked with a comment.
+
+Drawing time in a busy fight, measured in software, stayed level with the second round.
+
 ## Second round, 28 December 2026: rocks, trees and the distance
 
 | Switch | What it does | Where |

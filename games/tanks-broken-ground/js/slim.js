@@ -4,14 +4,17 @@
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {NOISE,BUMP} from './core.js';
+import {GFX,LIGHT} from './gfx.js';
+// Light thrown back up by the ground on to cloth, rubber and bare metal.
+const lift=s=>{if(!GFX.steel)return;Object.assign(s.uniforms,LIGHT);s.vertexShader='varying float vWy;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvWy=normalize(mat3(modelMatrix)*normal).y;');s.fragmentShader='varying float vWy;uniform vec3 uSk,uAm;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*(uAm*.26+uSk*vec3(.5,.42,.3)*(.5-.5*vWy)*.7);');};
 // Layer that only the shadow pass looks at.
 export const SHADE=1;
 const std=()=>new THREE.MeshStandardMaterial({vertexColors:true});
 // Bare metal, rubber, glass and skin differ only in colour, roughness and shine, so those ride along with each corner.
-const flat=std();flat.onBeforeCompile=s=>{s.vertexShader='attribute vec2 aRM;varying vec2 vRM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=aRM;');s.fragmentShader='varying vec2 vRM;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=vRM.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vRM.y;');};
+const flat=std();flat.onBeforeCompile=s=>{s.vertexShader='attribute vec2 aRM;varying vec2 vRM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRM=aRM;');s.fragmentShader='varying vec2 vRM;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>','float roughnessFactor=vRM.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vRM.y;');lift(s);};
 // Uniform cloth in any colour: the same weave as the single-colour kind in people.js.
 const cloth=std();cloth.roughness=.97;cloth.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.vertexShader='attribute vec3 aC2;varying vec3 vO,vC2;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vC2=aC2;');
-  s.fragmentShader='varying vec3 vO,vC2;uniform sampler2D uN;float cB;'+BUMP+'\n'+s.fragmentShader.replace('#include <color_fragment>','vec2 u=vec2(vO.x+vO.z,vO.y);vec4 f=texture2D(uN,u*vec2(1.6,1.3)),w=texture2D(uN,u*6.);cB=f.r*.016+f.b*.01+w.a*.002;diffuseColor.rgb=mix(vColor.rgb,vC2,smoothstep(.35,.65,f.g))*(.74+.36*f.r+.16*w.g);').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,cB,1.);');};
+  s.fragmentShader='varying vec3 vO,vC2;uniform sampler2D uN;float cB;'+BUMP+'\n'+s.fragmentShader.replace('#include <color_fragment>','vec2 u=vec2(vO.x+vO.z,vO.y);vec4 f=texture2D(uN,u*vec2(1.6,1.3)),w=texture2D(uN,u*6.);cB=f.r*.016+f.b*.01+w.a*.002;diffuseColor.rgb=mix(vColor.rgb,vC2,smoothstep(.35,.65,f.g))*(.74+.36*f.r+.16*w.g);').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,cB,1.);');lift(s);};
 // The same material for parts drawn many times over. Sharing one between both kinds makes the renderer set it up again
 // for every single part.
 const twin=new WeakMap();

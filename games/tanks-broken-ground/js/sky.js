@@ -103,7 +103,8 @@ export class Post{
     const vs='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';const M=(u,f)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:vs,fragmentShader:'varying vec2 v;'+f,depthTest:false,depthWrite:false});
     const Z='uniform sampler2D tD;uniform mat4 uPI,uP;vec3 vp(vec2 q){vec4 a=uPI*vec4(vec3(q,texture2D(tD,q).r)*2.-1.,1.);return a.xyz/a.w;}';
     // Ambient occlusion (red): how closed-in each point is. Contact shadow (green): a short walk towards the sun.
-    this.aoM=M({tD:{value:null},uPI:{value:new THREE.Matrix4()},uP:{value:new THREE.Matrix4()},uS:{value:new THREE.Vector3()},px:{value:new THREE.Vector2()},uN:{value:10}},Z+`uniform vec3 uS;uniform vec2 px;uniform float uN;
+    // Depth is read at the middle of its own pixels: reading between two of them drew stripes on sloped plates.
+    this.aoM=M({tD:{value:null},uPI:{value:new THREE.Matrix4()},uP:{value:new THREE.Matrix4()},uS:{value:new THREE.Vector3()},px:{value:new THREE.Vector2()},uN:{value:10}},`uniform sampler2D tD;uniform mat4 uPI,uP;uniform vec3 uS;uniform vec2 px;vec3 vp(vec2 q){q=(floor(q/px+.25)+.5)*px;vec4 a=uPI*vec4(vec3(q,texture2D(tD,q).r)*2.-1.,1.);return a.xyz/a.w;}uniform float uN;
       void main(){float d0=texture2D(tD,v).r;if(d0>=.99999){gl_FragColor=vec4(1.);return;}vec3 p=vp(v);float z=-p.z;if(z>150.){gl_FragColor=vec4(1.);return;}
       vec3 a=vp(v+vec2(px.x,0.))-p,b=p-vp(v-vec2(px.x,0.)),c=vp(v+vec2(0.,px.y))-p,d=p-vp(v-vec2(0.,px.y));vec3 n=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
       float ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),R=${GFX.ao?'clamp(1.15+z*.032,1.15,4.4)':'1.5'},rs=min(R*uP[1][1]*.5/z,.16),occ=0.;vec2 as=vec2(px.x/px.y,1.);
