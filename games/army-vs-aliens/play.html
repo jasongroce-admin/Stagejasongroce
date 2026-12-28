@@ -14,7 +14,7 @@
 <section class="screen on" id="loading"><h2 id="loadName">Preparing the battlefield</h2><div class="bar"><div id="loadBar"></div></div><p>Building the valley, both armies and every home.</p></section>
 <section class="screen" id="end"><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button id="endMap">Campaign</button><button id="endRetry" class="big">Try again</button><button id="endNext" class="big">Next battle</button></div></section>
 <section class="screen" id="hud">
-  <div id="top"><div id="topres"></div><div class="btns"><button id="fullBtn">Full screen</button><button id="speed">1x</button><button id="menuBtn">Menu</button></div></div>
+  <div id="top"><div id="topres"></div><div class="btns"><button id="nextWave" hidden>Send the wave now</button><button id="fullBtn">Full screen</button><button id="speed">1x</button><button id="menuBtn">Menu</button></div></div>
   <canvas id="view"></canvas><canvas id="ov"></canvas>
   <div id="hint"><span id="hintStep"></span><p id="hintText"></p><div><button id="hintGo">Show me</button><button id="hintHide">Hide (Tab)</button></div></div>
   <div id="steps"></div><div id="stage"></div>
@@ -24,6 +24,7 @@
     <div id="sel"><div id="selInfo"></div><div id="queue"></div><div id="cards"></div></div>
     <div id="cmds"></div>
   </div>
+  <div id="picks"></div>
   <div id="tip"></div>
   <div id="film"><p id="filmPlace"></p><p id="filmText"></p><button id="filmSkip">Skip</button></div>
   <div id="pause"><div class="paper"><h2>Paused</h2><button id="resume" class="big">Resume</button><button id="sndBtn">Sound: on</button><button id="holdBtn"></button><div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div><button id="quit">Leave battle</button>

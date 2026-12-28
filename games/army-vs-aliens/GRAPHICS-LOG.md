@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: survival mode
+
+The version before this is commit `a390cd1`.
+
+- **`js/survival.js`** (new): the 20 waves and the random bonuses. **`js/perks.js`** (new): the lasting upgrades and their prices in medals. **`levels/survival.js`** (new): the four valleys and what each side starts with.
+- What a bonus changes sits in `g.boon` in `js/game.js`. It only ever changes the player's side, and does nothing outside survival.
+- To take the mode out, remove the Survival button (`btnSurv`) from `index.html`.
+
 ## 2026-12-28: missions in stages
 
 The version before this is commit `90a8b60`.

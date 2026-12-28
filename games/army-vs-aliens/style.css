@@ -55,3 +55,10 @@ button.big{font-size:18px;font-weight:600;padding:11px 34px;background:#1f5fa8;b
 .paper .goal ol{margin:6px 0 14px;padding-left:22px;font-weight:400;color:#fff}.paper .goal li{margin:3px 0}
 .film #steps,.film #stage{visibility:hidden}
 @media(max-width:1180px){#steps{width:230px;font-size:13px}}
+
+/* survival */
+#picks{display:none;position:absolute;inset:0;z-index:4;background:rgba(6,10,14,.62);flex-direction:column;align-items:center;justify-content:center;text-align:center}#picks.on{display:flex}#picks h2{margin:0}#picks p{margin:4px 0 18px;color:#c4d0d8}.deck{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}.deck button{position:relative;width:216px;min-height:236px;margin:0;padding:20px 16px;background:var(--pane);display:flex;flex-direction:column;align-items:center;gap:8px}.deck button:hover,.deck button.hov{border-color:var(--gold);transform:translateY(-3px)}.deck b{font-size:18px}.deck small{color:#c4d0d8;font-size:14px;line-height:1.35}.deck em{font-style:normal;font-size:12px;color:var(--gold)}.deck img{width:92px;height:92px}.deck i{display:grid;place-items:center;width:92px;height:92px;color:var(--gold)}.deck i svg{width:62px;height:62px}.deck .hk{position:absolute;left:10px;top:8px;color:var(--gold);font-weight:650}
+#nextWave[hidden]{display:none}#nextWave{border-color:var(--gold)}
+#surv .lead{max-width:640px;color:#c4d0d8;margin:0}#surv h3{margin:4px 0 0}#medals{color:var(--gold);margin-left:10px}.duo{margin:14px}.duo .side::before{height:104px}.duo .side small{display:block;color:var(--gold)}
+#perks{display:grid;grid-template-columns:repeat(2,minmax(280px,380px));gap:8px;margin:12px}.perk{grid-template-columns:30px 1fr}.perk span{display:flex;flex-direction:column;gap:4px;justify-content:center}.perk u{display:block;width:16px;height:6px;border-radius:2px;background:rgba(255,255,255,.18)}.perk u.on{background:#7be08a}.perk[disabled]{opacity:.72}
+@media(max-width:820px){#perks{grid-template-columns:1fr}}
