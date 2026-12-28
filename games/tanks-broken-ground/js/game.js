@@ -193,7 +193,7 @@ export class Game{
   // Something meant to be stopped has reached our end of the road.
   slipped(u){if(u.x>9||u.dead)return false;this.past=(this.past||0)+1;u.dead=true;this.units=this.units.filter(q=>q!==u);u.v.dispose();this.sfx.alarm();this.ui.toast(`${u.name} got past you. ${Math.max(0,this.map.let-this.past)} more and the road is lost.`);return true;}
   // The charges under a bridge go off, one span after another.
-  blow(){const b=this.bridge;if(!b)return;for(let i=0;i<7;i++)setTimeout(()=>{const x=b.x+b.nx*(.15+i*.115),y=b.top-3;this.world.hostile=true;this.world.blast(x,y,b.z+b.nz/2,5,900,2);this.fx.explosion(x,y,b.z+b.nz/2,6);this.sfx.boom(x,6,0);this.shake=1;},i*170);}
+  blow(){const b=this.bridge;if(!b)return;for(let i=0;i<b.hp.length;i++)b.hp[i]=Math.min(b.hp[i],120);for(let i=0;i<7;i++)setTimeout(()=>{const x=b.x+b.nx*(.15+i*.115),y=b.top-3;this.world.hostile=true;this.world.blast(x,y,b.z+b.nz/2,5,900,2);this.fx.explosion(x,y,b.z+b.nz/2,6);this.sfx.boom(x,6,0);this.shake=1;},i*170);}
   objective(){const m=this.map,live=this.units.filter(u=>u.foe);if(this.endless)return['Endless, wave '+Math.max(1,this.waveI),null];if(m.goal==='bridge')return this.cut?['Clear your side: '+live.filter(u=>u.x<112||u.air).length+' left',1]:['Drop the bridge',1-this.bridge.health<.005?0:clamp((1-this.bridge.health)*4,0,.95)];if(m.goal==='launchers'){const n=live.filter(u=>u.goal).length;return[n?`Rocket batteries left: ${n}`:'Take the far slope',1-n/3];}
     const clock=s=>`${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
     if(this.holding){const h=this.guardK;return[`Hold ${clock(m.time-this.t+(this.heldAt||0))}, ${m.guard?.name||'radio post'} ${Math.round(h*100)}%`,h];}
