@@ -2,19 +2,23 @@
 // Each battle gets one welded shape, so the whole horizon costs a single order to draw. Also fills the field itself
 // with more homes and farms along its roads.
 import * as THREE from 'three';
-import {seeded,clamp} from './core.js';
+import {seeded,clamp,NOISE,noise2} from './core.js';
+import {GFX,LIGHT} from './gfx.js';
 import {B,L} from './structures.js';
 const C=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b];};
 const P={log:{w:[0x7d6750,0x6a5744,0x8c7862],r:[0x8a7a52,0x75683f]},brick:{w:[0x8a4a3a,0x7a4236,0xa07a62],r:[0x4a4a4e,0x6a3a2c]},plaster:{w:[0xd0c4aa,0xc2b496,0xb8ac98],r:[0x4c4c50,0x7a4434]},stone:{w:[0x9c968a,0x8a857a,0xb0a896],r:[0x46484c,0x55565a]},desert:{w:[0xd2b88c,0xc4a678,0xe0caa2],r:[0xb89c70]},ruin:{w:[0x7c7468,0x6c655a,0x8a7a6c],r:[0x4a4640]}};
 class Shape{
   constructor(){this.p=[];this.n=[];this.c=[];this.w=[];}
   // Four corners, anticlockwise from outside. win: metres of wall per window, 0 for none.
-  quad(a,b,c,d,col,win=0,u=0,v=0){const e=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],f=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(...n)||1;const q=[a,b,c,a,c,d],U=[[0,0],[u,0],[u,v],[0,0],[u,v],[0,v]];for(let i=0;i<6;i++){this.p.push(...q[i]);this.n.push(n[0]/l,n[1]/l,n[2]/l);this.c.push(...col);this.w.push(U[i][0],U[i][1],win);}}
+  quad(a,b,c,d,col,win=0,u=0,v=0,rag=0){const e=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],f=[d[0]-a[0],d[1]-a[1],d[2]-a[2]],n=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]],l=Math.hypot(...n)||1;const q=[a,b,c,a,c,d],U=[[0,0],[u,0],[u,v],[0,0],[u,v],[0,v]];for(let i=0;i<6;i++){this.p.push(...q[i]);this.n.push(n[0]/l,n[1]/l,n[2]/l);this.c.push(...col);this.w.push(U[i][0],U[i][1],win,rag);}}
+  // A tree seen from far off: a few leafy lumps, or a stack of ragged cones.
+  tree(x,y,z,k,col,pine,r){const D=C(0x3a2e24);this.drum(x,y-1,z,.32*k,3.6*k,D,.2*k,4);if(pine){for(let i=0;i<4;i++)this.lump(x,y+(1.6+i*2)*k,z,(2.5-i*.5)*k,3.2*k,col.map(v=>v*(.75+i*.12)),1);return;}const t0=r()*6.28;for(let i=0;i<6;i++){const a=t0+i*2.4,d=i?(1.2+r()*.9)*k:0;this.lump(x+Math.cos(a)*d,y+(i?2.9+i*.55+r()*.5:4.7)*k,z+Math.sin(a)*d,(i?1.15+r()*.5:2)*k,0,col.map(v=>v*(.5+i*.06+r()*.2)),0);}}
+  lump(x,y,z,R,h,col,cone){const M=7,N=cone?2:5,P=(i,j)=>{const a=i/M*6.2832,t=j/N;if(cone){const q=R*(1-t)*(1+(i%2?.12:-.12));return[x+Math.cos(a)*q,y+h*t,z+Math.sin(a)*q];}const b=t*Math.PI,q=R*(.86+.3*noise2((i%M)*1.7+x,j*1.3+z,5));return[x+Math.cos(a)*Math.sin(b)*q,y-Math.cos(b)*q*.85,z+Math.sin(a)*Math.sin(b)*q];};for(let j=0;j<N;j++)for(let i=0;i<M;i++){const q=[[i+1,j],[i,j],[i,j+1],[i+1,j],[i,j+1],[i+1,j+1]];for(const[I,J]of q){const p=P(I,J),n=cone?[p[0]-x,R*.5,p[2]-z]:[p[0]-x,p[1]-y+R*.25,p[2]-z],l=Math.hypot(...n)||1;this.p.push(...p);this.n.push(n[0]/l,n[1]/l,n[2]/l);this.c.push(...col);this.w.push(I,J,-2,0);}}}
   // A block turned by a about its middle. y is its foot.
-  box(x,y,z,w,h,d,a,col,win=0,top=1,cap=col){const c=Math.cos(a),s=Math.sin(a),k=(i,j,Y,t)=>{const X=i*w/2*t,Z=j*d/2*t;return[x+X*c-Z*s,Y,z+X*s+Z*c];},b=[[-1,-1],[1,-1],[1,1],[-1,1]],T=b.map(q=>k(...q,y+h,top)),O=b.map(q=>k(...q,y,1));for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(O[j],O[i],T[i],T[j],col,win,i%2?d:w,h);}if(top>.02)this.quad(T[3],T[2],T[1],T[0],cap);}
-  gable(x,y,z,w,h,d,a,roof,wall,o=.5){const c=Math.cos(a),s=Math.sin(a),k=(X,Y,Z)=>[x+X*c-Z*s,y+Y,z+X*s+Z*c],W=w/2+o*.4,D=d/2+o;this.quad(k(-W,-.3,D),k(W,-.3,D),k(W,h,0),k(-W,h,0),roof);this.quad(k(W,-.3,-D),k(-W,-.3,-D),k(-W,h,0),k(W,h,0),roof);for(const e of[-1,1]){const A=k(e*w/2,0,-d/2),B=k(e*w/2,0,d/2),T=k(e*w/2,h,0);e>0?this.quad(B,A,T,T,wall):this.quad(A,B,T,T,wall);}}
+  box(x,y,z,w,h,d,a,col,win=0,top=1,cap=col,rag=0){const c=Math.cos(a),s=Math.sin(a),k=(i,j,Y,t)=>{const X=i*w/2*t,Z=j*d/2*t;return[x+X*c-Z*s,Y,z+X*s+Z*c];},b=[[-1,-1],[1,-1],[1,1],[-1,1]],T=b.map(q=>k(...q,y+h,top)),O=b.map(q=>k(...q,y,1));for(let i=0;i<4;i++){const j=(i+1)%4;this.quad(O[j],O[i],T[i],T[j],col,win||(top<.2?-1:0),i%2?d:w,h,rag);}if(top>.02&&!rag)this.quad(T[3],T[2],T[1],T[0],cap);}
+  gable(x,y,z,w,h,d,a,roof,wall,o=.5){const c=Math.cos(a),s=Math.sin(a),k=(X,Y,Z)=>[x+X*c-Z*s,y+Y,z+X*s+Z*c],W=w/2+o*.4,D=d/2+o;this.quad(k(-W,-.3,D),k(W,-.3,D),k(W,h,0),k(-W,h,0),roof,-1,W*2,Math.hypot(D,h));this.quad(k(W,-.3,-D),k(-W,-.3,-D),k(-W,h,0),k(W,h,0),roof,-1,W*2,Math.hypot(D,h));for(const e of[-1,1]){const A=k(e*w/2,0,-d/2),B=k(e*w/2,0,d/2),T=k(e*w/2,h,0);e>0?this.quad(B,A,T,T,wall):this.quad(A,B,T,T,wall);}}
   drum(x,y,z,r,h,col,r2=r,n=8){for(let i=0;i<n;i++){const a=i/n*6.2832,b=(i+1)/n*6.2832,p=(t,R,Y)=>[x+Math.cos(t)*R,Y,z+Math.sin(t)*R];this.quad(p(b,r,y),p(a,r,y),p(a,r2,y+h),p(b,r2,y+h),col);if(r2>.05)this.quad([x,y+h,z],p(b,r2,y+h),p(a,r2,y+h),[x,y+h,z],col);}}
-  mesh(mat){const g=new THREE.BufferGeometry(),f=(k,a)=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,3));f('position',this.p);f('normal',this.n);f('color',this.c);f('aW',this.w);const m=new THREE.Mesh(g,mat);m.matrixAutoUpdate=false;return m;}
+  mesh(mat){const g=new THREE.BufferGeometry(),f=(k,a)=>g.setAttribute(k,new THREE.Float32BufferAttribute(a,3));f('position',this.p);f('normal',this.n);f('color',this.c);g.setAttribute('aW',new THREE.Float32BufferAttribute(this.w,4));const m=new THREE.Mesh(g,mat);m.matrixAutoUpdate=false;return m;}
 }
 // Things worth steering by. (s: shape, x,y,z: foot, k: size, a: turn, r: random)
 const MARK={
@@ -45,24 +49,50 @@ nijmegen:{hills:10,near:[70,'brick'],towns:[[-60,190,90,120,'brick',2],[-60,-175
 troisponts:{hills:75,near:[44,'stone'],towns:[[-190,40,50,44,'stone',2],[320,60,50,40,'stone',2],[60,170,50,26,'stone',2]],marks:[['viaduct',30,-150,1.1,.25],['church',-195,30,1.3,.4],['church',322,50,1.2,1],['castle',100,175,1.3,.3]],smoke:[[330,-80]]},
 bastogne:{hills:22,near:[46,'stone'],towns:[[340,20,70,130,'stone',2],[-60,-190,50,34,'stone',2],[60,200,50,34,'stone',2]],marks:[['twin',335,0,2,.3],['church',360,60,1.7,1.2],['tank',310,-50,1.2,0],['church',-62,-185,1.1,.6],['church',60,195,1.2,2]],smoke:[[350,-60],[370,90],[-160,200]]},
 cologne:{hills:0,near:[150,'ruin'],towns:[[-60,190,130,150,'ruin',4],[-60,-190,130,150,'ruin',4],[-250,0,70,100,'ruin',4],[470,40,60,90,'ruin',4],[470,-150,60,60,'ruin',4]],marks:[['steel',318,-64,1,0],['twin',60,-165,2,.4],['twin',-40,160,2,.2],['church',150,165,2.1,.6],['twin',-160,-160,1.7,1],['works',480,130,1.5,1.4],['stack',-220,120,1.4,0],['stack',460,-60,1.6,0]],smoke:[[480,-40],[120,240],[-120,-250]]},
-remagen:{hills:95,near:[54,'plaster'],towns:[[30,160,50,50,'plaster',2],[20,-165,60,44,'plaster',2],[290,-140,50,44,'plaster',2]],marks:[['twin',-60,-160,1.7,.4],['church',30,150,1.4,.2],['castle',290,120,1.7,.4],['church',285,-150,1.3,1]],smoke:[[260,-200],[330,40]]},
+remagen:{hills:GFX.far?62:95,near:[54,'plaster'],towns:[[30,160,50,50,'plaster',2],[20,-165,60,44,'plaster',2],[290,-140,50,44,'plaster',2]],marks:[['twin',-60,-160,1.7,.4],['church',30,150,1.4,.2],['castle',290,120,1.7,.4],['church',285,-150,1.3,1]],smoke:[[260,-200],[330,40]]},
 zossen:{hills:12,near:[46,'brick'],towns:[[-180,150,50,60,'brick',2],[340,-20,60,50,'plaster',2],[60,-190,50,30,'plaster',2]],marks:[['church',-190,140,1.5,.3],['mast',90,-160,1.6,0],['mast',130,-168,1.6,0],['tank',310,60,1.4,0],['works',350,-120,1.3,.4],['stack',-140,-150,1.2,0]],smoke:[[400,-60],[420,60],[300,-240]]}};
 export const smokeOf=m=>PLAN[m.id]?.smoke||[];
 export const hillsOf=m=>PLAN[m.id]?.hills||0;
 let mat;
-function material(){if(mat)return mat;mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,flatShading:false});
-  // Windows are painted on by the shader, and the haze is thinned so that landmarks still stand out against the sky.
-  mat.onBeforeCompile=s=>{s.vertexShader='attribute vec3 aW;varying vec3 vW;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=aW;');
-    s.fragmentShader='varying vec3 vW;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(vW.z>0.){vec2 q=vec2(vW.x/vW.z,(vW.y-3.6)/3.),f=abs(fract(q)-.5),w=fwidth(q);float a=smoothstep(.2+w.x,.2-w.x,f.x)*smoothstep(.26+w.y,.26-w.y,f.y)*step(0.,q.y);diffuseColor.rgb*=1.-.72*a*clamp(1.4-max(w.x,w.y)*1.6,.25,1.);}')
+function material(){if(mat)return mat;mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,flatShading:false,side:GFX.far?THREE.DoubleSide:THREE.FrontSide});
+  // Everything on a far wall is painted by the shader: windows, courses, stains and tiles. The haze is thinned so that
+  // landmarks still stand out against the sky. aW: metres along and up, then the kind (metres of wall per window, 0 plain,
+  // -1 roof, -2 leaves), then the height of a wall whose top has fallen in.
+  mat.onBeforeCompile=s=>{Object.assign(s.uniforms,LIGHT);s.uniforms.uN={value:NOISE};s.vertexShader='attribute vec4 aW;varying vec4 vW;varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvW=aW;vP=position;');
+    s.fragmentShader='varying vec4 vW;varying vec3 vP;uniform sampler2D uN;uniform vec3 uSv,uSk,uAm;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n'+(GFX.far?`
+      {float id=fract(dot(vColor,vec3(91.7,47.3,131.9))),px=length(fwidth(vP));vec3 c0=diffuseColor.rgb;
+      if(vW.z>.5){
+        if(vW.w>0.){float h=vW.w*(.38+.95*texture2D(uN,vec2(floor(vW.x/.8)*.023+id*3.,id)).r);if(vW.y>max(h,3.2))discard;}
+        vec4 n=texture2D(uN,vW.xy*.07+id*7.),st=texture2D(uN,vec2(vW.x*.23+id,vW.y*.02));
+        vec3 c=c0*(.62+.5*n.g+.26*n.b);
+        float rows=abs(fract(vW.y/.34)-.5),jo=abs(fract(vW.x/.7+floor(vW.y/.34)*.5)-.5);c*=1.-.22*max(smoothstep(.4,.48,rows),smoothstep(.44,.49,jo))*clamp(1.3-px*5.,0.,1.);
+        c*=1.-.35*smoothstep(.5,.78,st.r);c=mix(c,c*vec3(.55,.57,.46),smoothstep(4.2,2.,vW.y+n.r*1.5));
+        vec2 q=vec2(vW.x/vW.z,(vW.y-3.6)/3.),f=fract(q)-.5,g=abs(f),w=fwidth(q)*.7;vec2 ce=floor(q);float hh=fract(sin(dot(ce+id*31.,vec2(12.98,78.2)))*437.5),up=step(0.,q.y),s0=.55/vW.z;
+        float in0=smoothstep(s0+w.x,s0-w.x,g.x)*smoothstep(.27+w.y,.27-w.y,g.y)*up,fr=smoothstep(s0+.05+w.x,s0+.05-w.x,g.x)*smoothstep(.325+w.y,.325-w.y,g.y)*up;
+        c=mix(c,c0*1.35+.03,fr*.75);
+        vec3 gl=mix(vec3(.018,.02,.022),uAm*.55,smoothstep(-.25,.3,f.y)*.55*step(.3,hh));float bar=max(smoothstep(.02+w.x,.02-w.x,g.x)*.8,smoothstep(.018+w.y,.018-w.y,abs(f.y-.08))*.8)*step(vW.w,0.)*step(.2,hh)*clamp(1.2-px*6.,0.,1.);gl=mix(gl,c0*1.1,bar);if(hh>.86&&vW.w<=0.)gl=c0*vec3(.5,.46,.4);
+        c=mix(c,gl,in0);
+        // The shade under the eaves and below each sill
+        c*=1.-.3*smoothstep(.34,.3,g.x)*smoothstep(-.33,-.36,f.y)*smoothstep(-.46,-.36,f.y)*up;
+        if(!gl_FrontFacing)c*=.4;diffuseColor.rgb=c;}
+      else if(vW.z<-1.5){float n=texture2D(uN,vP.xy*.19+vP.z*.13).g,m=texture2D(uN,vP.zy*.43+vP.x*.11).r;float ed=abs(dot(normalize(vNormal),normalize(vViewPosition)));float m2=texture2D(uN,vP.xy*.9+vP.z*.7).a;if(ed<.62&&n*.4+m*.4+m2*.35>.36+ed*.85)discard;diffuseColor.rgb=c0*(.12+.7*n+.4*m+.5*m2);}
+      else if(vW.z<-.5){float ro=floor(vW.y/.36),co=floor(vW.x/.5+ro*.5),hh=fract(sin(dot(vec2(co,ro+id*17.),vec2(12.98,78.2)))*437.5),fd=clamp(1.25-px*4.,0.,1.),sn=smoothstep(.55,.65,dot(c0,vec3(.33)));vec4 n=texture2D(uN,vW.xy*.09+id*5.);
+        vec3 c=c0*(.66+.55*n.g)*(1.+(hh-.5)*.4*fd)*(1.-.4*smoothstep(.75,1.,fract(vW.y/.36))*fd);c=mix(c,vec3(.13,.14,.07)*(.6+n.r),smoothstep(.6,.8,n.b*.6+n.r*.4)*.45);diffuseColor.rgb=mix(c,c0*(.88+.16*n.g),sn);}
+      else{vec4 n=mix(texture2D(uN,vP.xy*vec2(.09,.05)),texture2D(uN,vP.zy*vec2(.09,.05)),.5);diffuseColor.rgb=c0*(.55+.55*n.g+.35*n.r);}}`
+      :'if(vW.z>0.){vec2 q=vec2(vW.x/vW.z,(vW.y-3.6)/3.),f=abs(fract(q)-.5),w=fwidth(q);float a=smoothstep(.2+w.x,.2-w.x,f.x)*smoothstep(.26+w.y,.26-w.y,f.y)*step(0.,q.y);diffuseColor.rgb*=1.-.72*a*clamp(1.4-max(w.x,w.y)*1.6,.25,1.);}'))
      .replace('#include <fog_fragment>','#ifdef USE_FOG\nfloat fd=vFogDepth*.62;gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-fogDensity*fogDensity*fd*fd));\n#endif');};
   return mat;}
 // Build the horizon of a battle. at(x,z) is the height of the land out there.
 export function horizon(m,at){const V=PLAN[m.id];if(!V)return null;const s=new Shape(),r=seeded(m.seed+401),wet=(x,z)=>m.clear?.(x,z)||m.water&&at(x,z)<m.water.y+1,white=C(0xd6dee6),taken=[];
-  const home=(x,z,st,floors,a)=>{if(wet(x,z)||taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]))return;const p=P[st],w=C(p.w[r()*p.w.length|0]).map(v=>v*(.85+r()*.3)),f=m.snow?white:C(p.r[r()*p.r.length|0]),W=8+r()*6,D=6.5+r()*2,y=Math.min(at(x,z),at(x+4,z),at(x-4,z))-2,h=2+(st==='ruin'?(1+r()*floors)*3:(floors>1&&r()<.6?6.2:3.4));taken.push([x,z,9]);
-    s.box(x,y,z,W,h,D,a,w,2.8);if(st==='desert')return;if(st==='ruin'){if(r()<.7){const c=Math.cos(a),q=Math.sin(a),t=(r()-.5)*W*.5;s.box(x+c*t,y+h,z+q*t,W*.4,1.5+r()*4,D*.96,a,w,2.8,.8);return;}}s.gable(x,y+h,z,W,2.6+r()*1.4,D,a,f,w);if(r()<.6)s.box(x+Math.cos(a)*W*.3,y+h+1,z+Math.sin(a)*W*.3,.9,3.2,.9,a,C(0x5a3a30));};
+  const home=(x,z,st,floors,a)=>{if(wet(x,z)||taken.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]))return;const p=P[st],tone=GFX.far?.78+r()*.4:0,w=C(p.w[r()*p.w.length|0]).map(v=>v*(tone?tone+r()*.05:.85+r()*.3)),f=m.snow?white:C(p.r[r()*p.r.length|0]),W=8+r()*6,D=6.5+r()*2,y=Math.min(at(x,z),at(x+4,z),at(x-4,z))-2,h=2+(st==='ruin'?(1+r()*floors)*3:(floors>1&&r()<.6?6.2:3.4));taken.push([x,z,9]);
+    const fell=GFX.far&&st==='ruin'&&r()<.75;s.box(x,y,z,W,h+(fell?2:0),D,a,w,2.8,1,w,fell?h+2:0);if(fell||st==='desert')return;if(st==='ruin'){if(r()<.7){const c=Math.cos(a),q=Math.sin(a),t=(r()-.5)*W*.5;s.box(x+c*t,y+h,z+q*t,W*.4,1.5+r()*4,D*.96,a,w,2.8,.8);return;}}s.gable(x,y+h,z,W,2.6+r()*1.4,D,a,f,w);if(r()<.6)s.box(x+Math.cos(a)*W*.3,y+h+1,z+Math.sin(a)*W*.3,.9,3.2,.9,a,C(0x5a3a30));};
   for(const[k,x,z,q,a]of V.marks){const y=k==='ship'?m.water.y:Math.min(at(x,z),at(x+8,z),at(x,z+8),at(x-8,z),at(x,z-8))-1;taken.push([x,z,k==='works'?46*q:16*q]);MARK[k](s,x,y,z,q,a,r,P[V.near[1]]);}
   for(const[x,z,R,n,st,f]of V.towns){const a0=r()*1.2;for(let i=0;i<n;i++){const g=Math.sqrt(r())*R*1.25,t=r()*6.283,X=x+Math.cos(t)*g,Z=z+Math.sin(t)*g*.8;if(Math.abs(Z)<113&&X>-162&&X<256)continue;home(X,Z,st,f,a0+(r()<.5?0:1.5708)+(r()-.5)*.12);}}
   {const[n,st]=V.near;for(let i=0;i<n;i++){let x,z;if(r()<.78){x=-190+r()*470;z=(r()<.5?-1:1)*(113+r()*r()*95);}else{x=r()<.4?-168-r()*90:260+r()*80;z=-150+r()*300;}home(x,z,st,st==='ruin'?3:2,(r()<.5?0:1.5708)+(r()-.5)*.3);}}
+  // Trees among the houses, in rows along the lanes and in copses out on the land
+  if(GFX.far&&m.flora.t1&&m.flora.tree!=='palm'){const q=seeded(m.seed+733),pine=m.flora.tree==='pine',a=C(m.flora.t1),b=C(m.flora.t2),one=(x,z,k)=>{if(Math.abs(z)<158&&x>-215&&x<305||wet(x,z)||taken.some(t=>Math.hypot(t[0]-x,t[1]-z)<t[2]*.7))return;const u=q();s.tree(x,at(x,z),z,k*(.8+q()*.5),a.map((v,i)=>v+(b[i]-v)*u),pine,q);};
+    for(const[x,z,R,n]of V.towns)for(let i=0;i<n*.5;i++){const g=Math.sqrt(q())*R*1.4,t=q()*6.283;one(x+Math.cos(t)*g,z+Math.sin(t)*g*.85,1.1);}
+    for(let i=0;i<26;i++){const x=-260+q()*640,z=(q()<.5?-1:1)*(130+q()*230),row=q()<.55,t=q()*3.14,n=row?6+q()*7|0:4+q()*6|0;for(let j=0;j<n;j++)row?one(x+Math.cos(t)*j*8,z+Math.sin(t)*j*8,1.1):one(x+(q()-.5)*26,z+(q()-.5)*26,1.25);}}
   // Where you set out from: a few tents, stores and a flagpole just behind the start line
   {const[X,Z]=m.start||[22,5],c=C(m.snow?0xb8bcb8:0x6c6a4a),x0=Math.min(-146,X-26);if(X<-90)for(const[a,b,k]of[[0,-15,1],[-9,-5,1],[1,16,1.2],[-10,9,1],[-18,-14,1.1]]){const x=x0+a,z=Z+b,y=at(x,z)-.2;s.gable(x,y+.3,z,6*k,2.7*k,4.4*k,.12*a,c,c.map(v=>v*.7),.1);if(k>1)for(let i=0;i<5;i++)s.box(x+4+(i%3)*1.3,at(x+4,z+5)-.1+(i>2?1:0),z+5,1.1,1,1.1,i,C(0x5c5236));}
     if(X<-90){const y=at(x0+2,Z);s.drum(x0+2,y-1,Z,.09,11,C(0x8a867a),.06,6);const f=C(m.me.mark==='red'?0xa02418:m.me.kind==='churchill'?0x26386a:0x8c2c2c);s.quad([x0+2,y+7.4,Z],[x0+5.4,y+7.1,Z+.6],[x0+5.4,y+9.5,Z+.6],[x0+2,y+9.8,Z],f);s.quad([x0+5.4,y+7.1,Z+.6],[x0+2,y+7.4,Z],[x0+2,y+9.8,Z],[x0+5.4,y+9.5,Z+.6],f);}}

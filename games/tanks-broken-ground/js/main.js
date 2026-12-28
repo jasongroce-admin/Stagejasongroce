@@ -221,7 +221,7 @@ let last=0,run=true,shade=0,pace=.0166,owed=0;
 function tick(real){keyDrive(real);tips(real);game.frame(real);if(toastT>0&&(toastT-=real)<=0)$('toast').classList.remove('on');}
 const LOOKDIR=new THREE.Vector3();
 // Where detail matters most: under the camera on the ground, or further along its view when it looks down from high up.
-function eyeOf(){const p=cam.position,d=cam.getWorldDirection(LOOKDIR),h=p.y-game.ter.at(p.x,p.z),l=Math.hypot(d.x,d.z)||1,t=h>18&&d.y<-.05?Math.min(260,h/-d.y):0;game.eye={x:p.x+d.x*t,z:p.z+d.z*t,dx:t?0:d.x/l,dz:t?0:d.z/l};flora.view=cam.matrixWorldInverse;flora.near(game.eye,p.y);}
+function eyeOf(){const p=cam.position,d=cam.getWorldDirection(LOOKDIR),h=p.y-game.ter.at(p.x,p.z),l=Math.hypot(d.x,d.z)||1,t=h>18&&d.y<-.05?Math.min(260,h/-d.y):0;game.eye={x:p.x+d.x*t,z:p.z+d.z*t,dx:t?0:d.x/l,dz:t?0:d.z/l,f:cam.fov};flora.view=cam.matrixWorldInverse;flora.near(game.eye,p.y);}
 const MOOD={haze:0,ex:1},u0=post.out.uniforms;
 // Everything in the air that depends on the battle: mist, cloud shadows, the mirror in the water and the blur of speed.
 const camWas=new THREE.Vector3(),camMv=new THREE.Vector3();

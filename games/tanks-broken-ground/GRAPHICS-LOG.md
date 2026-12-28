@@ -24,6 +24,19 @@ Every change from the graphics round of 28 December 2026, built from a list of t
 | `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
 | `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
 
+## Second round, 28 December 2026: rocks, trees and the distance
+
+| Switch | What it does | Where |
+| --- | --- | --- |
+| `rocks` | Boulders with flat broken faces, soil at the foot, worn tops, snow on winter maps, and broken pieces around the big ones. | `wild.js`, `terrain.js` |
+| `trees` | Fuller pines, leaf trees and bare trees, each a little different, with real twigs, bark and dark inner crowns. | `wild.js`, `terrain.js` |
+| `far` | Distant towns have window frames, brick courses, tiled roofs, stains and broken ruins. Trees stand among them. Hills are rounder and fade to blue, except at Kasserine, which keeps its sharp peaks. | `vista.js`, `terrain.js` |
+| `fields` | Fields, plough lines and hedges beyond the battlefield, on the farmland maps. | `terrain.js` |
+| `herd` | Speed: rocks and trees are drawn only near you or ahead of you, with a lighter shape far off. | `wild.js` |
+| `lean` | Speed: the ground skips rock and fine detail where it can't be seen, and is drawn after the buildings. | `terrain.js` |
+
+To take only this round back, set these six to 0. A small fix without a switch: in a small window on a computer, the first-battle help text no longer covers the shells (`style.css`).
+
 ## Already in the game, so nothing was added
 - 2, normal maps: ground, walls and vehicles already had bumps from noise.
 - 9, dust, snow and dirt from tracks: already there. More would hide the fight.
