@@ -1,0 +1,31 @@
+# Graphics and sound log
+
+What changed, where, and how to undo it. Newest first.
+
+## 2026-12-28: twelve graphics techniques, opening cut scenes, new battle sounds
+
+The version before all of this is commit `a4a00e7`. To put the whole game back:
+
+    git checkout a4a00e7 -- games/army-vs-aliens && git rm -q --ignore-unmatch games/army-vs-aliens/tbg/light.js games/army-vs-aliens/js/sounds.js games/army-vs-aliens/vendor/zzfx.js games/army-vs-aliens/vendor/zzfx-LICENSE.txt
+
+To undo one part, use the switch in the last column.
+
+| Technique | Where | What it does now | Turn it off |
+|---|---|---|---|
+| Procedural noise | `tbg/terrain.js` ground, `barkMat` | Meadow broken up at every size, worn patches, small flowers; noisy bark | Put back the `vec3 g=mix(uG1,...` line from `a4a00e7` |
+| Normal maps | `tbg/terrain.js` `barkMat` | The bark noise is also a bump. The ground already had bumps | Remove the bump from `barkMat` |
+| Roughness | `tbg/terrain.js` ground | Packed ruts and clay shine, grass does not | Restore the ground roughness line |
+| Ambient occlusion | `tbg/sky.js` (`uRe`, `uFar`), `js/render.js` | Reach grows with camera distance, so it shows from the game view | Set `uRe` to its old fixed value |
+| Sky light | `tbg/sky.js` | Was already in the engine; only the sun was retuned | `js/looks.js` sun values |
+| Soft shadows | `tbg/light.js`, `tbg/sky.js` `shadow.radius` | Crisp at the foot, softer further away; drifting cloud shadows | Remove the `ShaderChunk` patch in `light.js`; take `clouds` out of `js/looks.js` |
+| Planar reflection | `tbg/sky.js` `Water.mirror`, `js/render.js` `mirrored` | River mirrors banks and bridges. Half size, every 2nd frame, High graphics only | Return early from `mirrored` |
+| Subsurface scattering | `tbg/light.js` `softlit` | Light wraps and glows through leaves and alien skin | Make `softlit` return the material unchanged |
+| Particles | `tbg/fx.js` | Was already in the engine; not changed | |
+| Volumetric light | `tbg/sky.js` (`uVs`, `post.vol`) | Thin sunlit mist, set per battle | `mist: 0` in `js/looks.js` |
+| Motion blur | not used | It smears a strategy view and makes units hard to read | |
+| Color grade | `tbg/sky.js` (`film`, `lo`, `hi`), `js/looks.js` | Cool shadows, warm highlights, greens pulled back | `film` to 0 in `js/render.js` |
+
+Other changes:
+
+- **Opening cut scenes**: `intro`, `filmAim` and `endFilm` in `js/render.js`, `opening` in `js/main.js`, `#film` in `index.html` and `style.css`. Off switch: change `film = true` to `film = false` in `start` in `js/main.js`.
+- **Battle sounds**: recipes in `js/sounds.js`, built with ZzFX 1.4.0 (`vendor/zzfx.js`, MIT, unmodified). Off switch: remove the `this.bank()` call in `js/ui.js`; the old simple sounds then play.
