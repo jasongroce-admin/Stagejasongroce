@@ -96,6 +96,10 @@ export const BUILDINGS = {
   boathouse: { side: 'army', name: 'Boathouse', role: 'Builds landing boats. Must stand beside the river', size: 3, hp: 500, armor: 2, cost: { b: 140, c: 20 }, build: 32, trains: ['boat'], sight: 6, key: 'E', lvl: 2, shore: true },
   launch: { side: 'army', name: 'Launch Site', role: 'A reusable rocket. Research Orbital Strike here', size: 3, hp: 700, armor: 3, cost: { b: 300, c: 300 }, build: 70, research: ['orbital'], sight: 6, key: 'R', lvl: 3 },
   sandbags: { side: 'army', name: 'Sandbag Wall', role: 'Blocks the path', size: 1, hp: 260, armor: 4, cost: { b: 15 }, build: 6, wall: true, sight: 1, key: 'L' },
+  // ---------- places in the valley that either side can take ----------
+  station: { side: 'n', name: 'Fuel Station', role: 'Whoever holds it gets a steady trickle of fuel or gold. Stand troops beside it to take it', size: 3, hp: 900, armor: 2, cost: {}, build: 1, sight: 6, site: true, pays: 0.9 },
+  clinic: { side: 'n', name: 'Valley Clinic', role: 'Heals the troops of whoever holds it. Stand troops beside it to take it', size: 3, hp: 900, armor: 2, cost: {}, build: 1, sight: 6, site: true, cures: 5, aid: 5 },
+  radio: { side: 'n', name: 'Radio Mast', role: 'Lets whoever holds it see far across the valley. Stand troops beside it to take it', size: 2, hp: 800, armor: 2, cost: {}, build: 1, sight: 19, site: true },
   // ---------- Aliens ----------
   ark: { side: 'aliens', name: 'Landing Ark', role: 'Makes gold moles. Takes every resource. Upgrade it to unlock more', size: 4, hp: 1600, armor: 4, cost: { b: 400 }, build: 90, drop: ['a', 'b', 'c'], pop: 12, trains: ['mole'], sight: 9, key: 'C', hall: true },
   habitat: { side: 'aliens', name: 'Habitat', role: 'Room for 10 more troops', size: 2, hp: 300, armor: 1, cost: { b: 60 }, build: 18, pop: 10, sight: 4, key: 'H' },
@@ -127,6 +131,13 @@ export const RANKS = { need: [2, 5, 10], dmg: 0.12, hp: 0.12, army: ['Corporal',
 export const rankName = u => u.rank ? (RANKS[u.type] || RANKS[u.d.side])[u.rank - 1] : '';
 // Which weapons can reach something in the air. Claws, tank shells, falling shots and exploding cows can't. Flak reaches nothing else.
 export const reaches = (w, e) => { const up = e.air && !e.landed; return w.air ? !!up : !up || !(w.kind === 'melee' || w.kind === 'shell' || w.arc || w.boom); };
+// Mines: seconds to dig one in and before it is live, how close workers and scouts must come to notice one, and how many a side may have.
+export const MINE = { cost: { b: 10, c: 15 }, dig: 1.6, arm: 1.5, notice: 3.6, max: 24, w: { kind: 'shell', dmg: 150, r: 1.5, vsBig: 1.5 }, name: { army: 'Land Mine', aliens: 'Puffer Mine' } };
+// Wrecks: the share of a machine's price a worker gets back, the seconds it takes, and how long the wreck lies there.
+export const SALVAGE = { share: 0.35, time: 3, lie: 110 };
+// Captures: seconds for troops to take an empty place, seconds for a worker to take an enemy building, and how weak that building must be.
+export const CAPTURE = { site: 9, reach: 2.2, time: 8, weak: 0.5 };
+export const SITES = ['station', 'radio', 'clinic'];
 export const REFUND = 1 / 3; // share of the price that comes back when a building is recycled
 
 export const BUILD_MENU = {

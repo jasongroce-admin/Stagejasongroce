@@ -1,12 +1,13 @@
 // Game simulation: units, buildings, resources, orders, combat, research and the enemy AI.
 // No drawing here, so it also runs in Node for tests.
-import { UNITS, BUILDINGS, TECH, NODES, SIDES, POWERS, PADS, PORTAL, gap, REFUND, RANKS, reaches } from './data.js';
+import { UNITS, BUILDINGS, TECH, NODES, SIDES, POWERS, PADS, PORTAL, SALVAGE, gap, REFUND, RANKS, reaches } from './data.js';
 import { Map, T, rng } from './map.js';
+import { tricks, job, isJob, wreck, salvage, capture, captureWhy, flip, placeSites, aiTricks } from './tricks.js';
 import { hunt, hunting, charges, wooded, armed } from './hunt.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const cx = e => e.cls === 'bldg' ? e.x + e.d.size / 2 : e.cls === 'node' ? e.x + e.size / 2 : e.x, cy = e => e.cls === 'bldg' ? e.y + e.d.size / 2 : e.cls === 'node' ? e.y + e.size / 2 : e.y;
-const edgeDist = (u, e) => { if (e.cls !== 'bldg' && e.cls !== 'node') return dist(u, e); const s = e.cls === 'bldg' ? e.d.size : e.size; const dx = Math.max(e.x - u.x, 0, u.x - (e.x + s)), dy = Math.max(e.y - u.y, 0, u.y - (e.y + s)); return Math.hypot(dx, dy); };
+export const edgeDist = (u, e) => { if (e.cls !== 'bldg' && e.cls !== 'node') return dist(u, e); const s = e.cls === 'bldg' ? e.d.size : e.size; const dx = Math.max(e.x - u.x, 0, u.x - (e.x + s)), dy = Math.max(e.y - u.y, 0, u.y - (e.y + s)); return Math.hypot(dx, dy); };
 
 // how much ground each unit takes up, as a radius in tiles
 const ROOM = { tank: 0.95, howitzer: 0.9, jeep: 0.7, bike: 0.5, transport: 0.85, boat: 1, manta: 1, armadillo: 0.9, skiff: 0.75, recon: 0.8, owl: 0.7, tortoise: 1.05, quillback: 0.8, stealth: 1.2, bat: 1.1, gunship: 1.1, lancebill: 1, octopus: 0.85, giant: 1.0, hound: 0.6, cow: 0.5, slothcat: 0.4, mole: 0.4, chameleon: 0.45, eel: 0.5 }, room = u => ROOM[u.type] || (u.big ? 0.7 : 0.34);
@@ -25,11 +26,11 @@ export class Game {
     const L = cfg.level; this.L = L; this.map = new Map(L.size, cfg.seed ?? 7, { river: L.river !== false });
     this.res = { p: { ...L.start.res }, e: { a: 300, b: 400, c: 150, ...(L.enemyRes || {}) } };
     this.tech = { p: new Set(), e: new Set() }; this.level = { p: 1, e: 1 }; this.powerCd = { p: 0, e: 0 }; this.rallyCd = 0; this.sel = []; this.groups = {}; this.formation = { p: 'box', e: 'box' };
-    this.byId = new globalThis.Map(); this.live = []; this.proj = []; this.fx = []; this.portals = []; this.charges = []; this.waiting = []; this.stats = { p: { killed: 0, lost: 0, built: 0 }, e: { killed: 0, lost: 0, built: 0 } };
+    this.byId = new globalThis.Map(); this.live = []; this.proj = []; this.fx = []; this.portals = []; this.charges = []; this.mines = []; this.waiting = []; this.stats = { p: { killed: 0, lost: 0, built: 0 }, e: { killed: 0, lost: 0, built: 0 } };
     const M = this.map;
     for (const t of M.trees) this.addNode('tree', t.x, t.y, 1, { look: t.kind, v: t.v });
     for (const s of M.spots) this.addNode(s.kind, s.x, s.y, 2);
-    this.setupSide('p', M.pBase, L.start); this.setupSide('e', M.eBase, L.enemyStart);
+    this.setupSide('p', M.pBase, L.start); this.setupSide('e', M.eBase, L.enemyStart); placeSites(this, rng((cfg.seed ?? 7) * 31 + 5));
     if (L.enemyLvl) this.level.e = L.enemyLvl; this.level.p = L.startLvl || 1;
     this.ai = new AI(this, 'e'); this.visT = 0; this.updateVision();
   }
@@ -66,7 +67,7 @@ export class Game {
     if (d.shore) { let wet = false; for (let j = -2; j < s + 2 && !wet; j++) for (let i = -2; i < s + 2; i++) if (this.map.float(x + i, y + j)) { wet = true; break; } if (!wet) return 'Must stand beside the river'; }
     return null; }
   // Take a building down for part of its price. A site no one has started on is paid back in full. Returns what stands in the way, or null.
-  recycle(b) { if (!this.alive(b) || b.cls !== 'bldg') return 'Nothing to recycle'; if (b.d.hall && !this.bldgs(b.side).some(o => o !== b && o.d.hall && o.built >= 1)) return `This is your only ${b.d.name}. Build another one first`;
+  recycle(b) { if (!this.alive(b) || b.cls !== 'bldg') return 'Nothing to recycle'; if (b.d.site) return 'This place belongs to the valley'; if (b.d.hall && !this.bldgs(b.side).some(o => o !== b && o.d.hall && o.built >= 1)) return `This is your only ${b.d.name}. Build another one first`;
     const back = this.refund(b); this.pay(b.side, back, -1); while (b.queue.length) this.cancel(b, 0); if (b.inside.length) this.eject(b);
     b.gone = true; this.map.mark(b.x, b.y, b.d.size, 0, -1); this.sel = this.sel.filter(s => s !== b); this.fx.push({ k: 'salvage', x: cx(b), y: cy(b), t: 0, T: 0.6, ent: b }); this.hooks.sound?.('place', b); return null; }
   refund(b) { const k = b.built <= 0 ? 1 : REFUND, c = {}; for (const q in b.d.cost) c[q] = Math.floor(b.d.cost[q] * k); return c; }
@@ -91,6 +92,10 @@ export class Game {
     if (target && target.cls === 'bldg' && target.side === units[0].side && PADS[target.type]) { for (const u of units.filter(u => u.air)) this.home(u, target); units = units.filter(u => !u.air); if (!units.length) return; }
     if (cmd === 'move' && pt) { for (const u of units.filter(u => u.d.scout)) { if (queue && u.order?.t === 'scout') u.order.pts.push({ x: pt.x, y: pt.y }); else this.scout(u, [{ x: pt.x, y: pt.y }]); } if (units.some(u => u.d.scout)) this.hooks.mark?.(pt.x, pt.y, 'move'); units = units.filter(u => !u.d.scout); if (!units.length) return; }
     if (cmd === 'stop' || cmd === 'hold') { for (const u of units) { u.order = cmd === 'hold' ? { t: 'hold' } : null; u.path = []; u.seek = null; u.target = null; } return; }
+    // workers strip wrecks and take weakened enemy buildings; anyone on foot can take an empty place by standing beside it
+    if (target && target.scrap && target.dead) { const ws = units.filter(u => u.d.worker); for (const u of ws) salvage(this, u, target); units = units.filter(u => !u.d.worker); if (!units.length) return; pt = pt || { x: target.x, y: target.y }; target = null; }
+    if (target && target.cls === 'bldg' && target.side === 'n') { pt = { x: cx(target), y: target.y + target.d.size + 0.8 }; target = null; }
+    if (target && target.cls === 'bldg' && target.side !== units[0].side && !target.d.site) { const ws = units.filter(u => u.d.worker); if (ws.length) { const no = captureWhy(target); if (no && ws.length === units.length) { this.hooks.toast?.(units[0].side, no); return; } if (!no) for (const u of ws) capture(this, u, target); units = units.filter(u => !u.d.worker); if (!units.length) { this.hooks.mark?.(cx(target), cy(target), 'attack'); return; } } }
     if (target) {
       if (target.cls === 'node' || (target.cls === 'bldg' && target.side === units[0].side && target.d.farm && target.built >= 1)) { const ws = units.filter(u => u.d.worker); for (const u of ws) this.gather(u, target); units = units.filter(u => !u.d.worker); if (!units.length) return; if (target.cls === 'node') { pt = pt || { x: cx(target), y: cy(target) }; target = null; } }
       if (target && target.cls === 'bldg' && target.side === units[0].side) {
@@ -189,8 +194,8 @@ export class Game {
     if (e.side === 'p' && src && src.side === 'e') this.hooks.attacked?.(e);
     if (e.cls === 'unit' && e.side !== 'n' && src && !e.target && !e.order && this.alive(src) && e.d.w && reaches(e.d.w, src)) { e.target = src; }
     if (e.hp <= 0) this.kill(e, src); }
-  kill(e, src) { if (e.dead || e.gone) return; if (e.cls === 'bldg') { e.gone = true; this.map.mark(e.x, e.y, e.d.size, 0, -1); if (e.inside.length) this.eject(e); this.fx.push({ k: 'boom', x: cx(e), y: cy(e), t: 0, T: 1.2, big: e.d.size, ent: e }); this.hooks.sound?.('collapse', e); }
-    else { e.dead = true; e.deadT = 0; e.path = []; e.order = null; if (e.inside0) { const b = e.inside0; b.inside = b.inside.filter(x => x !== e); } if (e.inside?.length) this.disembark(e, null, 0.4); this.hooks.sound?.(e.big ? 'boomBig' : 'die', e); if (e.d.w?.boom && !e.blown) this.blow(e, 0.5); else if (e.big && e.type !== 'giant') this.fx.push({ k: 'boom', x: e.x, y: e.y, t: 0, T: 0.8, big: 1, ent: e }); }
+  kill(e, src) { if (e.dead || e.gone) return; if (e.d.site) { flip(this, e, 'n'); e.hp = e.max * 0.6; return; } if (e.cls === 'bldg') { e.gone = true; this.map.mark(e.x, e.y, e.d.size, 0, -1); if (e.inside.length) this.eject(e); this.fx.push({ k: 'boom', x: cx(e), y: cy(e), t: 0, T: 1.2, big: e.d.size, ent: e }); this.hooks.sound?.('collapse', e); }
+    else { e.dead = true; e.deadT = 0; wreck(this, e); e.path = []; e.order = null; if (e.inside0) { const b = e.inside0; b.inside = b.inside.filter(x => x !== e); } if (e.inside?.length) this.disembark(e, null, 0.4); this.hooks.sound?.(e.big ? 'boomBig' : 'die', e); if (e.d.w?.boom && !e.blown) this.blow(e, 0.5); else if (e.big && e.type !== 'giant') this.fx.push({ k: 'boom', x: e.x, y: e.y, t: 0, T: 0.8, big: 1, ent: e }); }
     this.stats[e.side === 'p' ? 'p' : 'e'].lost++; if (src) this.stats[src.side]?.killed !== undefined && this.stats[src.side].killed++;
     if (this.sel.includes(e)) this.sel = this.sel.filter(s => s !== e); }
   // everything hostile to `src` within r of a spot, nearest hit hardest
@@ -201,14 +206,14 @@ export class Game {
   topple(u) { u.down = true; for (const k of [1.2, 2.4]) { const x = u.x + Math.cos(u.rot) * k, y = u.y + Math.sin(u.rot) * k; for (const e of this.live) if (this.alive(e) && e.cls !== 'node' && !e.air && !e.inside0 && edgeDist({ x, y }, e) < 0.9) this.damage(e, 60, { kind: 'melee' }, null); this.fell(x, y, 1, 200); } this.fx.push({ k: 'thud', x: u.x + Math.cos(u.rot) * 1.5, y: u.y + Math.sin(u.rot) * 1.5, t: 0, T: 0.6 }); this.hooks.sound?.('collapse', u); }
   // ---------- main loop ----------
   step(dt) { if (this.over) return; this.time += dt; this.plans(); this.powerCd.p = Math.max(0, this.powerCd.p - dt); this.powerCd.e = Math.max(0, this.powerCd.e - dt); this.rallyCd = Math.max(0, this.rallyCd - dt);
-    for (const e of this.live.slice()) { if (e.gone) continue; if (e.cls === 'unit') { if (e.dead) { e.deadT += dt; if (e.type === 'giant' && !e.down && e.deadT > 2.3) this.topple(e); if (e.deadT > 20) e.gone = true; continue; } this.unit(e, dt); } else if (e.cls === 'bldg') this.bldg(e, dt); }
-    this.projectiles(dt); this.effects(dt); charges(this, dt); this.stepPortals(dt); this.separate(dt);
+    for (const e of this.live.slice()) { if (e.gone) continue; if (e.cls === 'unit') { if (e.dead) { e.deadT += dt; if (e.type === 'giant' && !e.down && e.deadT > 2.3) this.topple(e); if (e.scrap && e.deadT > 10) { e.deadT = 10; if ((e.lie += dt) > SALVAGE.lie) e.scrap = null; } if (e.deadT > 20) e.gone = true; continue; } this.unit(e, dt); } else if (e.cls === 'bldg') this.bldg(e, dt); }
+    this.projectiles(dt); this.effects(dt); charges(this, dt); tricks(this, dt); this.stepPortals(dt); this.separate(dt);
     this.visT -= dt; if (this.visT <= 0) { this.visT = 0.25; this.updateVision(); }
     this.ai.step(dt); this.checkEnd();
     this.sweep = (this.sweep || 0) - dt; if (this.sweep <= 0) { this.sweep = 1; const out = e => { if (e.gone) this.byId.delete(e.id); return !e.gone; }; if (this.live.some(e => e.gone)) { this.live = this.live.filter(e => !e.gone); this.ents = this.ents.filter(out); } } }
   updateVision() { const M = this.map; for (const s of ['p', 'e']) { M.vis[s].fill(0); } for (const e of this.live) { if (e.gone || e.dead || e.side === 'n' || e.inside0) continue; const sight = e.cls === 'bldg' ? (e.built >= 1 ? e.d.sight : 2) : e.d.sight; M.reveal(e.side, cx(e), cy(e), sight + (e.cls === 'bldg' ? e.d.size / 2 : 0), 1); } }
   checkEnd() { const L = this.L, t = this.time;
-    const anyB = s => this.live.some(e => e.cls === 'bldg' && e.side === s && !e.gone && !e.d.wall), anyU = s => this.units(s).length > 0;
+    const anyB = s => this.live.some(e => e.cls === 'bldg' && e.side === s && !e.gone && !e.d.wall && !e.d.site), anyU = s => this.units(s).length > 0;
     if (!anyB('p') && !this.units('p').some(u => u.d.worker)) { this.over = 'lose'; return; } if (this.hero && this.hero.dead && L.heroMust) { this.over = 'lose'; return; }
     if (L.goal === 'destroy' && !anyB('e')) this.over = 'win';
     else if (L.goal === 'kill' && !this.live.some(e => e.cls === 'bldg' && e.side === 'e' && e.type === L.target && !e.gone)) this.over = 'win';
@@ -219,6 +224,7 @@ export class Game {
     if (u.inside0) { if (u.inside0.cls === 'unit') { u.x = u.inside0.x; u.y = u.inside0.y; } else this.garrisonFire(u, dt); return; }
     if (u.d.heal) this.heal(u, dt);
     const o = u.order; if (u.air && o && (o.t === 'land' || o.t === 'scout')) { this.fly(u, o, dt); return; } if (o) u.idle = 0;
+    if (isJob(o)) { job(this, u, o, dt); return; }
     if (o?.t === 'hunt') { hunting(this, u, o, dt); return; }
     // look for a fight when idle, holding, or attack-moving; workers and scouts don't start fights
     if (u.d.w && !u.d.worker && (!o || o.t === 'amove' || o.t === 'hold') && (!this.alive(u.target) || u.target.side === u.side) && (u.look = (u.look ?? Math.random() * 0.25) - dt) <= 0) { u.look = 0.2 + Math.random() * 0.1; u.target = u.landed ? null : this.acquire(u, o?.t === 'hold' ? u.d.w.range : u.d.sight); }
@@ -358,6 +364,7 @@ class AI {
     for (const u of army) if (u.d.portal && !(u.pcd > 0) && (!u.order || u.order.t === 'amove' || u.order.t === 'attack')) { const t = g.bldgs('p').filter(b => !b.d.wall).map(b => [dist({ x: cx(b), y: cy(b) }, u), b]).filter(q => q[0] > 7 && q[0] < 15).sort((a, b) => b[0] - a[0])[0]; const pals = army.filter(q => q !== u && !q.air && dist(q, u) < 8); if (t && pals.length >= 3) { const p = g.map.spread(cx(t[1]) + 2, cy(t[1]) + 2.5, 1)[0]; if (p) g.openPortal(u, p.x, p.y, pals); } }
     // the lone hunter goes for the edges of the player's camp
     for (const u of g.units(s)) if (u.d.hunter && !u.order && !u.inside0) { const t = g.units('p').filter(q => q.d.worker), q = t[(this.r() * t.length) | 0] || g.bldgs('p')[0]; if (q) g.hunt([u], { x: cx(q), y: cy(q) }); }
+    aiTricks(g, this, army, ws, hall, diff);
     this.ferry(army, diff);
     // attack waves
     this.waveT -= 1.5; if (this.waveT <= 0) { this.wave++; this.waveT = [200, 150, 115, 90][diff] * (g.L.goal === 'survive' ? 0.65 : 1); const idle = army.filter(u => !u.order || u.order.t === 'hold').sort((a, b) => a.d.pop - b.d.pop); if (this.ready?.length) { let n = 8; for (let i = idle.length - 1; i >= 0 && n; i--) if (g.rides(idle[i])) { idle.splice(i, 1); n--; } } const size = Math.min(idle.length, 3 + (this.wave + (g.L.wave || 0)) * (1 + diff));

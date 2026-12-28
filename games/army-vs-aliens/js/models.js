@@ -10,6 +10,7 @@ import * as N from './arks.js';
 import * as D from './buildings.js';
 import * as C from './carriers.js';
 import * as R from './airwar.js';
+import * as Y from './sites.js';
 import { MUT } from './hide.js';
 import { strangler } from './strangler.js';
 import { UNITS } from './data.js';
@@ -31,11 +32,13 @@ const BEAST = { mole: [M.mole, 0.95], slothcat: [M.slothcat, 0.85], toad: [M.toa
 BEAST.strangler = [(S, ph, at) => strangler(!!(MUT.on && MUT.collar))(S, ph, at), 0.9];
 const SKIFF = 0.72;
 const CAMP = { ark: [N.ark, 0.98], habitat: [N.habitat, 1], vats: [N.vats, 1], smelter: [N.smelter, 1], genelab: [N.geneLab, 1], works: [N.beastWorks, 0.98], splicer: [N.splicer, 1], mast: [N.mast, 1], archer: [R.archer, 0.95], burrow: [N.burrow, 0.98], aviary: [N.aviary, 0.98], caller: [N.caller, 0.98], tidepool: [C.tidepool, 1], fence: [N.fence, 1] };
-const team = side => { A.setTeam(side); B.teamPaint(side); D.teamPaint(side); C.teamPaint(side); R.teamPaint(side); TEAMC.v = side === 'p' ? 0x2a5cb0 : 0xa82a1e; };
+const SITE = { station: [Y.station, 1], radio: [Y.radio, 1], clinic: [Y.clinic, 1], landmine: [Y.landmine, 1.1], puffer: [Y.puffer, 1.1] };
+const team = side => { if (side === 'n') { D.teamPaint('n'); return; } A.setTeam(side); B.teamPaint(side); D.teamPaint(side); C.teamPaint(side); R.teamPaint(side); TEAMC.v = side === 'p' ? 0x2a5cb0 : 0xa82a1e; };
 const done = new Map();
 // A model ready for the battlefield. Kept for the next battle, because the shapes do not change.
 export function model(key, side) { const id = side + ':' + key; if (done.has(id)) return done.get(id); team(side); let m; DET.k = 0.62;
   if (MEN[key]) m = troop({ ...MEN[key], side }, MAN); else if (RIDE[key]) { const [f, s] = RIDE[key]; m = rigid(f(), s); } else if (BASE[key]) { const [f, s] = BASE[key]; m = rigid(f(BASE_PAINT()), s); m.fine = 0.3; }
+  else if (SITE[key]) { const [f, s] = SITE[key]; m = rigid(f(), s); m.fine = 0.2; }
   else if (key === 'skiff') m = rigid(C.skiff(M.SUIT[side]), SKIFF);
   else if (BEAST[key]) { const [f, s] = BEAST[key]; DET.k = 0.5; m = creature(f, M.SUIT[side], s); } else if (CAMP[key]) { const [f, s] = CAMP[key]; DET.k = 0.7; m = rigid(f(M.SUIT[side]), s); m.fine = 0.3; }
   else if (key === 'oil') { m = rigid(A.pump(A.white), 0.74); m.fine = 0.3; } else if (key.startsWith('gold')) m = rigid(goldRock(+key.slice(4) || 1), 1);
@@ -62,5 +65,5 @@ const HERO = { hip: [0, 0.82, 0], lean: 0.1, nod: -0.02, twist: -0.1, feet: [[-0
 // ---------- full-detail figures for the unit pictures ----------
 export function figure(key, side, v = '') { if (v) return dresser(side, v, 1)(() => figure(key, side))(); team(side); DET.k = 1; const g = new THREE.Group();
   if (MEN[key]) { const o = MEN[key]; if (key === 'hunter') return posedMan(MUT.on && MUT.belts ? { ...o, gun: 'belt' } : o, HERO, true); return posedMan(o, o.gun === 'tube' ? { ...POSES.kneel(0), hip: [0, 0.84, 0], feet: [[-0.2, 0.075, 0.13], [0.2, 0.075, -0.1]], aim: 0.02 } : { ...POSES.stand(0.6), look: 0.12 }, true); }
-  const t = RIDE[key] || BASE[key]; if (t) { const v = t[0](RIDE[key] ? undefined : BASE_PAINT()); return v.g || v; } if (key === 'skiff') return C.skiff(M.SUIT[side]).g; if (BEAST[key]) return BEAST[key][0](M.SUIT[side], 0.7, 0.15); if (CAMP[key]) { const v = CAMP[key][0](M.SUIT[side]); return v.g || v; } return g; }
+  const t = RIDE[key] || BASE[key]; if (t) { const v = t[0](RIDE[key] ? undefined : BASE_PAINT()); return v.g || v; } if (SITE[key]) { const v = SITE[key][0](); return v.g || v; } if (key === 'skiff') return C.skiff(M.SUIT[side]).g; if (BEAST[key]) return BEAST[key][0](M.SUIT[side], 0.7, 0.15); if (CAMP[key]) { const v = CAMP[key][0](M.SUIT[side]); return v.g || v; } return g; }
 export const isMan = k => !!MEN[k];

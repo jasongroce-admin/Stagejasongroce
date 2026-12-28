@@ -7,10 +7,11 @@ import { both } from '../tbg/fleet.js';
 import { seeded } from '../tbg/core.js';
 import { Bld, PAINTS, slab, oct, rect, rail, conc, dark, white, haz, warm, red, blue } from './army.js';
 const PI = Math.PI, H = PI / 2, sin = Math.sin, cos = Math.cos, list = (n, f) => Array.from({ length: n }, (_, i) => f(i));
-let team = PAINTS.p; export const teamPaint = s => { team = PAINTS[s]; };
+let team = PAINTS.p; export const teamPaint = s => { team = PAINTS[s] || nobody; };
 // Plain colours cost nothing extra to draw; the painted kinds (camouflage, concrete, wood, cloth) carry wear and dirt.
 const flat = (color, roughness = 0.8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 const zinc = flat(0x8d9494, 0.5, 0.55), tin = flat(0x6c7270, 0.6, 0.4), rust = flat(0x6b3b22, 0.9, 0.1), trim = flat(0x2c332c, 0.7), pale = flat(0xb9b39d, 0.85), roofG = flat(0x3f4c42, 0.62, 0.25), roofR = flat(0x5c3428, 0.7, 0.2), tan = flat(0x9a8660, 0.75, 0.1), sea = flat(0x2f4a55, 0.7, 0.15), olive = flat(0x4b5237, 0.75, 0.1), soil = flat(0x38291c, 1), soil2 = flat(0x4a3726, 1), leaf = flat(0x4d7a2b, 0.9), leaf2 = flat(0x86983a, 0.9), film = flat(0xc3d3cb, 0.22, 0.05), solar = flat(0x0b1935, 0.16, 0.5), inside = flat(0x17191a, 0.95), tar = flat(0x35363a, 0.95), skid = flat(0x1f2022, 0.98), paper = flat(0xd9d4c0, 0.9), grass = flat(0x55682f, 1), earth = flat(0x5b4932, 1), crossR = flat(0xb03022, 0.8), brass = flat(0x9a7a3a, 0.4, 0.7), rope = flat(0x9d8f6c, 0.95);
+const nobody = flat(0xb9b6a8, 0.9);
 const brick = paint(0x7d5544, 0x6a4537, 0.5, 0x4d4034, 0.92), plank = paint(0x7b6a4c, 0x66563b, 0.5, 0x4a3b2c, 0.9), tent1 = paint(0x74714f, 0x64623f, 0.4, 0x5a4c36, 0.97), net = paint(0x4c5230, 0x6e6840, 0.8, 0x4a3f2c, 0.98);
 
 class Kit extends Bld {
@@ -175,4 +176,4 @@ export function launch(p) { const b = new Kit(); b.add(conc, slab(oct(4.35, 0.5)
 export function barrier() { const b = new Kit(), r = seeded(3); for (const s of [1, -1]) { b.add(canvas, box(1.44, 1.15, 1.35, s * 0.74, 0.55, 0, 0, s * 0.02)); b.add(earth, ball(0.7, s * 0.74, 1.08, 0, 1, 0.22, 0.95, 10)); for (const e of [1, -1]) b.add(zinc, ...list(6, i => box(0.018, 1.2, 0.018, s * 0.74 - 0.62 + i * 0.25, 0.58, e * 0.7)), ...list(5, i => box(1.46, 0.018, 0.018, s * 0.74, 0.1 + i * 0.25, e * 0.7))); b.add(grass, ...list(5, () => strip(new THREE.ConeGeometry(0.04, 0.3, 3)).translate(s * 0.74 + (r() - 0.5) * 1.2, 0.12, (r() > 0.5 ? 1 : -1) * (0.74 + r() * 0.08)))); } b.add(canvas, ...bags(-1.45, 0.35, 1.45, 0.35, 2, 1.12), ...bags(-1.45, -0.35, 1.45, -0.35, 1, 1.12)); return b.done(); }
 
 // parts the aliens' base shares: captured drums, crates and lamps look the same on both sides
-export { Kit, yard, bags, dish, drum, crate, pallet, lampPost, tyres, ladder, steps, aircon, flat, zinc, tin, rust, trim, inside, earth, soil2, rope };
+export { win, door, gable, gableEnd, wall, sheet, mast, flag, fence, vent, steps as stairs, brick, plank, pale, roofR, roofG, tar, paper, grass, crossR, list, pallet as stack, Kit, yard, bags, dish, drum, crate, pallet, lampPost, tyres, ladder, steps, aircon, flat, zinc, tin, rust, trim, inside, earth, soil2, rope };

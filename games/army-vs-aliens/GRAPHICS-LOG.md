@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: mines, wrecks and captures
+
+The version before this is commit `20c9c6c`.
+
+- **`js/tricks.js`** (new): the rules for mines, salvage and captures, and how the computer uses them (`aiTricks`). Numbers are `MINE`, `SALVAGE`, `CAPTURE` and `SITES` in `js/data.js`.
+- **`js/sites.js`** (new): models of the fuel station, clinic, radio mast and both mines.
+- To leave out the empty buildings, add `sites: 0` to a battle's file in `levels/`. To leave out wrecks, make `wreck()` return at once.
+
 ## 2026-12-28: the Jungle Fighter and the Strangler
 
 The version before this is commit `1f04885`.
