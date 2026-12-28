@@ -318,7 +318,7 @@ class AI {
     const farm = g.bldgs(this.side).find(b => b.d.farm && b.built >= 1);
     if (farm && onA < 3) return g.gather(u, farm); const n = g.nearNode(u, want); if (n && onC < 3) return g.gather(u, n); if (tree) return g.gather(u, tree); if (n) return g.gather(u, n); }
   step(dt) { const g = this.g, s = this.side; this.t += dt; if ((this.tick = (this.tick || 0) - dt) > 0) return; this.tick = 1.5;
-    const F = this.fac(), B = F === 'army' ? { hall: 'hq', pop: 'tent', farm: 'farm', drop: 'depot', inf: 'barracks', veh: 'motor', up: 'workshop', tow: 'tower', air: 'airstrip', fly: 'stealth' } : { hall: 'ark', pop: 'habitat', farm: 'vats', drop: 'smelter', inf: 'genelab', veh: 'works', up: 'splicer', tow: 'mast', air: 'aviary', fly: 'bat' };
+    const F = this.fac(), B = F === 'army' ? { hall: 'hq', pop: 'tent', farm: 'farm', drop: 'depot', inf: 'barracks', veh: 'motor', up: 'workshop', tow: 'tower', air: 'airstrip', fly: 'stealth', haul: 'transport', dock: 'boathouse', boat: 'boat' } : { hall: 'ark', pop: 'habitat', farm: 'vats', drop: 'smelter', inf: 'genelab', veh: 'works', up: 'splicer', tow: 'mast', air: 'aviary', fly: 'bat', haul: 'armadillo', dock: 'tidepool', boat: 'manta' };
     const bl = g.bldgs(s), hall = bl.find(b => b.d.hall && b.built >= 1), ws = g.units(s).filter(u => u.d.worker), diff = g.L.enemy ?? 1;
     if (!hall) { // rebuild the hall if we still have workers
       if (ws.length && g.canPay(s, BUILDINGS[B.hall].cost)) this.place(B.hall, ws.slice(0, 3)); return; }
@@ -327,7 +327,8 @@ class AI {
     if (ws.length < 6 + diff * 2 && !hall.queue.length) g.train(hall, F === 'army' ? 'engineer' : 'mole');
     const have = t => bl.filter(b => b.type === t).length, building = bl.some(b => b.built < 1);
     if (!building && ws.length) { const w = ws.filter(x => x.order?.t !== 'build').slice(0, 2);
-      if (g.popCap(s) - g.pop(s) < 4 && g.popCap(s) < (g.L.army || 120)) this.place(B.pop, w);
+      if (diff && g.level[s] >= 2 && this.t > Math.max(200, this.dockT || 0) && have(B.veh) && !have(B.dock)) this.dock(B.dock, w);
+      else if (g.popCap(s) - g.pop(s) < 4 && g.popCap(s) < (g.L.army || 120)) this.place(B.pop, w);
       else if (!have(B.farm)) this.place(B.farm, w); else if (!have(B.inf)) this.place(B.inf, w);
       else if (have(B.tow) < 1 + diff && this.t > 60) this.place(B.tow, w, true);
       else if (g.level[s] >= 2 && !have(B.veh)) this.place(B.veh, w); else if (!have(B.up) && this.t > 150) this.place(B.up, w);
@@ -336,21 +337,43 @@ class AI {
     if (g.level[s] < 3 && this.t > (g.level[s] === 1 ? 300 : 600) / (1 + diff * 0.3) && !hall.queue.length) g.train(hall, `lvl${g.level[s] + 1}_${F}`);
     // production
     const inf = F === 'army' ? ['rifleman', 'gunner', 'gunner', 'rocket', 'rocket', 'sniper', 'medic'] : ['grey', 'slothcat', 'toad', 'toad', 'reptile', 'reptile', 'eel', 'chameleon', 'jelly', 'nordic'], veh = F === 'army' ? ['bike', 'jeep', 'tank', 'tank', 'howitzer'] : ['hound', 'skiff', 'cow', 'octopus', 'tortoise', 'tortoise', 'quillback', 'giant'];
-    for (const b of bl) { if (b.built < 1 || b.queue.length >= 2) continue; if (b.type === B.air && !b.queue.length && g.units(s).filter(u => u.type === B.fly).length < diff - 1 && !g.why(s, 'unit', B.fly)) g.train(b, B.fly); if (b.type === B.inf) { const u = inf[(this.r() * inf.length) | 0]; if (!g.why(s, 'unit', u)) g.train(b, u); } if (b.type === B.veh) { const u = veh[(this.r() * veh.length) | 0]; if (!g.why(s, 'unit', u)) g.train(b, u); } if (b.type === B.up) { for (const t of b.d.research) if (!g.why(s, 'tech', t)) { g.train(b, t); break; } } }
+    for (const b of bl) { if (b.built < 1 || b.queue.length >= 2) continue; if (b.type === B.air && !b.queue.length && g.units(s).filter(u => u.type === B.fly).length < diff - 1 && !g.why(s, 'unit', B.fly)) g.train(b, B.fly); if (b.type === B.inf) { const u = inf[(this.r() * inf.length) | 0]; if (!g.why(s, 'unit', u)) g.train(b, u); } if (b.type === B.dock || b.type === B.veh && this.wave) { const t = b.type === B.dock ? B.boat : B.haul; if (diff && !b.queue.length && g.units(s).filter(u => u.type === t).length < (diff > 1 ? 2 : 1) && !g.why(s, 'unit', t)) { g.train(b, t); continue; } } if (b.type === B.veh) { const u = veh[(this.r() * veh.length) | 0]; if (!g.why(s, 'unit', u)) g.train(b, u); } if (b.type === B.up) { for (const t of b.d.research) if (!g.why(s, 'tech', t)) { g.train(b, t); break; } } }
     // idle workers
     for (const w of ws) if (!w.order) this.idleWorker(w);
     // defend: anything hostile near our base
-    const army = g.units(s).filter(u => !u.d.worker && u.d.w && !u.inside0); const threat = g.units('p').find(u => bl.some(b => Math.hypot(u.x - cx(b), u.y - cy(b)) < 12));
+    const army = g.units(s).filter(u => !u.d.worker && u.d.w && !u.inside0 && !u.d.naval); const threat = g.units('p').find(u => bl.some(b => Math.hypot(u.x - cx(b), u.y - cy(b)) < 12));
     if (threat) { for (const u of army) if (!u.order || u.order.t === 'move') g.order([u], 'amove', { x: threat.x, y: threat.y }); }
     // a Nordic on the march opens a portal past the defences, for everyone around it
     for (const u of army) if (u.d.portal && !(u.pcd > 0) && (!u.order || u.order.t === 'amove' || u.order.t === 'attack')) { const t = g.bldgs('p').filter(b => !b.d.wall).map(b => [dist({ x: cx(b), y: cy(b) }, u), b]).filter(q => q[0] > 7 && q[0] < 15).sort((a, b) => b[0] - a[0])[0]; const pals = army.filter(q => q !== u && !q.air && dist(q, u) < 8); if (t && pals.length >= 3) { const p = g.map.spread(cx(t[1]) + 2, cy(t[1]) + 2.5, 1)[0]; if (p) g.openPortal(u, p.x, p.y, pals); } }
+    this.ferry(army, diff);
     // attack waves
-    this.waveT -= 1.5; if (this.waveT <= 0) { this.wave++; this.waveT = [200, 150, 115, 90][diff] * (g.L.goal === 'survive' ? 0.65 : 1); const idle = army.filter(u => !u.order || u.order.t === 'hold').sort((a, b) => a.d.pop - b.d.pop); const size = Math.min(idle.length, 3 + (this.wave + (g.L.wave || 0)) * (1 + diff));
+    this.waveT -= 1.5; if (this.waveT <= 0) { this.wave++; this.waveT = [200, 150, 115, 90][diff] * (g.L.goal === 'survive' ? 0.65 : 1); const idle = army.filter(u => !u.order || u.order.t === 'hold').sort((a, b) => a.d.pop - b.d.pop); if (this.ready?.length) { let n = 8; for (let i = idle.length - 1; i >= 0 && n; i--) if (g.rides(idle[i])) { idle.splice(i, 1); n--; } } const size = Math.min(idle.length, 3 + (this.wave + (g.L.wave || 0)) * (1 + diff));
       if (size >= 3) { const tgt = g.bldgs('p')[0] || g.units('p')[0]; if (tgt) { g.formation.e = ['wedge', 'line', 'box', 'flankL', 'flankR'][this.wave % 5]; g.order(idle.slice(0, size), 'amove', { x: cx(tgt), y: cy(tgt) }); g.hooks.wave?.(this.wave, tgt); } } }
     // survive levels: extra raiders arrive from the map edge
     if (g.L.goal === 'survive' && (this.raid = (this.raid || 0) - 1.5) <= 0) { this.raid = 60 - diff * 10; const n = 2 + Math.floor(g.time / 90) + diff; const M = g.map, ex = M.eBase.x, ey = 2; const pool = F === 'army' ? ['rifleman', 'gunner', 'rifleman', 'rocket'] : ['slothcat', 'grey', 'slothcat', 'toad'];
       const us = []; for (let i = 0; i < n; i++) { const p = M.spread(ex + (i % 4), ey + 1, 1)[0]; if (p) us.push(g.addUnit(pool[i % pool.length], s, p.x, p.y)); } const tgt = g.bldgs('p')[0]; if (tgt && us.length) g.order(us, 'amove', { x: cx(tgt), y: cy(tgt) }); g.hooks.wave?.(-1, tgt); }
   }
+  // the place nearest home where the bank is close enough to launch boats
+  dock(type, ws) { const g = this.g, s = this.side, hall = g.bldgs(s).find(b => b.d.hall); if (!ws.length || !hall || g.why(s, 'bldg', type) || this.t < (this.dockT || 0)) return; this.dockT = this.t + 45; let best = null, bd = 58;
+    const hx = Math.floor(cx(hall)), hy = Math.floor(cy(hall)); for (let y = Math.max(0, hy - 58); y <= hy + 58 && y < g.map.n; y++) for (let x = Math.max(0, hx - 58); x <= hx + 58 && x < g.map.n; x++) { const d = Math.hypot(x - hx, y - hy); if (d < bd && d > 5 && !g.siteProblem(type, s, x, y)) { bd = d; best = { x, y }; } } if (best) g.placeBuilding(s, type, best.x, best.y, ws); }
+  // ---------- raids by truck, hauler and boat ----------
+  // Trucks swing round to the side of the base, boats come up the river. The troops are set down close by and attack from there, and the carrier goes home for more.
+  ferry(army, diff) { const g = this.g, s = this.side, T = this.trips ||= [], hall = g.bldgs('p').find(b => b.d.hall) || g.bldgs('p')[0] || g.units('p')[0]; if (!hall) return; const go = us => { us = us.filter(u => g.alive(u) && !u.inside0); if (us.length) g.order(us, 'amove', { x: cx(hall), y: cy(hall) }); };
+    for (const t of T) { const c = t.c; t.t += 1.5; if (!g.alive(c)) { t.done = 1; go(t.us); continue; } const late = t.us.filter(u => g.alive(u) && u.order?.t === 'board'), n = c.inside?.length || 0;
+      if (t.load) { if (late.length && t.t < (c.d.naval ? 60 : 30)) continue; for (const u of late) { u.order = null; u.path = []; } if (n < 3) { t.done = 1; if (n) g.disembark(c); continue; } t.us = c.inside.slice(); t.load = false; t.t = 0; g.unload(c, t.pt); }
+      else if (n) { if (c.order?.t !== 'unload') { if (++t.tries < 3 && t.t < 150) g.unload(c, t.pt); else g.disembark(c); } }
+      else { t.done = 1; go(t.us); g.order([c], 'move', t.home); g.stats[s].raids = (g.stats[s].raids || 0) + 1; } }
+    this.trips = T.filter(t => !t.done); // carriers waiting for a load. A wave leaves some troops behind for them, and boats and trucks take turns
+    this.ready = diff ? g.units(s).filter(c => c.d.carry >= 8 && !c.order && c.hp > c.max * 0.5 && !this.trips.some(t => t.c === c)).sort((a, b) => (a.trip || 0) - (b.trip || 0)) : []; if (!diff || this.wave < 2 || this.t < (this.nextTrip || 0)) return;
+    for (const c of this.ready) { const us = army.filter(u => g.rides(u) && !u.order && !g.alive(u.target) && dist(u, c) < 62).sort((a, b) => dist(a, c) - dist(b, c)).slice(0, c.d.carry); if (us.length < 4) continue;
+      c.trip = this.t; this.nextTrip = this.t + [0, 110, 80, 60][diff]; const pt = c.d.naval ? this.landing(c, hall) : this.flank(c, hall); if (!pt) { this.nextTrip = this.t + 12; continue; } if (c.d.naval) for (const u of us) { u.order = { t: 'board', e: c }; u.target = null; g.go(u, c.x, c.y); } else g.board(us, c); // a boat waits at its own bank
+      this.trips.push({ c, us, pt, load: true, t: 0, tries: 0, home: { x: c.x, y: c.y } }); return; } }
+  // a quiet spot to the left or right of the base, reached by land
+  flank(c, hall) { const g = this.g, M = g.map, hx = cx(hall), hy = cy(hall), a0 = Math.atan2(M.eBase.y - hy, M.eBase.x - hx), side = this.r() < 0.5 ? 1 : -1, guns = g.bldgs('p').filter(b => b.d.w); for (const q of [1.5, 1.1, 1.9, -1.5, -1.1, -1.9, 0.6, -0.6]) for (const r of [10, 12, 14]) { const x = Math.floor(hx + Math.cos(a0 + q * side) * r), y = Math.floor(hy + Math.sin(a0 + q * side) * r); if (!M.walk(x, y) || guns.some(b => Math.hypot(cx(b) - x, cy(b) - y) < 8)) continue; if (this.reaches(c, x, y) && this.reaches({ x, y, d: {} }, hx, hy, 5)) return { x: x + 0.5, y: y + 0.5 }; } return null; }
+  // the bit of river bank closest to the base, on the base's own side
+  landing(c, hall) { const g = this.g, M = g.map, hx = cx(hall), hy = cy(hall), L = []; for (let y = 1; y < M.n - 1; y += 2) for (let x = 1; x < M.n - 1; x += 2) if (M.float(x, y)) { const d = Math.hypot(x - hx, y - hy); if (d > 7) L.push([d, x, y]); } L.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < L.length && i < 60; i += 6) { const [d, x, y] = L[i], p = M.nearestWalk(x, y, hx, hy); if (!p || Math.hypot(p.x - x, p.y - y) > 5) continue; const w = M.path(p.x, p.y, Math.floor(hx), Math.floor(hy), { adjacent: true, ent: hall }), end = w[w.length - 1]; if (!end || Math.hypot(end.x - hx, end.y - hy) > 5) continue; let l = 0, q = p; for (const k of w) { l += Math.hypot(k.x - q.x, k.y - q.y); q = k; } if (l > d * 2 + 8) continue; if (this.reaches(c, x, y)) return { x: p.x + 0.5, y: p.y + 0.5 }; } return null; }
+  reaches(u, x, y, near = 3) { const p = this.g.map.path(u.x, u.y, x, y, { water: u.d.naval }), e = p[p.length - 1]; return !!e && Math.hypot(e.x - x, e.y - y) < near; }
   place(type, ws, front) { const g = this.g, s = this.side, d = BUILDINGS[type]; if (!ws.length || g.why(s, 'bldg', type)) return; const hall = g.bldgs(s).find(b => b.d.hall) || ws[0]; const M = g.map, hx = Math.floor(cx(hall)), hy = Math.floor(cy(hall));
     for (let k = 0; k < 120; k++) { const a = this.r() * Math.PI * 2, r = (front ? 7 : 5) + this.r() * (7 + k * 0.06); let x = Math.round(hx + Math.cos(a) * r) - (d.size >> 1), y = Math.round(hy + Math.sin(a) * r) - (d.size >> 1);
       if (front) { const p = M.pBase; x = Math.round(hx + (p.x - hx) * 0.25 + (this.r() - 0.5) * 8); y = Math.round(hy + (p.y - hy) * 0.25 + (this.r() - 0.5) * 8); }

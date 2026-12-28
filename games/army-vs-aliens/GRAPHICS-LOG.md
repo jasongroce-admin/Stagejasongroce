@@ -2,6 +2,12 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-28: the computer uses boats and troop carriers
+
+The version before this is commit `7c9dcdf`.
+
+- **`ferry`, `flank`, `landing` and `dock` in `js/game.js`**: the computer builds carriers and a boathouse, loads idle troops, sets them down beside the player's base or up the river, and goes back for more. To undo only this, remove the line `this.ferry(army, diff);`.
+
 ## 2026-12-28: the mouse stays in the battle
 
 The version before this is commit `2be0ecc`.
