@@ -64,7 +64,7 @@ export class UI {
   rightClick(p, shift) { const g = this.g, us = this.mine(); const w = this.r.toWorld(p.x, p.y);
     const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.d.trains); if (!us.length && bs.length) { const t = this.pick(p.x, p.y); for (const b of bs) b.rally = t && t.cls === 'node' ? { x: cx(t), y: cy(t), node: t } : { x: w.x, y: w.y }; this.r.marks.push({ x: w.x, y: w.y, k: 'move', t: 0 }); this.toast('Rally point set'); return; }
     if (!us.length) return; const t = this.pick(p.x, p.y);
-    if (t && t.cls === 'node' && us.some(u => u.d.worker)) { const key = g.resKey(us.find(u => u.d.worker), t); if (!key) { this.toast(t.kind === 'oil' ? 'The swarm has no use for oil. Harvest the glowing crystal' : 'The Army can\'t use alien crystal. Pump oil from the wells'); return; } }
+    if (t && t.cls === 'node' && us.some(u => u.d.worker)) { const key = g.resKey(us.find(u => u.d.worker), t); if (!key) { this.toast(t.kind === 'oil' ? 'The swarm has no use for oil. Dig for gold' : 'The Army doesn\'t mine gold. Pump oil from the wells'); return; } }
     if (t && t.side === 'e') { g.order(us, 'attack', null, t); this.voice('attack'); return; }
     if (t && (t.cls === 'node' || (t.cls === 'bldg' && t.side === 'p'))) { g.order(us, 'move', w, t, shift); this.voice(t.cls === 'node' || t.built < 1 ? 'work' : 'move'); return; }
     g.order(us, 'move', w, null, shift); this.voice('move'); }
@@ -136,9 +136,9 @@ export class UI {
     const mine = sel.filter(e => e.side === 'p');
     if (!sel.length) { info = `<div class="none"><b>${F.name} · ${F.levels[g.level.p - 1]}</b><p>Drag a box around your units to select them. Right-click to give orders.</p></div>`;
       push('sel:idle', 'Idle worker', '.', { ic: this.img('u:' + F.worker) }); push('sel:army', 'Whole army', 'Q'); push('sel:hall', BUILDINGS[F.hall].name, 'H', { ic: this.img('b:' + F.hall) }); }
-    else if (sel.length === 1) { const e = sel[0], d = e.d; const name = e.cls === 'node' ? (e.kind === 'tree' ? (this.fac === 'army' ? 'Trees (lumber)' : 'Trees (biomass)') : d?.name || (e.kind === 'oil' ? 'Oil well' : 'Crystal outcrop')) : d.name;
+    else if (sel.length === 1) { const e = sel[0], d = e.d; const name = e.cls === 'node' ? (e.kind === 'tree' ? (this.fac === 'army' ? 'Trees (lumber)' : 'Trees (biomass)') : d?.name || (e.kind === 'oil' ? 'Oil well' : 'Gold outcrop')) : d.name;
       const pic = e.cls === 'unit' ? this.img('u:' + e.type) : e.cls === 'bldg' && e.side === 'p' ? this.img('b:' + e.type) : '';
-      let stats = ''; if (e.cls === 'node') stats = e.kind === 'tree' ? 'Engineers or drones cut it for wood.' : `${Math.floor(e.amount)} left. ${e.kind === 'oil' ? 'Army engineers pump fuel here.' : 'Swarm drones mine crystal here.'}`;
+      let stats = ''; if (e.cls === 'node') stats = e.kind === 'tree' ? 'Engineers or drones cut it for wood.' : `${Math.floor(e.amount)} left. ${e.kind === 'oil' ? 'Army engineers pump fuel here.' : 'Swarm drones dig gold here.'}`;
       else { stats = `<span class="hp">${Math.ceil(e.hp)}/${e.max}</span>`; if (d.w) stats += ` · Damage ${d.w.dmg}${d.w.kind === 'salvo' ? '×3' : ''} · Range ${d.w.range}`; stats += ` · Armour ${g.armorOf(e)}`; if (e.cls === 'bldg' && e.d.farm) stats += ` · Stock ${Math.floor(e.store)}`; if (e.inside?.length) stats += ` · ${e.inside.length}/${e.d.garrison} inside`; if (e.carry) stats += ` · Carrying ${e.carry.n} ${F.res[e.carry.k]}`; }
       info = `<div class="one">${pic ? `<img src="${pic}">` : ''}<div><b class="${e.side === 'p' ? 'own' : e.side === 'e' ? 'foe' : ''}">${name}</b><p>${d?.role || ''}</p><p class="st">${stats}</p>${e.cls === 'bldg' && e.built < 1 ? `<p>Being built: ${Math.floor(e.built * 100)}%</p>` : ''}</div></div>`;
       if (e.cls === 'bldg' && e.side === 'p' && e.queue.length) queue = e.queue.map((q, i) => `<span data-q="${i}" title="Click to cancel">${q.unit ? `<img src="${this.img('u:' + q.unit)}">` : `<b>${TECH[q.tech].name.split(' ').map(w => w[0]).join('')}</b>`}${i === 0 ? `<em style="width:${Math.floor(q.t / q.T * 100)}%"></em>` : ''}</span>`).join('');
@@ -168,11 +168,11 @@ export class UI {
       { t: `Drag a box around your ${W}, then right-click a tree to gather ${F.res.b.toLowerCase()}. ${F.res.b} pays for buildings.`, done: () => this.gathered.b > 0, at: at('tree') },
       { t: `Build a ${B(A ? 'farm' : 'pool')}: select ${W}, press Build, then ${B(A ? 'farm' : 'pool')}. ${F.res.a} feeds every new unit.`, done: () => has(A ? 'farm' : 'pool') },
       { t: `Right-click the ${B(A ? 'farm' : 'pool')} with a worker. It carries ${F.res.a.toLowerCase()} back to your ${B(F.hall)}.`, done: () => this.gathered.a > 0, at: atB(A ? 'farm' : 'pool') },
-      { t: `Send a worker to ${A ? 'an oil well' : 'a glowing crystal outcrop'} for ${F.res.c.toLowerCase()}. Vehicles and upgrades need it.`, done: () => this.gathered.c > 0, at: at(A ? 'oil' : 'crystal') },
+      { t: `Send a worker to ${A ? 'an oil well' : 'a gold outcrop'} for ${F.res.c.toLowerCase()}. Vehicles and upgrades need it.`, done: () => this.gathered.c > 0, at: at(A ? 'oil' : 'gold') },
       { t: `Build ${B(F.pop)} for more room. You have ${g.pop('p')} of ${g.popCap('p')}.`, done: () => g.popCap('p') > 6 || g.pop('p') < g.popCap('p') - 2, show: () => g.pop('p') >= g.popCap('p') - 2 },
       { t: `Build a ${B(A ? 'barracks' : 'pit')} to ${A ? 'train infantry' : 'spawn the swarm'}.`, done: () => has(A ? 'barracks' : 'pit') },
       { t: `Select the ${B(A ? 'barracks' : 'pit')} and ${A ? 'train riflemen and machine gunners' : 'spawn skitters and spitters'}. Build an army of 6.`, done: () => fight >= 6, at: atB(A ? 'barracks' : 'pit') },
-      { t: `Build a ${B(A ? 'depot' : 'harvester')} next to far trees or ${A ? 'oil' : 'crystal'}. Shorter trips mean faster supplies.`, done: () => has(A ? 'depot' : 'harvester') },
+      { t: `Build a ${B(A ? 'depot' : 'harvester')} next to far trees or ${A ? 'oil' : 'gold'}. Shorter trips mean faster supplies.`, done: () => has(A ? 'depot' : 'harvester') },
       { t: `Train a ${UNITS[A ? 'recon' : 'eye'].name} at your ${B(F.hall)}, then right-click far away to scout for the enemy.`, done: () => cnt(A ? 'recon' : 'eye') > 0 || g.map.explored('p', g.map.eBase.x, g.map.eBase.y), at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
       { t: `Upgrade your ${B(F.hall)} to ${F.levels[1]}: select it and press Upgrade. It unlocks ${A ? 'the Motor Pool, Bunkers, Rocket Troopers, Snipers and Medics' : 'the Bio-Forge, Shell Bunkers, Brutes, Psions and Stalkers'}.`, done: () => g.level.p >= 2, at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
       { t: `Build a ${B(A ? 'motor' : 'forge')} for ${A ? 'Patrol Trucks, and later Battle Tanks' : 'Skimmers, and later Behemoths'}.`, done: () => has(A ? 'motor' : 'forge') },

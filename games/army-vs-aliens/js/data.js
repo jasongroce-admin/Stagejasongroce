@@ -10,9 +10,9 @@ export const SIDES = {
   },
   aliens: {
     name: 'The Swarm', short: 'Aliens', hero: 'overseer', hall: 'core', worker: 'drone', pop: 'nest', color: '#c040c8',
-    res: { a: 'Ichor', b: 'Biomass', c: 'Crystal' }, resIcon: { a: 'ichor', b: 'biomass', c: 'crystal' },
+    res: { a: 'Ichor', b: 'Biomass', c: 'Gold' }, resIcon: { a: 'ichor', b: 'biomass', c: 'gold' },
     levels: ['Nest', 'Hive', 'Spire'],
-    blurb: 'A living swarm. Drones devour forests for biomass, mine glowing crystal and grow new broods from ichor pools.',
+    blurb: 'A living swarm. Drones devour forests for biomass, dig up Earth\'s gold and grow new broods from ichor pools.',
   },
 };
 // Team colours: the player is always blue, the enemy always red, so friend and foe never mix up.
@@ -22,7 +22,7 @@ export const TEAM = { p: { main: 0x3f74e0, dark: 0x1e3c8a, css: '#3f74e0' }, e: 
 export const NODES = {
   tree: { army: 'b', aliens: 'b', amount: 120 },
   oil: { army: 'c', aliens: null, amount: 2400, name: 'Oil well' },
-  crystal: { army: null, aliens: 'c', amount: 2400, name: 'Crystal outcrop' },
+  gold: { army: null, aliens: 'c', amount: 2400, name: 'Gold outcrop' },
 };
 
 // cost: { a, b, c }  pop: population used  hp, armor, speed (tiles/s), sight (tiles)
@@ -43,7 +43,7 @@ export const UNITS = {
   recon: { side: 'army', name: 'Recon Plane', role: 'Unarmed scout plane. Send it out to see far ahead', cost: { a: 30, c: 40 }, pop: 1, hp: 90, armor: 0, speed: 6.5, sight: 13, build: 18, from: 'hq', key: 'P', air: true, big: true, scout: true },
   officer: { side: 'army', name: 'Lieutenant', role: 'Your hero. Rally nearby troops (they fight harder)', cost: {}, pop: 0, hp: 260, armor: 2, speed: 2.6, sight: 9, w: { dmg: 14, range: 5.5, cd: 0.8, kind: 'bullet' }, hero: true },
   // ---------- Aliens ----------
-  drone: { side: 'aliens', name: 'Drone', role: 'Grows buildings, harvests biomass and crystal', cost: { a: 50 }, pop: 1, hp: 50, armor: 0, speed: 2.5, sight: 6, w: { dmg: 5, range: 1, cd: 1.2, kind: 'melee' }, build: 14, worker: true, from: 'core', key: 'D' },
+  drone: { side: 'aliens', name: 'Drone', role: 'Grows buildings, harvests biomass and gold', cost: { a: 50 }, pop: 1, hp: 50, armor: 0, speed: 2.5, sight: 6, w: { dmg: 5, range: 1, cd: 1.2, kind: 'melee' }, build: 14, worker: true, from: 'core', key: 'D' },
   skitter: { side: 'aliens', name: 'Skitter', role: 'Fast, cheap melee. Comes in swarms', cost: { a: 40, b: 10 }, pop: 1, hp: 55, armor: 0, speed: 3.6, sight: 7, w: { dmg: 8, range: 1, cd: 0.8, kind: 'melee' }, build: 12, from: 'pit', key: 'S' },
   spitter: { side: 'aliens', name: 'Spitter', role: 'Spits acid at range', cost: { a: 60, b: 20 }, pop: 1, hp: 70, armor: 1, speed: 2.4, sight: 7, w: { dmg: 11, range: 5.5, cd: 1.3, kind: 'acid' }, build: 16, from: 'pit', key: 'P' },
   brute: { side: 'aliens', name: 'Brute', role: 'Armoured smasher. Wrecks buildings', cost: { a: 90, b: 40, c: 20 }, pop: 2, hp: 300, armor: 4, speed: 2.1, sight: 6, w: { dmg: 30, range: 1.3, cd: 1.6, kind: 'melee', vsBldg: 1.8 }, build: 26, from: 'pit', key: 'B', lvl: 2, big: true },
@@ -76,7 +76,7 @@ export const BUILDINGS = {
   core: { side: 'aliens', name: 'Hive Core', role: 'Spawns drones. Takes every resource. Evolve it to unlock more', size: 4, hp: 1600, armor: 4, cost: { b: 400 }, build: 90, drop: ['a', 'b', 'c'], pop: 6, trains: ['drone', 'eye'], sight: 9, key: 'C', hall: true },
   nest: { side: 'aliens', name: 'Brood Nest', role: 'Room for 6 more of the swarm', size: 2, hp: 300, armor: 1, cost: { b: 60 }, build: 18, pop: 6, sight: 4, key: 'N' },
   pool: { side: 'aliens', name: 'Ichor Pool', role: 'Wells up ichor. Drones carry it to the Core or a Harvester', size: 3, hp: 320, armor: 1, cost: { b: 80 }, build: 22, farm: true, sight: 4, key: 'I' },
-  harvester: { side: 'aliens', name: 'Harvester', role: 'Drop point for biomass, crystal and ichor. Grow it near trees or crystal', size: 3, hp: 450, armor: 2, cost: { b: 100 }, build: 30, drop: ['a', 'b', 'c'], sight: 5, key: 'H' },
+  harvester: { side: 'aliens', name: 'Harvester', role: 'Drop point for biomass, gold and ichor. Grow it near trees or gold', size: 3, hp: 450, armor: 2, cost: { b: 100 }, build: 30, drop: ['a', 'b', 'c'], sight: 5, key: 'H' },
   pit: { side: 'aliens', name: 'Spawning Pit', role: 'Spawns the swarm', size: 3, hp: 700, armor: 2, cost: { b: 160 }, build: 40, trains: ['skitter', 'spitter', 'brute', 'psion', 'stalker'], sight: 5, key: 'P' },
   forge: { side: 'aliens', name: 'Bio-Forge', role: 'Grows skimmers, behemoths and spore mortars', size: 4, hp: 800, armor: 3, cost: { b: 200, c: 60 }, build: 50, trains: ['skimmer', 'behemoth', 'mortar'], sight: 5, key: 'F', lvl: 2 },
   chamber: { side: 'aliens', name: 'Evolution Chamber', role: 'Evolves claws, carapace and acid', size: 3, hp: 550, armor: 2, cost: { b: 150, c: 40 }, build: 40, research: ['claws', 'carapace', 'glands', 'chitin', 'venom'], sight: 5, key: 'E' },
@@ -118,25 +118,25 @@ export const TECH = {
 export const CAMPAIGN = {
   army: [
     { name: 'Landfall', place: 'Harlan Valley farms', goal: 'destroy', size: 56, enemyLvl: 1, enemy: 0, start: { res: { a: 300, b: 300, c: 100 }, units: ['engineer', 'engineer', 'engineer', 'rifleman', 'rifleman', 'officer'], bldg: ['hq'] }, enemyStart: { bldg: ['core'], units: ['skitter', 'skitter', 'drone', 'drone'] },
-      story: ['The sky over Harlan Valley split open three days ago.', 'Captain Reyes is dead, and the radio says you are in command now, Lieutenant.', 'A small nest has taken root past the old mill. Build a camp, train riflemen, and burn it out before it grows.'] },
+      story: ['The sky over Harlan Valley split open three days ago. They came for our gold.', 'Captain Reyes is dead, and the radio says you are in command now, Lieutenant.', 'A small nest has taken root past the old mill. Build a camp, train riflemen, and burn it out before it grows.'] },
     { name: 'Hold the Mill Road', place: 'Mill Road crossing', goal: 'survive', time: 480, size: 60, enemyLvl: 2, enemy: 1, start: { res: { a: 400, b: 450, c: 150 }, units: ['engineer', 'engineer', 'engineer', 'engineer', 'rifleman', 'rifleman', 'gunner', 'officer'], bldg: ['hq', 'barracks', 'tent'] }, enemyStart: { bldg: ['core', 'pit', 'nest'], units: ['skitter', 'skitter', 'spitter', 'drone', 'drone', 'drone'] },
       story: ['Refugees from the valley are coming down the Mill Road.', 'The swarm wants that road. Dig in with sandbags and towers.', 'Hold for eight minutes until the convoy is through.'] },
-    { name: 'Crystal Fields', place: 'Quarry ridge', goal: 'kill', target: 'core', size: 72, enemyLvl: 2, enemy: 1, start: { res: { a: 400, b: 500, c: 200 }, units: ['engineer', 'engineer', 'engineer', 'engineer', 'rifleman', 'gunner', 'gunner', 'officer'], bldg: ['hq'] }, enemyStart: { bldg: ['core', 'pit', 'nest', 'harvester', 'spine'], units: ['spitter', 'spitter', 'skitter', 'skitter', 'drone', 'drone', 'drone'] },
-      story: ['The aliens are mining glowing crystal at the quarry.', 'Upgrade your camp to a Field Base, build a Motor Pool and bring jeeps.', 'Destroy their Hive Core to stop the mining.'] },
+    { name: 'Gold Fever', place: 'Quarry ridge', goal: 'kill', target: 'core', size: 72, enemyLvl: 2, enemy: 1, start: { res: { a: 400, b: 500, c: 200 }, units: ['engineer', 'engineer', 'engineer', 'engineer', 'rifleman', 'gunner', 'gunner', 'officer'], bldg: ['hq'] }, enemyStart: { bldg: ['core', 'pit', 'nest', 'harvester', 'spine'], units: ['spitter', 'spitter', 'skitter', 'skitter', 'drone', 'drone', 'drone'] },
+      story: ['The aliens are stripping the gold out of the quarry, and they never stop at one hill.', 'Upgrade your camp to a Field Base, build a Motor Pool and bring jeeps.', 'Destroy their Hive Core to stop the mining.'] },
     { name: 'The Brute Line', place: 'Old rail yard', goal: 'destroy', size: 76, enemyLvl: 2, enemy: 2, start: { res: { a: 500, b: 600, c: 300 }, units: ['engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'rifleman', 'rifleman', 'rocket', 'rocket', 'officer'], bldg: ['hq', 'barracks'] }, enemyStart: { bldg: ['core', 'pit', 'nest', 'nest', 'forge', 'spine', 'spine'], units: ['brute', 'brute', 'spitter', 'spitter', 'skitter', 'skitter', 'drone', 'drone', 'drone'] },
       story: ['Brutes are smashing through our lines at the rail yard.', 'Rifles barely scratch them. Rocket troopers can stop them.', 'Clear the rail yard of every alien building.'] },
     { name: 'Iron Spearhead', place: 'Burned forest', goal: 'destroy', size: 84, enemyLvl: 3, enemy: 2, start: { res: { a: 600, b: 700, c: 400 }, units: ['engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'rifleman', 'rifleman', 'gunner', 'rocket', 'medic', 'officer'], bldg: ['hq', 'barracks', 'tent', 'tent'] }, enemyStart: { bldg: ['core', 'pit', 'forge', 'chamber', 'nest', 'nest', 'spine', 'spine', 'carapace'], units: ['behemoth', 'brute', 'spitter', 'spitter', 'stalker', 'psion', 'skitter', 'skitter', 'drone', 'drone', 'drone'] },
       story: ['High command is sending you the new battle tanks.', 'Upgrade to a Fortress, build tanks and lead them in a spearhead. Stealth jets can strike from the air.', 'The Spire is past the burned forest. Bring it down.'] },
     { name: 'Field Promotion', place: 'The Mothership crater', goal: 'kill', target: 'core', size: 96, enemyLvl: 3, enemy: 3, start: { res: { a: 700, b: 800, c: 500 }, units: ['engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'engineer', 'rifleman', 'rifleman', 'gunner', 'gunner', 'rocket', 'sniper', 'medic', 'officer'], bldg: ['hq', 'barracks', 'tent', 'tent', 'depot'] }, enemyStart: { bldg: ['core', 'pit', 'pit', 'forge', 'chamber', 'nest', 'nest', 'nest', 'spine', 'spine', 'spine', 'carapace', 'carapace'], units: ['behemoth', 'behemoth', 'mortar', 'brute', 'brute', 'spitter', 'spitter', 'stalker', 'psion', 'psion', 'skimmer', 'drone', 'drone', 'drone'] },
-      story: ['The swarm grew out of the crater where their ship came down.', 'Its Hive Core is the heart of every alien on the planet. Build a Launch Site and put a strike satellite in orbit.', 'This is it, Lieutenant. End it, and the medal is yours.'] },
+      story: ['The swarm grew out of the crater where their ship came down. Its hold is filling with Earth\'s gold.', 'Its Hive Core is the heart of every alien on the planet. Build a Launch Site and put a strike satellite in orbit.', 'This is it, Lieutenant. End it, and the medal is yours.'] },
   ],
   aliens: [
     { name: 'Seedfall', place: 'Harlan Valley', goal: 'destroy', size: 56, enemyLvl: 1, enemy: 0, start: { res: { a: 300, b: 300, c: 100 }, units: ['drone', 'drone', 'drone', 'skitter', 'skitter', 'overseer'], bldg: ['core'] }, enemyStart: { bldg: ['hq'], units: ['rifleman', 'rifleman', 'engineer', 'engineer'] },
-      story: ['The long sleep is over. The seed has fallen on a green world.', 'You are Overseer Vael, mind of the swarm.', 'A small human camp is close. Grow your nest and consume it.'] },
+      story: ['The long sleep is over. The seed has fallen on a green world, rich in gold.', 'You are Overseer Vael, mind of the swarm.', 'A small human camp is close. Grow your nest and consume it.'] },
     { name: 'The Feeding', place: 'Valley woods', goal: 'survive', time: 480, size: 60, enemyLvl: 2, enemy: 1, start: { res: { a: 400, b: 450, c: 150 }, units: ['drone', 'drone', 'drone', 'drone', 'skitter', 'skitter', 'spitter', 'overseer'], bldg: ['core', 'pit', 'nest'] }, enemyStart: { bldg: ['hq', 'barracks', 'tent'], units: ['rifleman', 'rifleman', 'gunner', 'engineer', 'engineer', 'engineer'] },
       story: ['The humans are angry. Their soldiers march on the nest.', 'Grow spine towers and resin walls.', 'Survive eight minutes while the brood matures.'] },
-    { name: 'Glow of the Quarry', place: 'Quarry ridge', goal: 'kill', target: 'hq', size: 72, enemyLvl: 2, enemy: 1, start: { res: { a: 400, b: 500, c: 200 }, units: ['drone', 'drone', 'drone', 'drone', 'spitter', 'skitter', 'skitter', 'overseer'], bldg: ['core'] }, enemyStart: { bldg: ['hq', 'barracks', 'tent', 'depot', 'tower'], units: ['rifleman', 'rifleman', 'gunner', 'gunner', 'engineer', 'engineer', 'engineer'] },
-      story: ['The quarry is full of the crystal we need.', 'Evolve into a Hive and grow a Bio-Forge.', 'Destroy the human Command Post that guards the quarry.'] },
+    { name: 'Gold in the Quarry', place: 'Quarry ridge', goal: 'kill', target: 'hq', size: 72, enemyLvl: 2, enemy: 1, start: { res: { a: 400, b: 500, c: 200 }, units: ['drone', 'drone', 'drone', 'drone', 'spitter', 'skitter', 'skitter', 'overseer'], bldg: ['core'] }, enemyStart: { bldg: ['hq', 'barracks', 'tent', 'depot', 'tower'], units: ['rifleman', 'rifleman', 'gunner', 'gunner', 'engineer', 'engineer', 'engineer'] },
+      story: ['The quarry is full of gold, and the swarm is starving for it.', 'Evolve into a Hive and grow a Bio-Forge.', 'Destroy the human Command Post that guards the quarry.'] },
     { name: 'Steel and Fire', place: 'Old rail yard', goal: 'destroy', size: 76, enemyLvl: 2, enemy: 2, start: { res: { a: 500, b: 600, c: 300 }, units: ['drone', 'drone', 'drone', 'drone', 'drone', 'spitter', 'spitter', 'brute', 'brute', 'overseer'], bldg: ['core', 'pit'] }, enemyStart: { bldg: ['hq', 'barracks', 'tent', 'tent', 'motor', 'tower', 'tower'], units: ['jeep', 'jeep', 'rocket', 'rocket', 'gunner', 'rifleman', 'rifleman', 'engineer', 'engineer', 'engineer'] },
       story: ['The humans bring machines that roll on iron.', 'Brutes tear steel apart. Send them first.', 'Wipe out the rail yard.'] },
     { name: 'The Long Shadow', place: 'Burned forest', goal: 'destroy', size: 84, enemyLvl: 3, enemy: 2, start: { res: { a: 600, b: 700, c: 400 }, units: ['drone', 'drone', 'drone', 'drone', 'drone', 'spitter', 'spitter', 'skitter', 'brute', 'psion', 'overseer'], bldg: ['core', 'pit', 'nest', 'nest'] }, enemyStart: { bldg: ['hq', 'barracks', 'motor', 'workshop', 'tent', 'tent', 'tower', 'tower', 'bunker'], units: ['tank', 'rocket', 'gunner', 'gunner', 'sniper', 'medic', 'rifleman', 'rifleman', 'engineer', 'engineer', 'engineer'] },

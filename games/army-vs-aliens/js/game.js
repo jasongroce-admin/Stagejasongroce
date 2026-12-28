@@ -200,7 +200,7 @@ export class Game {
   resKey(u, node) { const fac = this.fac[u.side]; if (node.cls === 'bldg') return 'a'; return NODES[node.kind][fac]; }
   doGather(u, o, dt) { const node = o.node;
     if (o.phase === 'to') { if (!node || (node.cls === 'node' && node.amount <= 0) || node.gone) { const nn = node && node.cls === 'node' ? this.nearNode(u, node.kind) : null; if (nn) return this.gather(u, nn); u.order = null; return; }
-      const key = this.resKey(u, node); if (!key) { u.order = null; this.hooks.toast?.(u.side, node.kind === 'oil' ? 'The swarm can\'t use oil. Look for crystal' : 'The Army can\'t use crystal. Look for oil'); return; }
+      const key = this.resKey(u, node); if (!key) { u.order = null; this.hooks.toast?.(u.side, node.kind === 'oil' ? 'The swarm can\'t use oil. Look for gold' : 'The Army doesn\'t mine gold. Look for oil'); return; }
       if (edgeDist(u, node) < 1.1) { o.phase = 'work'; o.wt = 0; u.path = []; u.rot = Math.atan2(cy(node) - u.y, cx(node) - u.x); } else if (this.follow(u, dt) && edgeDist(u, node) >= 1.1) { o.tries = (o.tries || 0) + 1; if (o.tries > 3) { const nn = node.cls === 'node' ? this.nearNode(u, node.kind, node) : null; if (nn) return this.gather(u, nn); u.order = null; } else this.go(u, cx(node), cy(node), true, node); } }
     else if (o.phase === 'work') { o.wt += dt; u.working = true; const key = this.resKey(u, node), T0 = node.kind === 'tree' ? 2.6 : node.cls === 'bldg' ? 1.6 : 2.0;
       if (o.wt >= T0 / (this.tech[u.side].has('saws') ? 1.3 : 1)) { u.working = false; let amt = node.kind === 'tree' ? 8 : 10;
@@ -237,7 +237,7 @@ export class Game {
 class AI {
   constructor(g, side) { this.g = g; this.side = side; this.t = 0; this.waveT = [210, 150, 120, 90][g.L.enemy ?? 1] * (g.L.goal === 'survive' ? 0.6 : 1); this.wave = 0; this.r = rng(g.cfg.seed * 3 + 1); this.army = []; }
   fac() { return this.g.fac[this.side]; }
-  idleWorker(u) { const g = this.g; const tree = g.nearNode(u, 'tree'), want = this.fac() === 'army' ? 'oil' : 'crystal'; const ws = g.units(this.side).filter(w => w.d.worker);
+  idleWorker(u) { const g = this.g; const tree = g.nearNode(u, 'tree'), want = this.fac() === 'army' ? 'oil' : 'gold'; const ws = g.units(this.side).filter(w => w.d.worker);
     const onC = ws.filter(w => w.order?.t === 'gather' && w.order.node?.kind === want).length, onA = ws.filter(w => w.order?.t === 'gather' && w.order.node?.cls === 'bldg').length;
     const farm = g.bldgs(this.side).find(b => b.d.farm && b.built >= 1);
     if (farm && onA < 3) return g.gather(u, farm); const n = g.nearNode(u, want); if (n && onC < 3) return g.gather(u, n); if (tree) return g.gather(u, tree); if (n) return g.gather(u, n); }

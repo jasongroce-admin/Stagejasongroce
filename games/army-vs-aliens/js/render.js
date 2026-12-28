@@ -133,9 +133,9 @@ export class Renderer {
   pool(k, side) { const id = side + k; let p = this.pools.get(id); if (!p) this.pools.set(id, p = new Pool(this.E.scene, model(k, side))); return p; }
   shown(X, Z, m = 0) { return this.film ? Math.hypot(X - this.view.X, Z - this.view.Z) < 95 + m : Math.abs(X - this.view.X) < this.view.r * Math.max(1.1, this.W / this.H * 0.82) + m && Z - this.view.Z < this.view.r * 0.62 + m && this.view.Z - Z < this.view.r * 1.15 + m; }
 
-  // trees fall when they are cut or blown over; wells and crystals stand until they run dry
+  // trees fall when they are cut or blown over; wells and gold outcrops stand until they run dry
   nodes(dt) { const { flora, fx } = this.E, g = this.g; this.nt = (this.nt || 0) - dt; if (this.nt <= 0) { this.nt = 0.3; for (let i = this.trees.length - 1; i >= 0; i--) { const e = this.trees[i], t = this.byTree.get(e); if (!t) { this.trees.splice(i, 1); continue; } if (e.stump && !e.fell) { e.fell = this.time; if (!t.dir) { t.dir = Math.random() < 0.5 ? -1 : 1; t.vf = 0.25; } } if (e.fell && this.time - e.fell > 9) { t.s = 0.001; flora.place(t); this.trees.splice(i, 1); } } this.ore ||= g.ents.filter(e => e.cls === 'node' && e.kind !== 'tree'); this.ore = this.ore.filter(e => !e.gone); }
-    for (const e of this.ore || []) { const X = this.X(e.x + 1), Z = this.Z(e.y + 1); if (!this.shown(X, Z, 6)) continue; const k = e.kind === 'oil' ? 'oil' : 'crystal' + (1 + e.id % 3), p = this.pool(k, 'p'), s = p.model.scale * (e.kind === 'oil' ? 1 : 0.62 + 0.5 * e.amount / e.max); p.add(A.makeRotationY(e.kind === 'oil' ? -0.6 : e.id).scale(S3.set(s, s, s)).setPosition(X, e.gy, Z).clone()); } }
+    for (const e of this.ore || []) { const X = this.X(e.x + 1), Z = this.Z(e.y + 1); if (!this.shown(X, Z, 6)) continue; const k = e.kind === 'oil' ? 'oil' : 'gold' + (1 + e.id % 3), p = this.pool(k, 'p'), s = p.model.scale * (e.kind === 'oil' ? 1 : 0.62 + 0.5 * e.amount / e.max); p.add(A.makeRotationY(e.kind === 'oil' ? -0.6 : e.id).scale(S3.set(s, s, s)).setPosition(X, e.gy, Z).clone()); } }
 
   // ---------- buildings ----------
   house(e, dt) { const M = this.M, s = e.d.size, X = this.X(e.x + s / 2), Z = this.Z(e.y + s / 2), E = this.E; if (e.side !== 'p' && !this.known(e)) return; const p = this.pool(e.type, e.side), alien = ALIEN(e.type), H = tall(p.model);

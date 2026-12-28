@@ -47,10 +47,10 @@ export class Map {
       if ((f > 0.6 && db > 7) || (db > 6 && db < 11 && f > 0.48) || r() < 0.012 && db > 6) this.trees.push({ x, y, kind: f > 0.75 ? 0 : r() < 0.5 ? 0 : 1, v: (r() * 6) | 0 }); }
     // make sure each base has a wood line close by
     for (const B of [this.pBase, this.eBase]) { const a = r() * Math.PI * 2; for (let k = 0; k < 26; k++) { const x = Math.round(B.x + Math.cos(a) * 8 + (r() - 0.5) * 6), y = Math.round(B.y + Math.sin(a) * 8 + (r() - 0.5) * 6); if (this.in(x, y) && this.t[y * N + x] <= T.DIRT && !this.block[y * N + x] && this.distBase(x, y) > 6 && !this.trees.some(t => t.x === x && t.y === y)) this.trees.push({ x, y, kind: r() < 0.5 ? 0 : 1, v: (r() * 6) | 0 }); } }
-    // oil wells and crystal outcrops (2x2): one of each near each base, more in the middle
+    // oil wells and gold outcrops (2x2): one of each near each base, more in the middle
     this.spots = []; const put = (kind, cx, cy) => { for (let t = 0; t < 40; t++) { const x = Math.round(cx + (r() - 0.5) * 6), y = Math.round(cy + (r() - 0.5) * 6); if (this.free2(x, y)) { this.spots.push({ kind, x, y }); this.trees = this.trees.filter(tr => !(tr.x >= x - 1 && tr.x <= x + 2 && tr.y >= y - 1 && tr.y <= y + 2)); return; } } };
-    for (const B of [this.pBase, this.eBase]) { const d = B === this.pBase ? 1 : -1; put('oil', B.x + 7 * d, B.y - 2 * d); put('crystal', B.x + 2 * d, B.y - 7 * d); }
-    for (let k = 0; k < Math.round(N / 28); k++) { put('oil', N * (0.3 + r() * 0.4), N * (0.3 + r() * 0.4)); put('crystal', N * (0.3 + r() * 0.4), N * (0.3 + r() * 0.4)); }
+    for (const B of [this.pBase, this.eBase]) { const d = B === this.pBase ? 1 : -1; put('oil', B.x + 7 * d, B.y - 2 * d); put('gold', B.x + 2 * d, B.y - 7 * d); }
+    for (let k = 0; k < Math.round(N / 28); k++) { put('oil', N * (0.3 + r() * 0.4), N * (0.3 + r() * 0.4)); put('gold', N * (0.3 + r() * 0.4), N * (0.3 + r() * 0.4)); }
     this.rocks = []; for (let k = 0; k < N * 0.6; k++) { const x = (r() * N) | 0, y = (r() * N) | 0; if (this.t[y * N + x] <= T.DIRT && !this.block[y * N + x] && !this.trees.some(t => t.x === x && t.y === y) && this.distBase(x, y) > 5) this.rocks.push({ x, y, v: (r() * 3) | 0 }); }
     // fog of war per side: 0 never seen, 1 seen before, 2 in sight now
     this.fog = { p: new Uint8Array(N * N), e: new Uint8Array(N * N) }; this.vis = { p: new Uint16Array(N * N), e: new Uint16Array(N * N) };
