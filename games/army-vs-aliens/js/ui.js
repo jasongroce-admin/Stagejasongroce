@@ -1,21 +1,27 @@
-// Mouse, keyboard, the bottom command panel, hints and sound.
+// Mouse, keyboard, the command panels, hints and sound.
 import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, TEAM } from './data.js';
 import { cx, cy } from './game.js';
-import { portrait } from './bake.js';
+import { picture } from './engine.js';
 
 const $ = id => document.getElementById(id);
 const fmt = (c, fac) => { const r = SIDES[fac].resIcon; return ['a', 'b', 'c'].filter(k => c[k]).map(k => `<i class="ic ${r[k]}"></i>${c[k]}`).join(' '); };
 
+// line icons for orders, drawn as crisp vectors
+const I = { amove: '<path d="M4 20 15 9M12 4h8v8M20 4 11 13M5 14l5 5"/>', stop: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8 12h8"/>', hold: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', rally: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', wedge: '<path d="M12 4v0M8 10v0M16 10v0M4 16v0M20 16v0"/>', line: '<path d="M3 12v0M8 12v0M12.500 12v0M17 12v0M21 12v0"/>', flankL: '<path d="M18 20C6 20 4 12 6 5M3 8l3-4 4 3"/>', flankR: '<path d="M6 20c12 0 14-8 12-15M21 8l-3-4-4 3"/>', box: '<path d="M7 7v0M12 7v0M17 7v0M7 12v0M12 12v0M17 12v0M7 17v0M12 17v0M17 17v0"/>', build: '<path d="M14 4l6 6-3 3-6-6zM12.500 8.500 4 17l3 3 8.500-8.500"/>', unload: '<path d="M4 4h16v7M4 4v16h7M12 12l8 8M20 13v7h-7"/>', main: '<path d="M10 5l-6 7 6 7M4 12h16"/>', power: '<path d="M12 2v7M12 15v7M2 12h7M15 12h7"/><circle cx="12" cy="12" r="6"/>', army: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M2 20c0-5 3-7 6-7s6 2 6 7M15 14c4-1 7 1 7 5"/>', idle: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>', tech: '<path d="M12 3v18M5 10l7-7 7 7M5 17l7-7 7 7"/>' };
+const icon = c => { const [k, a] = c.split(':'); return `<svg viewBox="0 0 24 24" class="${['wedge', 'line', 'box'].includes(a) ? 'dots' : ''}">${I[k === 'power' ? 'power' : k === 'train' ? 'tech' : a] || I.tech}</svg>`; };
+
 export class UI {
-  constructor(game, rend, art, opts) {
-    this.g = game; this.r = rend; this.art = art; this.opts = opts; this.fac = game.fac.p; this.mouse = { x: 0, y: 0, in: false }; this.keys = {}; this.drag = null; this.mode = null; this.place = null; this.menu = 'main';
+  constructor(game, rend, opts) {
+    // every listener goes away with the battle
+    const off = this.off = new AbortController(), addEventListener = (k, f, o = {}) => window.addEventListener(k, f, { ...o, signal: off.signal });
+    this.g = game; this.r = rend; this.opts = opts; this.fac = game.fac.p; this.mouse = { x: 0, y: 0, in: false }; this.keys = {}; this.drag = null; this.mode = null; this.place = null; this.menu = 'main';
     this.snd = new Sound(); this.hintI = 0; this.hidden = false; this.gathered = { a: 0, b: 0, c: 0 }; this.toasts = []; this.alertT = 0; this.portraits = {};
     const cv = rend.cv; const P = this.P = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-    cv.addEventListener('contextmenu', e => e.preventDefault());
-    cv.addEventListener('mousedown', e => this.down(e)); addEventListener('mouseup', e => this.up(e)); addEventListener('mousemove', e => this.move(e));
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1, P(e)); }, { passive: false });
-    document.addEventListener('mouseleave', () => this.mouse.in = false); document.addEventListener('mouseenter', () => this.mouse.in = true);
-    this.kd = e => this.key(e, true); this.ku = e => this.key(e, false); addEventListener('keydown', this.kd); addEventListener('keyup', this.ku);
+    cv.addEventListener('contextmenu', e => e.preventDefault(), { signal: off.signal });
+    cv.addEventListener('mousedown', e => this.down(e), { signal: off.signal }); addEventListener('mouseup', e => this.up(e)); addEventListener('mousemove', e => this.move(e));
+    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1, P(e)); }, { passive: false, signal: off.signal });
+    document.addEventListener('mouseleave', () => this.mouse.in = false, { signal: off.signal }); document.addEventListener('mouseenter', () => this.mouse.in = true, { signal: off.signal });
+    this.kd = e => this.key(e, true); this.ku = e => this.key(e, false); addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); addEventListener('blur', () => this.keys = {});
     $('cmds').onclick = e => { const b = e.target.closest('button[data-c]'); if (b && !b.classList.contains('off')) this.cmd(b.dataset.c); else if (b) this.toast(b.dataset.why || 'Not ready'); };
     $('cmds').onmouseover = e => { const b = e.target.closest('button[data-c]'); this.tip(b); }; $('cmds').onmouseout = () => this.tip(null);
     $('cards').onclick = e => { const c = e.target.closest('[data-id]'); if (!c) return; const u = this.g.get(+c.dataset.id); if (!u) return; if (e.shiftKey) this.g.sel = this.g.sel.filter(s => s !== u); else if (e.ctrlKey) this.g.sel = this.g.sel.filter(s => s.type === u.type); else { this.g.sel = [u]; if (c.dataset.q) { const b = this.g.sel[0]; } } this.dirty = 1; };
@@ -24,8 +30,8 @@ export class UI {
     mm.onmousedown = e => { mmGo(e); this.mmDrag = e.button === 0; }; mm.oncontextmenu = e => e.preventDefault(); addEventListener('mousemove', e => { if (this.mmDrag) mmGo(e); }); addEventListener('mouseup', () => this.mmDrag = false);
     $('hintGo').onclick = () => { const h = this.curHint; if (h?.at) { const p = h.at(); if (p) this.r.center(p.x, p.y); } }; $('hintHide').onclick = () => { this.hidden = !this.hidden; this.hintT = 0; };
     game.hooks.sound = (k, e) => this.sound(k, e); game.hooks.mark = (x, y, k) => this.r.marks.push({ x, y, k, t: 0 }); game.hooks.toast = (side, t) => { if (side === 'p') this.toast(t); };
-    game.hooks.gain = (u, c) => { if (u.side !== 'p') return; this.gathered[c.k] += c.n; if (this.r.map === undefined && this.onScreen(u)) this.r.floats.push({ x: u.x, y: u.y, s: '+' + c.n, c: '#ffe070', t: 0 }); };
-    game.hooks.attacked = e => { if (this.alertT > 0) return; this.alertT = 8; this.lastAlert = { x: cx(e), y: cy(e) }; this.toast(`${e.cls === 'bldg' ? 'Your base' : 'Your troops'} are under attack! Press Space to look`, 'bad'); this.snd.play('alarm'); };
+    game.hooks.gain = (u, c) => { if (u.side !== 'p') return; this.gathered[c.k] += c.n; if (this.onScreen(u)) this.r.floats.push({ x: u.x, y: u.y, s: '+' + c.n, c: { a: '#ffd98a', b: '#d9c08e', c: '#8fdcff' }[c.k], t: 0 }); };
+    game.hooks.attacked = e => { if (this.alertT > 0) return; this.alertT = 8; this.lastAlert = { x: cx(e), y: cy(e) }; this.toast(`${e.cls === 'bldg' ? 'Your base is' : 'Your troops are'} under attack! Press Space to look`, 'bad'); this.snd.play('alarm'); };
     game.hooks.built = b => { if (b.side === 'p') { this.toast(`${b.d.name} is ready`); this.snd.play('done'); this.dirty = 1; } };
     game.hooks.trained = u => { if (u.side === 'p') { this.snd.play('ready'); this.dirty = 1; } };
     game.hooks.levelUp = (s, l) => { if (s === 'p') { this.toast(`${BUILDINGS[SIDES[this.fac].hall].name} upgraded: ${SIDES[this.fac].levels[l - 1]}. New buildings and units unlocked`, 'good'); this.snd.play('levelup'); this.dirty = 1; } };
@@ -33,14 +39,14 @@ export class UI {
     game.hooks.wave = (n, t) => { if (t) { this.lastAlert = { x: cx(t), y: cy(t) }; } this.toast(n < 0 ? 'More enemies are coming in from the edge of the map' : 'Scouts report an enemy attack heading your way', 'bad'); };
     this.panelT = 0; this.mmT = 0; this.dirty = 1;
   }
-  destroy() { removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); }
+  destroy() { this.off.abort(); }
   mine() { return this.g.sel.filter(u => u.side === 'p' && u.cls === 'unit' && this.g.alive(u)); }
   onScreen(e) { const r = this.r, p = r.toScreen(cx(e), cy(e), 1); return p.z < 1 && p.x > -30 && p.x < r.W + 30 && p.y > -30 && p.y < r.H + 30; }
   zoom(d) { const r = this.r; r.cam.dist *= d > 0 ? 0.86 : 1.16; r.clampCam(); }
   // ---------- picking: what is under the mouse, judged on screen ----------
-  pick(px, py) { const g = this.g, r = this.r, w = r.toWorld(px, py); let best = null, bd = 1e9; const k = 46 / r.cam.dist;
+  pick(px, py) { const g = this.g, r = this.r, w = r.toWorld(px, py); let best = null, bd = 1e9; const k = 62 / (r.sd || r.cam.dist);
     for (const e of g.ents) { if (e.gone && !e.stump || e.dead || e.inside0) continue; if (e.side === 'e' && e.cls === 'unit' && !g.map.seen('p', e.x, e.y)) continue; if (e.cls !== 'unit' && !g.map.explored('p', e.x + 0.5, e.y + 0.5) && e.side !== 'p') continue;
-      if (e.cls === 'unit') { const s = r.toScreen(e.x, e.y, e.air ? 9 : e.big ? 1.4 : 0.9); const d = Math.hypot(px - s.x, py - s.y), rr = (e.big || e.air ? 34 : 16) * k + 6; if (d < rr && d < bd) { bd = d; best = e; } }
+      if (e.cls === 'unit') { const s = r.toScreen(e.x, e.y, e.air ? 10.5 : e.big ? 1.5 : 1.2); const d = Math.hypot(px - s.x, py - s.y), rr = (e.big || e.air ? 42 : 20) * k + 6; if (d < rr && d < bd) { bd = d; best = e; } }
       else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x - 0.2 && w.x < e.x + s + 0.2 && w.y >= e.y - 0.4 && w.y < e.y + s + 0.2) { const d = 40 + (e.cls === 'node' ? 10 : 0); if (d < bd) { bd = d; best = e; } } } }
     return best; }
   down(e) { const p = this.P(e); this.snd.resume(); const g = this.g;
@@ -70,16 +76,16 @@ export class UI {
       else g.sel = [t];
       if (t.side === 'p' && t.cls === 'unit') this.voice('select', t); this.dirty = 1; this.menu = 'main'; return; }
     const x0 = Math.min(d.x, d.x1), x1 = Math.max(d.x, d.x1), y0 = Math.min(d.y, d.y1), y1 = Math.max(d.y, d.y1);
-    let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? 9 : 0.9); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
+    let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? 10.5 : 1.2); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
     if (us.some(u => !u.d.worker)) us = us.filter(u => !u.d.worker || us.every(x => x.d.worker));
     if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.voice('select', us[0]); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
   move(e) { const p = this.P(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = true; this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
-    if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.75; this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) * k; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) * k * 1.25; this.r.clampCam(); }
+    if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.21; this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) * k; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) * k * 1.25; this.r.clampCam(); }
     if (this.drag) { this.drag.x1 = p.x; this.drag.y1 = p.y; }
     const t = this.pick(p.x, p.y); this.r.hover = t; const cv = this.r.cv; let cur = 'default';
     if (this.place) cur = 'crosshair'; else if (this.mode) cur = 'crosshair'; else if (t && t.side === 'e' && this.mine().length) cur = 'crosshair'; else if (t && t.cls === 'node' && this.mine().some(u => u.d.worker)) cur = 'pointer'; cv.style.cursor = cur; }
   // ---------- camera ----------
-  update(dt) { const r = this.r, sp = dt * (8 + r.cam.dist * 0.45); let mx = 0, my = 0;
+  update(dt) { const r = this.r, sp = dt * (4 + r.cam.dist * 0.27); let mx = 0, my = 0;
     if (this.keys.ArrowLeft) mx -= 1; if (this.keys.ArrowRight) mx += 1; if (this.keys.ArrowUp) my -= 1; if (this.keys.ArrowDown) my += 1;
     // edge scrolling like the classics: push the mouse to any screen edge, faster the deeper you push
     if (this.mouse.in && !this.drag && !this.pan && document.hasFocus()) { const W = innerWidth, H = innerHeight, x = this.mouse.cx ?? -1, y = this.mouse.cy ?? -1, B = 26;
@@ -113,9 +119,9 @@ export class UI {
     if (!(shift || d.wall) || g.why('p', 'bldg', this.place)) this.place = null; this.dirty = 1; }
   // ---------- overlay drawn inside the canvas: drag box and building ghost ----------
   overlay3d(x) { const d = this.drag;
-    if (d && (Math.abs(d.x1 - d.x) > 3 || Math.abs(d.y1 - d.y) > 3)) { x.strokeStyle = '#40ff40'; x.lineWidth = 1.5; x.fillStyle = 'rgba(64,255,64,0.08)'; const a = Math.min(d.x, d.x1), b = Math.min(d.y, d.y1), w = Math.abs(d.x1 - d.x), h = Math.abs(d.y1 - d.y); x.fillRect(a, b, w, h); x.strokeRect(a + 0.5, b + 0.5, w, h); }
+    if (d && (Math.abs(d.x1 - d.x) > 3 || Math.abs(d.y1 - d.y) > 3)) { x.strokeStyle = '#7dff8c'; x.lineWidth = 1.5; x.fillStyle = 'rgba(110,255,130,0.10)'; const a = Math.min(d.x, d.x1), b = Math.min(d.y, d.y1), w = Math.abs(d.x1 - d.x), h = Math.abs(d.y1 - d.y); x.fillRect(a, b, w, h); x.strokeRect(a + 0.5, b + 0.5, w, h); }
     if (this.place) { const dd = BUILDINGS[this.place], w = this.r.toWorld(this.mouse.x, this.mouse.y), tx = Math.floor(w.x - dd.size / 2 + 0.5), ty = Math.floor(w.y - dd.size / 2 + 0.5); this.r.setGhost(this.place, 'p', dd.size, tx, ty);
-      for (let j = 0; j < dd.size; j++) for (let i = 0; i < dd.size; i++) { const ok = this.g.map.buildable(tx + i, ty + j); const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => this.r.toScreen(tx + i + 0.06 + a * 0.88, ty + j + 0.06 + b * 0.88, 0.1)); x.fillStyle = ok ? 'rgba(60,255,60,0.3)' : 'rgba(255,40,40,0.45)'; x.beginPath(); c.forEach((p, k) => k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill(); } }
+      for (let j = 0; j < dd.size; j++) for (let i = 0; i < dd.size; i++) { const ok = this.g.map.buildable(tx + i, ty + j); const c = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([a, b]) => this.r.toScreen(tx + i + 0.06 + a * 0.88, ty + j + 0.06 + b * 0.88, 0.1)); x.fillStyle = ok ? 'rgba(90,255,120,0.26)' : 'rgba(255,50,40,0.42)'; x.beginPath(); c.forEach((p, k) => k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.fill(); } }
     else this.r.setGhost(null); }
   // ---------- top bar ----------
   top() { const g = this.g, r = g.res.p, F = SIDES[this.fac]; const pop = g.pop('p'), cap = g.popCap('p'); let goal = '';
@@ -123,7 +129,7 @@ export class UI {
     const html = ['a', 'b', 'c'].map(k => `<span class="res" title="${F.res[k]}"><i class="ic ${F.resIcon[k]}"></i>${Math.floor(r[k])}<small>${F.res[k]}</small></span>`).join('') + `<span class="res ${pop >= cap ? 'full' : ''}" title="Room"><i class="ic pop"></i>${pop}/${cap}</span><span class="goal">${goal}</span>`;
     if (html !== this._top) { $('topres').innerHTML = html; this._top = html; } }
   // ---------- bottom panel ----------
-  img(key) { if (this.portraits[key]) return this.portraits[key]; const [kind, k] = key.split(':'); const src = kind === 'u' ? this.art.units['p:' + k] : this.art.bldg['p:' + k]; if (!src) return ''; return this.portraits[key] = portrait(src, 40).toDataURL(); }
+  img(key) { return picture('p:' + key.split(':')[1]); }
   panel() { const g = this.g, sel = g.sel.filter(e => !e.gone && !e.dead), F = SIDES[this.fac]; if (sel.length !== g.sel.length) g.sel = sel; const cmds = []; let info = '', cards = '', queue = '';
     const push = (c, name, hk, opts = {}) => cmds.push({ c, name, hk, ...opts });
     const mine = sel.filter(e => e.side === 'p');
@@ -133,13 +139,13 @@ export class UI {
       const pic = e.cls === 'unit' ? this.img('u:' + e.type) : e.cls === 'bldg' && e.side === 'p' ? this.img('b:' + e.type) : '';
       let stats = ''; if (e.cls === 'node') stats = e.kind === 'tree' ? 'Engineers or drones cut it for wood.' : `${Math.floor(e.amount)} left. ${e.kind === 'oil' ? 'Army engineers pump fuel here.' : 'Swarm drones mine crystal here.'}`;
       else { stats = `<span class="hp">${Math.ceil(e.hp)}/${e.max}</span>`; if (d.w) stats += ` · Damage ${d.w.dmg}${d.w.kind === 'salvo' ? '×3' : ''} · Range ${d.w.range}`; stats += ` · Armour ${g.armorOf(e)}`; if (e.cls === 'bldg' && e.d.farm) stats += ` · Stock ${Math.floor(e.store)}`; if (e.inside?.length) stats += ` · ${e.inside.length}/${e.d.garrison} inside`; if (e.carry) stats += ` · Carrying ${e.carry.n} ${F.res[e.carry.k]}`; }
-      info = `<div class="one">${pic ? `<img src="${pic}">` : ''}<div><b style="color:${e.side === 'p' ? '#8f8' : e.side === 'e' ? '#f88' : '#ffd'}">${name}</b><p>${d?.role || ''}</p><p class="st">${stats}</p>${e.cls === 'bldg' && e.built < 1 ? `<p>Being built: ${Math.floor(e.built * 100)}%</p>` : ''}</div></div>`;
+      info = `<div class="one">${pic ? `<img src="${pic}">` : ''}<div><b class="${e.side === 'p' ? 'own' : e.side === 'e' ? 'foe' : ''}">${name}</b><p>${d?.role || ''}</p><p class="st">${stats}</p>${e.cls === 'bldg' && e.built < 1 ? `<p>Being built: ${Math.floor(e.built * 100)}%</p>` : ''}</div></div>`;
       if (e.cls === 'bldg' && e.side === 'p' && e.queue.length) queue = e.queue.map((q, i) => `<span data-q="${i}" title="Click to cancel">${q.unit ? `<img src="${this.img('u:' + q.unit)}">` : `<b>${TECH[q.tech].name.split(' ').map(w => w[0]).join('')}</b>`}${i === 0 ? `<em style="width:${Math.floor(q.t / q.T * 100)}%"></em>` : ''}</span>`).join('');
       if (e.cls === 'bldg' && e.side === 'p' && e.built >= 1) { for (const t of d.trains || []) { const u = UNITS[t]; push('train:' + t, u.name, u.key, { ic: this.img('u:' + t), cost: u.cost, why: g.why('p', 'unit', t), tip: u.role }); }
         for (const [k, t] of Object.entries(TECH)) if (t.at === e.type && t.side === this.fac) { if (g.tech.p.has(k) || (t.level && g.level.p >= t.level)) continue; if (t.level && g.level.p < t.level - 1) continue; push('train:' + k, t.name, t.level ? 'U' : (d.research || []).indexOf(k) >= 0 ? 'QWERT'[(d.research || []).indexOf(k)] : 'U', { cost: t.cost, why: g.why('p', 'tech', k), tip: t.desc, tech: 1 }); }
         if (d.trains) push('b:rally', 'Rally point', 'V', { tip: 'Where new units go. You can also right-click the ground or a tree' }); if (e.inside?.length) push('b:unload', 'Unload', 'D', { tip: 'Bring the soldiers out' }); }
     } else { const cnt = {}; for (const e of sel) cnt[e.type] = (cnt[e.type] || 0) + 1; info = `<div class="many"><b>${sel.length} selected</b><p>Click a card to pick one. Shift-click drops one. Ctrl-click keeps that kind.</p></div>`;
-      cards = sel.slice(0, 24).map(e => `<div class="card ${e.side}" data-id="${e.id}" title="${e.d.name}">${e.cls === 'unit' ? `<img src="${this.img('u:' + e.type)}">` : ''}<em style="width:${Math.floor(e.hp / e.max * 100)}%;background:${e.hp > e.max * 0.5 ? '#4e4' : e.hp > e.max * 0.25 ? '#ec4' : '#e44'}"></em></div>`).join(''); }
+      cards = sel.slice(0, 27).map(e => `<div class="card ${e.side}" data-id="${e.id}" title="${e.d.name}">${e.cls === 'unit' ? `<img src="${this.img('u:' + e.type)}">` : ''}<em style="width:${Math.floor(e.hp / e.max * 100)}%;background:${e.hp > e.max * 0.5 ? '#54e060' : e.hp > e.max * 0.25 ? '#ffc23a' : '#ff5a3a'}"></em></div>`).join(''); }
     const us = mine.filter(e => e.cls === 'unit');
     if (us.length && this.menu === 'main') { if (us.some(u => u.d.worker)) push('menu:build', 'Build', 'B', { tip: 'Open the building menu' });
       if (us.some(u => u.d.w && !u.d.worker)) push('u:amove', 'Attack-move', 'A', { tip: 'Move, and fight anything on the way' });
@@ -150,7 +156,7 @@ export class UI {
     const pw = [...g.tech.p].find(t => TECH[t].power); if (pw) push('power:x', POWERS[TECH[pw].power].name, 'X', { why: g.powerCd.p > 0 ? `Ready in ${Math.ceil(g.powerCd.p)}s` : null, tip: TECH[pw].desc });
     const key = info + cards + queue + JSON.stringify(cmds.map(c => [c.c, c.name, c.why]));
     if (key !== this._panel) { this._panel = key; $('selInfo').innerHTML = info; $('cards').innerHTML = cards; $('queue').innerHTML = queue;
-      $('cmds').innerHTML = cmds.map(c => `<button data-c="${c.c}" class="${c.why ? 'off' : ''}" data-why="${c.why || ''}" data-tip="${(c.tip || '').replace(/"/g, '&quot;')}" data-name="${c.name}" data-cost='${c.cost ? fmt(c.cost, this.fac) : ''}'>${c.ic ? `<img src="${c.ic}">` : ''}<span class="hk">${c.hk === 'Escape' ? 'Esc' : c.hk || ''}</span><b>${c.name}</b>${c.cost ? `<small>${fmt(c.cost, this.fac)}</small>` : ''}</button>`).join('');
+      $('cmds').innerHTML = cmds.map(c => `<button data-c="${c.c}" class="${c.why ? 'off' : ''} ${c.ic ? 'pic' : ''} ${c.name[0] === '●' ? 'sel' : ''}" data-why="${c.why || ''}" data-tip="${(c.tip || '').replace(/"/g, '&quot;')}" data-name="${c.name}" data-cost='${c.cost ? fmt(c.cost, this.fac) : ''}'>${c.ic ? `<img src="${c.ic}">` : icon(c.c)}<span class="hk">${c.hk === 'Escape' ? 'Esc' : c.hk || ''}</span><b>${c.name.replace('● ', '')}</b>${c.cost ? `<small>${fmt(c.cost, this.fac)}</small>` : ''}</button>`).join('');
       this.cmdKeys = {}; for (const c of cmds) if (c.hk && c.hk !== 'Escape') this.cmdKeys[c.hk] = c.c; this.cmdList = cmds; } }
   tip(b) { const t = $('tip'); if (!b) { t.style.display = 'none'; return; } t.innerHTML = `<b>${b.dataset.name}</b>${b.dataset.cost ? `<div>${b.dataset.cost}</div>` : ''}<p>${b.dataset.tip}</p>${b.dataset.why ? `<p class="why">${b.dataset.why}</p>` : ''}`; t.style.display = 'block'; const r = b.getBoundingClientRect(); t.style.left = Math.max(4, Math.min(innerWidth - 260, r.left - 60)) + 'px'; t.style.bottom = (innerHeight - r.top + 6) + 'px'; }
   // ---------- step-by-step hints ----------

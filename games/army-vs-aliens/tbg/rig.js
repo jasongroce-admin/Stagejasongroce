@@ -1,7 +1,7 @@
 // Jointed soldiers. Each army's body parts are drawn as instances, so a whole platoon costs a handful of draws.
 // A pose is a few targets (hips, hands, feet, lean); the elbows and knees are worked out from those.
 import * as THREE from 'three';
-import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
+import {mergeGeometries} from '../vendor/BufferGeometryUtils.js';
 import {strip,box,cylX,cylY,ball,tube} from './vehicles.js';
 import {KIT,HATS,FACE,stack,limb,hand} from './people.js';
 import {NOISE,BUMP,clamp} from './core.js';
@@ -11,10 +11,7 @@ const FOOT={us:()=>[stack([[-.01,.14,.124,-.004],[.0,.142,.126,-.004],[.05,.135,
   uk:()=>[stack([[.045,.185,.165,0],[.055,.187,.167,0],[.065,.128,.112,0],[.1,.112,.098,0],[.128,.07,.062,0]],18)],
   su:()=>[stack([[-.02,.142,.126,-.006],[.05,.132,.116,-.006],[.1,.108,.096,-.006],[.14,.055,.05,-.006]],16)],
   de:()=>HATS.de().hat,jp:()=>HATS.jp().hat};
-for(const k of['mod','gun','rkt','snp'])FOOT[k]=FOOT.us;
 // engineers wear a hard hat with a brim; the officer a beret
-FOOT.eng=()=>[stack([[-.005,.15,.15,0],[.005,.15,.15,0],[.02,.122,.118,0],[.07,.118,.112,0],[.12,.09,.085,0],[.15,.04,.04,0]],18)];
-FOOT.off=()=>[stack([[.0,.115,.11,-.01],[.03,.13,.125,-.005],[.06,.12,.13,.01],[.075,.06,.08,.02]],16)];
 const C=h=>new THREE.Color(h),SKIN=C(0xa9785a),BOOT=C(0x1d1a17),STEEL=C(0x26272a),WOOD=C(0x4f3520),BRASS=C(0x8a6b34);
 const HELM={us:0x4a4c33,uk:0x575337,su:0x3f4a33,de:0x43473f,jp:0x6d6239,mod:0x5a5a40,gun:0x484e36,rkt:0x8a7a56,snp:0x4e5a2a,eng:0xf08a10,off:0x8a1414};
 // Weld painted shapes together: [[colour, shapes], ...]

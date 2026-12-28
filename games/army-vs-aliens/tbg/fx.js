@@ -42,14 +42,17 @@ export class FX{
     this.lights=[0,1,2].map(()=>{const l=new THREE.PointLight(0xffa04a,0,60,1.7);scene.add(l);l.k=0;return l;});this.li=0;this.soil=[.3,.24,.17];this.dustC=[.55,.5,.43];this.wind=0;}
   setup(m,sky){const u=this.u;u.uSun.value.copy(sky.dir);u.uSunC.value.set(m.sky.sun).multiplyScalar(m.sky.power*.3);u.uAmb.value.set(m.sky.c2).multiplyScalar(.5*m.sky.amb);u.uFog.value.set(m.sky.fog||m.sky.hor);u.uFd.value=m.sky.haze;this.soil=new THREE.Color(m.ground.uD1).multiplyScalar(1.3).toArray();this.dustC=new THREE.Color(m.ground.uD2).lerp(new THREE.Color(.5,.5,.5),.45).toArray();this.p.length=0;this.waves.length=0;this.later.length=0;this.lights.forEach(l=>{l.intensity=0;l.k=0;});}
   // Past most of the budget, plain smoke is skipped first so fire, sparks and debris still show.
-  add(o){const n=this.p.length;if(n>=this.cap*.8&&!o.heat&&!o.str&&!o.clod&&!o.trail&&Math.random()<.65)return;if(n>=this.cap)this.p.splice(0,24);if(o.keep&&n>this.cap*.8)return;o.t=0;o.r=o.r??rand(6.28);o.vr=o.vr??rand(-.5,.5);o.k=Math.random()*4|0;o.g=o.g||0;o.drag=o.drag??1;o.s1=o.s1??o.s0;o.heat=o.heat||0;o.str=o.str||0;this.p.push(o);}
+  add(o){const n=this.p.length;
+    // seen from above, smoke must not hide the troops, so it is thinner and clears sooner, more so in a big fight
+    if(!o.heat&&!o.str&&!o.clod){const k=1-.45*Math.min(1,n/500);o.a*=.62*k;o.life*=.62*k;o.s1=(o.s1??o.s0)*.8;}else if(o.cool)o.life*=.75;
+    if(n>=this.cap*.8&&!o.heat&&!o.str&&!o.clod&&!o.trail&&Math.random()<.65)return;if(n>=this.cap)this.p.splice(0,24);if(o.keep&&n>this.cap*.8)return;o.t=0;o.r=o.r??rand(6.28);o.vr=o.vr??rand(-.5,.5);o.k=Math.random()*4|0;o.g=o.g||0;o.drag=o.drag??1;o.s1=o.s1??o.s0;o.heat=o.heat||0;o.str=o.str||0;this.p.push(o);}
   smoke(x,y,z,s,life=3,c=.09,a=.55,vy=2){this.add({x:x+rand(-.4,.4),y,z:z+rand(-.4,.4),vx:rand(-.6,.6),vy:vy*rand(.7,1.3),vz:rand(-.4,.4),life:life*rand(.7,1.2),s0:s*.5,s1:s*2,c:[c,c*.95,c*.9],a,drag:.5,w:1});}
   dust(x,y,z,s=2){const d=this.dustC;this.add({x,y,z,vx:rand(-1.6,1.6),vy:rand(.3,1.8),vz:rand(-.5,1.4),life:rand(1,2.4),s0:s*.5,s1:s*1.6,c:[d[0]*.8,d[1]*.8,d[2]*.8],a:.3,drag:1.4,w:.6});}
   cloud(x,y,z,s){const k=rand(.42,.6);this.add({x,y,z,vx:rand(-5,5),vy:rand(.4,3),vz:rand(-1,4),life:rand(2.6,5.5),s0:s*.55,s1:s*1.7,c:[k,k*.94,k*.86],a:.5,drag:1.3,w:.7});}
   flame(x,y,z,s){this.add({x:x+rand(-.3,.3),y,z:z+rand(-.3,.3),vx:rand(-.4,.4),vy:rand(1.6,3.6),vz:0,life:rand(.4,.85),s0:s*.7,s1:s*.35,c:[.06,.04,.03],a:.85,heat:rand(.7,1.05),drag:.4,w:.8});if(Math.random()<.2)this.smoke(x,y+1.2,z,s*1.1,2.6,.05,.42,3);}
   spark(x,y,z,n,v=16,h=1.1){for(let i=0;i<n;i++){const a=rand(6.28),b=rand(-.1,1),s=v*rand(.3,1);this.add({x,y,z,vx:Math.cos(a)*s,vy:b*s+2,vz:Math.sin(a)*s*.6,life:rand(.25,.9),s0:rand(.035,.08),s1:.02,c:[1,.5,.2],a:1,heat:h,g:16,drag:.6,str:1.4});}}
   splash(x,y,z,s){for(let i=0;i<10*s+3;i++)this.add({x:x+rand(-s,s),y,z:z+rand(-s,s),vx:rand(-2,2)*s,vy:rand(4,13)*Math.sqrt(s),vz:rand(-1,1),life:rand(.7,1.4),s0:.4*s,s1:1.5*s,c:[.75,.8,.82],a:.5,g:15,drag:.4});}
-  light(x,y,z,k,c=0xffa04a){const l=this.lights[this.li=(this.li+1)%3];l.position.set(x,y+1.5,z+3);l.k=k;l.color.set(c);}
+  light(x,y,z,k,c=0xffa04a){const l=this.lights[this.li=(this.li+1)%3];l.position.set(x,y+1.5,z+3);l.k=Math.min(k*.4,420);l.color.set(c);}
   muzzle(x,y,dx,dy,s=1,z=0,dz=0,k=1){this.light(x,y,z,260*s);for(let i=0;i<9;i++){const f=rand(2,16)*s;this.add({x:x+dx*i*.16*s,y:y+dy*i*.16*s,z:z+dz*i*.16*s,vx:dx*f,vy:dy*f,vz:dz*f+rand(-1,1),life:rand(.08,.2),s0:rand(.35,.75)*s,s1:.2,c:[.2,.1,.05],a:1,heat:1.5,drag:3});}
     for(let i=0;i<10;i++){const f=rand(1,11)*s,q=rand(-3,3);this.add({x,y,z,vx:dx*f+rand(-1,1),vy:dy*f+rand(-.6,1.4),vz:dz*f+q,life:rand(.8,2),s0:.5*s,s1:2.1*s,c:[.5,.48,.45],a:.34*k,drag:3,w:1});}
     const g=this.ter.at(x,z);if(y-g<4)for(let i=0;i<8;i++)this.dust(x+rand(-3,3)*s,g+.3,z+rand(0,3),1.7*s);}
@@ -69,7 +72,7 @@ export class FX{
     for(let i=0;i<8+R;i++)this.add({x:x+rand(-R,R)*.4,y:y+rand(0,R*.5),z:z+rand(-R,R)*.3,vx:rand(-2.4,2.4),vy:rand(1.4,5.5)*Math.sqrt(s),vz:rand(-1,1),life:rand(1.8,4.6),s0:R*.3,s1:R*rand(.7,1.15),c:o.dirt?[...this.dustC].map(v=>v*.55):[.085,.08,.075],a:.56,drag:1,w:1});
     this.spark(x,y+.3,z,10+R*3,13+R*2,1.25);
     if(low){for(let i=0;i<16;i++){const a=i/16*6.28,v=rand(8,15)*Math.sqrt(s);this.add({x,y:g+.5,z,vx:Math.cos(a)*v,vy:rand(.4,1.6),vz:Math.sin(a)*v*.8,life:rand(1,2.3),s0:R*.22,s1:R*.7,c:[...this.dustC].map(v=>v*.85),a:.42,drag:2.6,w:.7});}
-      for(let i=0;i<20+R*5;i++){const a=rand(6.28),e=rand(.75,1.45),v=rand(7,20)*Math.sqrt(s);this.add({x,y:y+.3,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,life:rand(1,2.3),s0:rand(.08,.34)*Math.sqrt(s),c:this.soil,a:1,g:16,drag:.15,vr:rand(-9,9),clod:1});}
+      for(let i=0;i<10+R*3;i++){const a=rand(6.28),e=rand(.75,1.45),v=rand(7,20)*Math.sqrt(s);this.add({x,y:y+.3,z,vx:Math.cos(a)*Math.cos(e)*v,vy:Math.sin(e)*v,vz:Math.sin(a)*Math.cos(e)*v,life:rand(1,2.3),s0:rand(.06,.2)*Math.sqrt(s),c:this.soil,a:1,g:16,drag:.15,vr:rand(-9,9),clod:1});}
       for(let i=0;i<7;i++){const v=rand(6,14)*Math.sqrt(s);this.add({x:x+rand(-1,1),y,z,vx:rand(-3,3),vy:v,vz:rand(-1,1),life:rand(.9,1.8),s0:R*.2,s1:R*.55,c:this.soil,a:.8,g:9,drag:1.2,w:.3});}}}
   update(dt,cam){const P=this.p,A=this.sets.map(s=>s.map(t=>t.array)),cnt=[0,0];let n=0;
     for(let i=0;i<P.length;i++){const p=P[i];p.t+=dt;if(p.t>=p.life)continue;const k=p.t/p.life,d=Math.exp(-p.drag*dt);p.vx*=d;p.vy=p.vy*d-p.g*dt;p.vz*=d;if(p.w)p.vx+=this.wind*p.w*dt*1.4;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.r+=p.vr*dt;

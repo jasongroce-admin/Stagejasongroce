@@ -11,22 +11,22 @@
 <body>
 <section class="screen on" id="title">
   <div class="logo"><small>A strategy game</small><h1>ARMY <em>vs</em> ALIENS</h1><p>The battle for Harlan Valley</p></div>
-  <div class="art"><canvas id="artA" width="230" height="96"></canvas><span>VS</span><canvas id="artB" width="230" height="96"></canvas></div>
   <button class="big" id="btnPlay">Play</button>
   <div class="diff">Difficulty: <button data-diff="0">Recruit</button><button data-diff="1">Regular</button><button data-diff="2">Veteran</button></div>
-  <p class="note">In progress build. Best on a computer with a mouse. Pixel art is drawn sharp at 2x or 3x zoom (mouse wheel).</p>
+  <div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div>
+  <p class="note">In-progress build. Best on a computer with a mouse.</p>
 </section>
 <section class="screen" id="sides">
   <h2>Choose your side</h2>
   <div class="pick">
-    <button id="pickArmy" class="side army"><b>The Army</b><p>Engineers, riflemen, battle tanks, stealth jets and an orbital strike satellite.</p><small>Rations · Lumber · Fuel</small></button>
+    <button id="pickArmy" class="side army"><b>The Army</b><p>Engineers, riflemen, battle tanks, stealth jets and a satellite that strikes from orbit.</p><small>Rations · Lumber · Fuel</small></button>
     <button id="pickAliens" class="side aliens"><b>The Swarm</b><p>Drones, skitters, brutes and behemoths, void wasps and the mothership's meteor.</p><small>Ichor · Biomass · Crystal</small></button>
   </div>
   <button id="sidesBack">Back</button>
 </section>
 <section class="screen" id="camp"><h2 id="campTitle"></h2><p id="campBlurb"></p><div id="levels"></div><button id="campBack">Back</button></section>
 <section class="screen" id="brief"><div class="paper"><h2 id="briefTitle"></h2><h3 id="briefPlace"></h3><div id="briefText"></div><p class="goal" id="briefGoal"></p><div class="row"><button id="briefBack">Back</button><button class="big" id="briefGo">Begin</button></div></div></section>
-<section class="screen" id="loading"><h2>Preparing the battlefield</h2><div class="bar"><div id="loadBar"></div></div><p>Building every unit and building as sharp pixel art.</p></section>
+<section class="screen" id="loading"><h2 id="loadName">Preparing the battlefield</h2><div class="bar"><div id="loadBar"></div></div><p>Building the valley, both armies and every home.</p></section>
 <section class="screen" id="end"><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button id="endMap">Campaign</button><button id="endRetry" class="big">Try again</button><button id="endNext" class="big">Next battle</button></div></section>
 <section class="screen" id="hud">
   <div id="top"><div id="topres"></div><div class="btns"><button id="fullBtn">Full screen</button><button id="speed">1x</button><button id="menuBtn">Menu</button></div></div>
@@ -34,12 +34,12 @@
   <div id="hint"><span id="hintStep"></span><p id="hintText"></p><div><button id="hintGo">Show me</button><button id="hintHide">Hide (Tab)</button></div></div>
   <div id="toasts"></div>
   <div id="panel">
-    <canvas id="mini" width="160" height="160"></canvas>
+    <div id="mapbox"><canvas id="mini" width="380" height="380"></canvas></div>
     <div id="sel"><div id="selInfo"></div><div id="queue"></div><div id="cards"></div></div>
     <div id="cmds"></div>
   </div>
   <div id="tip"></div>
-  <div id="pause"><div class="paper"><h2>Paused</h2><button id="resume" class="big">Resume</button><button id="sndBtn">Sound: on</button><button id="quit">Leave battle</button>
+  <div id="pause"><div class="paper"><h2>Paused</h2><button id="resume" class="big">Resume</button><button id="sndBtn">Sound: on</button><div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div><button id="quit">Leave battle</button>
     <p class="keys">Drag to select · Right-click to order · A attack-move · S stop · H hold · B build · F/G/Z/C/N formations · Ctrl+number saves a group · Space jumps to the last alert · . finds idle workers · Mouse wheel zooms · Push the mouse to the screen edge to scroll</p></div></div>
 </section>
 <script type="module" src="js/main.js"></script>
