@@ -5,6 +5,7 @@ const sweep = (v, f, f2, d, shape = 0, a = 0, curve = 1) => [v, 0, f, a, 0, d, s
 const noise = (v, d, filter, a = 0, s = 0) => [v, 0, 900, a, s, d, 4, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, filter];
 export const RECIPES = {
   bullet: [noise(0.5, 0.03, 1800), noise(1.6, 0.09, -1500), sweep(0.7, 170, 55, 0.07), noise(0.5, 0.3, -450, 0.02)],
+  flak: [noise(0.6, 0.04, 1300), noise(1.7, 0.14, -950), sweep(1, 130, 45, 0.14), noise(0.6, 0.45, -350, 0.05)],
   rocket: [noise(1.2, 0.5, -1100, 0.03, 0.08), noise(0.1, 0.4, 1500, 0.02), sweep(0.5, 120, 45, 0.3)],
   salvo: [noise(1.3, 0.55, -900, 0.02, 0.1), noise(0.14, 0.4, 1300, 0.02), sweep(0.7, 110, 40, 0.35)],
   shell: [noise(0.6, 0.04, 900), noise(2, 0.28, -700), sweep(1.3, 95, 32, 0.4), noise(1, 0.9, -260, 0.04)],
@@ -23,7 +24,7 @@ export const RECIPES = {
   enter: [noise(0.7, 0.05, -1400), noise(0.4, 0.09, -900, 0.07), sweep(0.4, 140, 80, 0.06)],
   die: [[0.8, 0, 210, 0.02, 0.06, 0.28, 2, 1.3, -0.8, 0, 0, 0, 0, 0.02, 24, 0, 0, 1, 0, 0, -800], noise(0.4, 0.25, -700, 0.05)],
 };
-const LOUD = { bullet: 0.42, melee: 0.4, acid: 0.4, pulse: 0.36, zap: 0.55, sonic: 0.4, beam: 0.34, die: 0.36, portal: 0.5, warp: 0.5, enter: 0.35, rocket: 0.6, salvo: 0.65, shell: 0.85, impact: 0.7, collapse: 0.85, boomBig: 0.95, strike: 1 };
+const LOUD = { bullet: 0.42, melee: 0.4, acid: 0.4, pulse: 0.36, zap: 0.55, sonic: 0.4, beam: 0.34, die: 0.36, portal: 0.5, warp: 0.5, enter: 0.35, rocket: 0.6, flak: 0.5, salvo: 0.65, shell: 0.85, impact: 0.7, collapse: 0.85, boomBig: 0.95, strike: 1 };
 /** Mix one sound's layers to samples. pitch shifts it slightly, so repeated shots are not identical. */
 export function mix(build, rate, k, pitch = 1) { const L = RECIPES[k].map(p => { const q = [...p]; q[2] *= pitch; return build(...q); }), n = Math.max(...L.map(l => l.length)), out = new Float32Array(n); for (const l of L) for (let i = 0; i < l.length; i++) out[i] += l[i];
   let top = 0; for (let i = 0; i < n; i++) { out[i] = Math.tanh(out[i] * 1.2); top = Math.max(top, Math.abs(out[i])); } const g = LOUD[k] / (top || 1), end = Math.min(n, rate * 0.02); for (let i = 0; i < n; i++) out[i] *= g * Math.min(1, (n - i) / end); return out; }
