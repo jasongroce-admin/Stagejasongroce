@@ -73,7 +73,7 @@ export class Bomber extends Troops{
     else if(b.S>-LEAD+GAP*3)this.leave(true);
     b.kick=Math.max(0,(b.kick||0)-dt*5);
     if((b.flak-=dt)<0){b.flak=rand(.35,1.1);const s=b.S+rand(10,60),l=b.lat+rand(-34,34),x=b.x+b.dx*s+b.px*l,z=b.z+b.dz*s+b.pz*l,y=b.y+rand(26,46);
-      for(let i=0;i<3;i++)this.fx.add({x:x+rand(-1,1),y,z:z+rand(-1,1),vx:rand(-1,1),vy:.4,vz:rand(-1,1),life:1.5,s0:1,s1:2.6,c:[.1,.095,.09],a:.6,drag:1,w:.4});this.fx.add({x,y,z,vx:0,vy:0,vz:0,life:.12,s0:1.6,s1:.4,c:[.3,.15,.05],a:1,heat:1.6});this.sfx.noise(1500,160,.3,.14,'lowpass',.7);b.jolt=rand(.4,1);}
+      for(let i=0;i<3;i++)this.fx.add({x:x+rand(-1,1),y,z:z+rand(-1,1),vx:rand(-1,1),vy:.4,vz:rand(-1,1),life:1.5,s0:1,s1:2.6,c:[.1,.095,.09],a:.6,drag:1,w:.4});this.fx.add({x,y,z,vx:0,vy:0,vz:0,life:.12,s0:1.6,s1:.4,c:[.3,.15,.05],a:1,heat:1.6});this.sfx.play('mid',{v:.3,rate:rand(1.2,1.5)});b.jolt=rand(.4,1);}
     b.jolt=Math.max(0,(b.jolt||0)-dt*2.5);}
   frame(real){if(this.mk&&this.state==='play')this.mapRun(Math.min(real,.05));if(this.bs&&this.state!=='pause')this.sightRun(Math.min(real,.05));super.frame(real);if((this.bs||this.mk)&&this.arrow)this.arrow.visible=false;}
   step(dt){super.step(dt);if(this.state!=='menu')this.sorties=this.sorties.filter(s=>s.step(dt));if(this.mk){if(this.state!=='play'||this.player.dead)this.mk=null;else{this.mk.t+=dt;this.aimMark();}}if(this.state!=='play'||this.flat)return;if(!this.bs)this.charge=Math.min(1,this.charge+dt/95);if(this.airReady&&!this.mk&&!this.sorties.length&&!this.raidTold&&this.t>5&&!this.bs){this.raidTold=true;this.ui.hint('raid');}}
