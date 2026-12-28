@@ -9,7 +9,7 @@ import { T } from './map.js';
 import { cx, cy, hidden } from './game.js';
 import { SIDES, UNITS, BUILDINGS, TEAM, PORTAL } from './data.js';
 import { engine, photo } from './engine.js';
-import { Pool, rigid } from './batch.js';
+import { Pool, levels, rigid } from './batch.js';
 import { model, figure, isMan, ALIEN, MAN, variant, remodel, retire } from './models.js';
 import { deck } from './base.js';
 import { lookOf } from './looks.js';
@@ -59,11 +59,11 @@ export class Renderer {
     for (const d of this.decks) blocked.push([d.x0 - 2, d.x1 + 2, d.z0 - 2, d.z1 + 2]); prog(0.35); await rest();
     flora.props.barns = []; flora.props.carve(m, world.list); ter.finish(); world.settleIn(0, 0); prog(0.5); await rest();
     WEATHER.wet.value = m.weather?.kind === 1 ? 0.7 : 0; sky.set(m); water.set(m.water); weather.set(m.weather); fx.setup(m, sky); fx.wind = m.wind[0]; flora.build(m, blocked, false, true); this.byTree = new Map(this.wood.map((e, i) => [e, flora.trees[i]])); this.trees = this.wood.slice(); prog(0.65); await rest();
-    for (const b of M.bridges) { const long = (b.b - b.a + 1.8) * TS, w = b.w * TS, k = rigid(deck(long, w)); k.fine = 0.2; const p = new Pool(scene, k, 1), i = M.bridges.indexOf(b), d = this.decks[i]; p.begin(); p.add(new THREE.Matrix4().makeRotationY(b.vert ? PI / 2 : 0).setPosition((d.x0 + d.x1) / 2, d.y, (d.z0 + d.z1) / 2)); p.end(true); this.extra.push(p); }
+    for (const b of M.bridges) { const long = (b.b - b.a + 1.8) * TS, w = b.w * TS, k = rigid(deck(long, w)); k.fine = 0.2; const p = new Pool(scene, k, 1), i = M.bridges.indexOf(b), d = this.decks[i]; p.begin(); p.add(new THREE.Matrix4().makeRotationY(b.vert ? PI / 2 : 0).setPosition((d.x0 + d.x1) / 2, d.y, (d.z0 + d.z1) / 2)); p.end(1); this.extra.push(p); }
     this.boulders(r); this.mapPictures(); this.markers();
     const u = E.post.out.uniforms; u.ex.value = m.grade.ex; u.sat.value = m.grade.sat; u.tint.value.set(...m.grade.tint); u.film.value = 1; u.lo.value.set(...(m.grade.lo || [0.9, 0.99, 1.12])); u.hi.value.set(...(m.grade.hi || [1.05, 1.0, 0.92])); E.post.sun = E.sky.sun; E.post.vol = m.mist || 0; E.post.mixM.uniforms.uCs.value = m.clouds || 0;
     // get every model of both sides ready, so nothing stalls in the middle of a fight
-    const keys = [...Object.keys(UNITS).map(k => [k, UNITS[k]]), ...Object.keys(BUILDINGS).map(k => [k, BUILDINGS[k]])]; let i = 0; for (const [k, d] of keys) { model(k, g.fac.p === d.side ? 'p' : 'e'); if (++i % 4 === 0) { prog(0.65 + 0.2 * i / keys.length); await rest(); } }
+    const keys = [...Object.keys(UNITS).map(k => [k, UNITS[k]]), ...Object.keys(BUILDINGS).map(k => [k, BUILDINGS[k]])]; let i = 0; for (const [k, d] of keys) { for (const _ of levels(model(k, g.fac.p === d.side ? 'p' : 'e'))); if (++i % 4 === 0) { prog(0.65 + 0.2 * i / keys.length); await rest(); } }
     i = 0; for (const [k, d] of keys) if (d.side === g.fac.p) { this.snap(k); if (++i % 3 === 0) { prog(0.85 + 0.15 * i / 24); await rest(); } } prog(1); }
   // everything that belongs to the last battle goes
   wipe() { const { fx, scene } = this.E; fx.p.length = 0; fx.waves = []; fx.later = []; for (const o of scene.userData.battle || []) o.free ? o.free() : (scene.remove(o), o.geometry?.dispose(), o.dispose?.()); scene.userData.battle = []; this.extra = scene.userData.battle; }
@@ -84,7 +84,7 @@ export class Renderer {
 
   // ---------- pictures for the panel ----------
   snap(k) { const R = this.E.R, m = model(k, 'p'), id = 'p:' + k; if (isMan(k)) { const f = figure(k, 'p'); return photo(R, id, f, { at: [0.06, 1.36, 0], r: 0.42, a: -0.42, p: 0.1, zoom: 0.95 }); }
-    const s = new THREE.Group(), p = new Pool(s, m, 1); s.updateMatrixWorld = () => {}; p.begin(); p.add(new THREE.Matrix4().makeScale(m.scale, m.scale, m.scale), 1, 0, -0.25); p.end(true); for (const o of p.meshes) o.updateMatrixWorld(true); const b = new THREE.Box3(); if (m.vat) b.setFromBufferAttribute(m.parts[0].g.attributes.position); else for (const q of m.parts) if (!q.node) b.union(new THREE.Box3().setFromBufferAttribute(q.g.attributes.position)); const c = b.getCenter(V(0, 0, 0)).multiplyScalar(m.scale), r = b.getSize(V(0, 0, 0)).length() * m.scale * 0.5; if (!UNITS[k]) c.y = Math.max(c.y, 0.3); const u = photo(R, id, s, { at: [c.x, c.y, c.z], r, a: UNITS[k] ? -0.7 : -0.6, p: UNITS[k] ? 0.32 : 0.55, zoom: UNITS[k] ? 0.72 : 0.7 }); p.free(); return u; }
+    const s = new THREE.Group(), p = new Pool(s, m, 1); s.updateMatrixWorld = () => {}; p.begin(); p.add(new THREE.Matrix4().makeScale(m.scale, m.scale, m.scale), 1, 0, -0.25); p.end(0); for (const o of p.meshes) o.updateMatrixWorld(true); const b = new THREE.Box3(); if (m.vat) b.setFromBufferAttribute(m.parts[0].g.attributes.position); else for (const q of m.parts) if (!q.node) b.union(new THREE.Box3().setFromBufferAttribute(q.g.attributes.position)); const c = b.getCenter(V(0, 0, 0)).multiplyScalar(m.scale), r = b.getSize(V(0, 0, 0)).length() * m.scale * 0.5; if (!UNITS[k]) c.y = Math.max(c.y, 0.3); const u = photo(R, id, s, { at: [c.x, c.y, c.z], r, a: UNITS[k] ? -0.7 : -0.6, p: UNITS[k] ? 0.32 : 0.55, zoom: UNITS[k] ? 0.72 : 0.7 }); p.free(); return u; }
 
   // ---------- opening cut scene ----------
   // A short flight over the real battlefield: the valley, the enemy, then down to the player's own base and into play.
@@ -123,9 +123,9 @@ export class Renderer {
     const F = this.film && this.focus, near = this.sd < 38, X = F ? F.x : this.X(this.cam.x), Z = F ? F.z : this.Z(this.cam.y); this.view = { X, Z, r: this.sd * 1.35 + 14 }; for (const o of [this.ring, this.wide, this.bolt, this.blob, this.pole]) o.count = 0; for (const p of this.pools.values()) p.begin();
     this.fogA = (this.fogA || 0) + dt; if (this.fogA > 0.05) { this.fogStep(this.fogA); this.fogA = 0; }
     this.grow(); this.nodes(dt); for (const e of g.live) { if (e.gone) continue; if (e.cls === 'bldg') this.house(e, dt); else this.unit(e, dt); } this.wrecks(dt); this.events(dt); this.flying(dt); this.gates(dt); this.rings(); this.ghostly();
-    for (const p of this.pools.values()) p.end(near);
+    let load = 0; for (const p of this.pools.values()) load += p.weight(); this.crowd = load > (this.crowd ? 1.1e6 : 1.4e6); for (const p of this.pools.values()) p.end(this.crowd || !this.q.level ? 2 : near ? 0 : 1); // a great battle uses plainer copies
     for (const o of [this.ring, this.wide, this.bolt, this.blob, this.pole]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
-    const { flora, world, fx, sky, ter, cam } = E, w = this.m.wind[0]; for (const [e, h] of this.homes.entries()) this.homeCheck(h, dt); flora.view = cam.matrixWorldInverse; flora.near({ x: X, z: Z + this.sd * 0.12, dx: 0, dz: 0 }, cam.position.y); if (flora.grass) { flora.grass.visible = this.q.level > 0 && this.sd < 46; flora.sow(X, Z, 700); } flora.update(dt, this.time, w, fx); world.focus(X, Z + 10, 0, -1); world.update(Math.min(dt, 0.04), [], { rubble: () => g.hooks.sound?.('impact'), gate: () => false, glass() {} }); fx.update(dt, cam);
+    const { flora, world, fx, sky, ter, cam } = E, w = this.m.wind[0]; for (const [e, h] of this.homes.entries()) this.homeCheck(h, dt); flora.show(this.film ? 'all' : `${Math.round(X / 3)},${Math.round(Z / 3)},${Math.round(this.sd / 3)}`, (x, z) => this.film || this.shown(x, z, 20)); flora.view = cam.matrixWorldInverse; flora.near({ x: X, z: Z + this.sd * 0.12, dx: 0, dz: 0 }, cam.position.y); if (flora.grass) { flora.grass.visible = this.q.level > 0 && this.sd < 46; flora.sow(X, Z, 700); } flora.update(dt, this.time, w, fx); world.focus(X, Z + 10, 0, -1); world.update(Math.min(dt, 0.04), [], { rubble: () => g.hooks.sound?.('impact'), gate: () => false, glass() {} }); fx.update(dt, cam);
     sky.follow(X, this.sy, Math.min(100, this.sd * 1.12), this.time, Z - this.sd * 0.1); sky.dome.position.copy(cam.position); E.water.u.uT.value = this.time; E.weather.update(this.time, P.set(X, this.sy + 8, Z).clone(), w); ter.flush();
     this.mirrored(cam); E.post.mixM.uniforms.uTm.value = this.time; { const a = E.post.aoM.uniforms; a.uRe.value = clamp(this.sd * 0.05, 1.5, 3.4); a.uFar.value = clamp(this.sd / 45, 1, 2); }
     E.R.info.reset(); E.post.render(E.scene, cam, fx, sky.dir, 1); this.overlay(dt, ui); }

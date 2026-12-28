@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Army vs Aliens: battle</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="A real-time strategy game in the style of the classics. Lead the Army or the alien Collectors. Build a base, gather supplies and win the war for Harlan Valley.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body>
+<section class="screen" id="brief"><div class="paper"><h2 id="briefTitle"></h2><h3 id="briefPlace"></h3><div id="briefText"></div><p class="goal" id="briefGoal"></p><div class="row"><button id="briefBack">Back</button><button class="big" id="briefGo">Begin</button></div></div></section>
+<section class="screen on" id="loading"><h2 id="loadName">Preparing the battlefield</h2><div class="bar"><div id="loadBar"></div></div><p>Building the valley, both armies and every home.</p></section>
+<section class="screen" id="end"><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button id="endMap">Campaign</button><button id="endRetry" class="big">Try again</button><button id="endNext" class="big">Next battle</button></div></section>
+<section class="screen" id="hud">
+  <div id="top"><div id="topres"></div><div class="btns"><button id="fullBtn">Full screen</button><button id="speed">1x</button><button id="menuBtn">Menu</button></div></div>
+  <canvas id="view"></canvas><canvas id="ov"></canvas>
+  <div id="hint"><span id="hintStep"></span><p id="hintText"></p><div><button id="hintGo">Show me</button><button id="hintHide">Hide (Tab)</button></div></div>
+  <div id="toasts"></div>
+  <div id="panel">
+    <div id="mapbox"><canvas id="mini" width="380" height="380"></canvas></div>
+    <div id="sel"><div id="selInfo"></div><div id="queue"></div><div id="cards"></div></div>
+    <div id="cmds"></div>
+  </div>
+  <div id="tip"></div>
+  <div id="film"><p id="filmPlace"></p><p id="filmText"></p><button id="filmSkip">Skip</button></div>
+  <div id="pause"><div class="paper"><h2>Paused</h2><button id="resume" class="big">Resume</button><button id="sndBtn">Sound: on</button><div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div><button id="quit">Leave battle</button>
+    <p class="keys">Drag to select · Right-click to order · A attack-move · S stop · H hold · B build · F/G/Z/C/N formations · Ctrl+number saves a group · Space jumps to the last alert · . finds idle workers · Mouse wheel zooms · Push the mouse to the screen edge to scroll</p></div></div>
+</section>
+<script type="module" src="js/play.js"></script>
+</body>
+</html>

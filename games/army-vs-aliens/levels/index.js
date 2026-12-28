@@ -1,0 +1,27 @@
+// Every battle, in the order it is played. The start page reads only this list. A battle's own file is loaded when it is played.
+// To add a battle: add a line here, and put a file beside it named after the side and its number, such as army-7.js.
+// goal: 'destroy' (every enemy building), 'survive' (time in seconds) or 'kill' (every building of the target type). size: tiles along each edge of the map.
+export const LEVELS = {
+  army: [
+    { name: 'Landfall', place: 'Harlan Valley farms', goal: 'destroy', size: 64 },
+    { name: 'Hold the Mill Road', place: 'Mill Road crossing', goal: 'survive', time: 480, size: 76 },
+    { name: 'Gold Fever', place: 'Quarry ridge', goal: 'kill', target: 'ark', size: 92 },
+    { name: "Breaker's Yard", place: 'Old rail yard', goal: 'destroy', size: 108 },
+    { name: 'Iron Spearhead', place: 'Burned forest', goal: 'destroy', size: 120 },
+    { name: 'Field Promotion', place: 'The Mothership crater', goal: 'kill', target: 'ark', size: 136 },
+  ],
+  aliens: [
+    { name: 'First Landing', place: 'Harlan Valley', goal: 'destroy', size: 64 },
+    { name: 'Hold the Woods', place: 'Valley woods', goal: 'survive', time: 480, size: 76 },
+    { name: 'Gold in the Quarry', place: 'Quarry ridge', goal: 'kill', target: 'hq', size: 92 },
+    { name: 'Steel and Fire', place: 'Old rail yard', goal: 'destroy', size: 108 },
+    { name: 'The Long Shadow', place: 'Burned forest', goal: 'destroy', size: 120 },
+    { name: 'The Last Fort', place: 'Harlan Fort', goal: 'kill', target: 'hq', size: 136 },
+  ],
+};
+
+/** Load one battle. units may be a list, or counts such as { rifleman: 9 }. */
+export async function loadLevel(side, i) {
+  const own = (await import(`./${side}-${i + 1}.js`)).default, list = u => Array.isArray(u) ? u : Object.entries(u || {}).flatMap(([k, n]) => Array(n).fill(k)), base = s => ({ ...s, units: list(s.units) });
+  return { ...LEVELS[side][i], ...own, start: base(own.start), enemyStart: base(own.enemyStart) };
+}
