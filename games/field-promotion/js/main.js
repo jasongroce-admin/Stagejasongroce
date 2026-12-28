@@ -7,6 +7,8 @@ import { CampaignMap, campaignBattles } from './campaign.js';
 import { Sound } from './fx.js';
 import { Comic } from './comic.js';
 import { look } from './world.js';
+import { RealView } from './real/army.js';
+import { shadeOnly } from '../tbg/slim.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'fieldPromotion.save.v1';
@@ -76,7 +78,10 @@ function brief(b) {
 function startBattle(b, enemy) {
   const s = quick ? quickSave : save; show('hud'); snd.resume();
   const coarse = matchMedia('(pointer:coarse)').matches, quality = coarse ? 0.6 : 1;
-  if (!renderer) { renderer = new THREE.WebGLRenderer({ antialias: !coarse, powerPreference: 'high-performance' }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace; }
+  if (renderer && renderer.comic !== look.comic) { renderer.dispose(); renderer.forceContextLoss(); renderer = null; }
+  if (!renderer) { renderer = new THREE.WebGLRenderer({ antialias: look.comic && !coarse, powerPreference: 'high-performance' }); renderer.comic = look.comic; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // The realistic look does its own film grade at the end, so the renderer hands over plain light values.
+    if (look.comic) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace; } else { renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; shadeOnly(renderer); } }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, coarse ? 1.25 : 1.75)); renderer.setSize(innerWidth, innerHeight); $('gl').innerHTML = ''; $('gl').appendChild(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 1, 1400);
   const toasts = $('toasts'); toasts.innerHTML = '';
@@ -86,29 +91,34 @@ function startBattle(b, enemy) {
     say: (t) => snd.say(t),
     end: (win, why, stats) => setTimeout(() => debrief(b, win, why, stats), 2600),
   };
-  const g = new Game({ battle: b, nation: s.nation, enemyNation: enemy, side: s.side, difficulty: diff, rank: quick ? 2 : s.done.length, scene, quality, hooks, seed: (b.id.length * 7919 + (quick ? Date.now() % 997 : s.done.length * 31)) });
+  const g = new Game({ battle: b, nation: s.nation, enemyNation: enemy, side: s.side, difficulty: diff, rank: quick ? 2 : s.done.length, scene, quality, renderer, View: look.comic ? null : RealView, hooks, seed: (b.id.length * 7919 + (quick ? Date.now() % 997 : s.done.length * 31)) });
   const ui = new BattleUI(g, renderer, camera, snd); ui.officerName = fullName(s); ui.onPause = () => pause(!battle.paused);
-  battle = { g, ui, scene, camera, last: performance.now(), paused: false, speed: 1, b, comic: look.comic ? new Comic(renderer) : null };
+  battle = { g, ui, scene, camera, last: performance.now(), paused: false, speed: 1, b, pipe: look.comic ? comicPipe(scene, camera) : realPipe(g.view, camera) };
   hooks.toast(`${b.name}, ${b.date}`); setTimeout(() => hooks.toast(g.defendTime ? 'Hold the line. Relief is coming.' : 'Your orders: take the enemy command post.'), 1500);
   setTimeout(() => hooks.toast('Tip: select engineers and right-click a drop point to haul supplies.'), 6000);
-  const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); battle?.comic?.resize(); }; addEventListener('resize', resize); battle.resize = resize;
+  const resize = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); battle?.pipe.resize(); }; addEventListener('resize', resize); battle.resize = resize;
   $('btnPause').onclick = () => pause(!battle.paused); $('btnFull').onclick = () => { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); }; $('btnMenu').onclick = () => pause(true);
   $('btnSpeed').onclick = () => { battle.speed = battle.speed === 1 ? 1.5 : battle.speed === 1.5 ? 2 : 1; $('btnSpeed').textContent = battle.speed + 'x'; };
-  $('pausecard').onclick = (e) => { const a = e.target.closest('button')?.dataset.act; if (a === 'resume') pause(false); if (a === 'quit') { if (confirm('Leave this battle? It will count as a retreat.')) endBattle(); else pause(false); } if (a === 'sound') { snd.on = !snd.on; e.target.textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); } if (a === 'look') { look.comic = !look.comic; try { localStorage.setItem('fieldPromotion.look', look.comic ? 'comic' : 'real'); } catch (err) {} e.target.textContent = 'Look: ' + (look.comic ? 'comic' : 'realistic') + ' (next battle)'; } if (a === 'voice') { snd.voice = !snd.voice; e.target.textContent = 'Voices: ' + (snd.voice ? 'on' : 'off'); } };
+  $('pausecard').onclick = (e) => { const a = e.target.closest('button')?.dataset.act; if (a === 'resume') pause(false); if (a === 'quit') { if (confirm('Leave this battle? It will count as a retreat.')) endBattle(); else pause(false); } if (a === 'sound') { snd.on = !snd.on; e.target.textContent = 'Sound: ' + (snd.on ? 'on' : 'off'); } if (a === 'look') { look.comic = !look.comic; try { localStorage.setItem('fieldPromotion.look2', look.comic ? 'comic' : 'real'); } catch (err) {} e.target.textContent = 'Look: ' + (look.comic ? 'comic' : 'realistic') + ' (next battle)'; } if (a === 'voice') { snd.voice = !snd.voice; e.target.textContent = 'Voices: ' + (snd.voice ? 'on' : 'off'); } };
   if (!$('pausecard').querySelector('[data-act=sound]')) $('pausecard').querySelector('.row').insertAdjacentHTML('beforeend', '<button class="ghost" data-act="sound">Sound: on</button><button class="ghost" data-act="voice">Voices: on</button><button class="ghost" data-act="look">Look: ' + (look.comic ? 'comic' : 'realistic') + '</button>');
   requestAnimationFrame(frame);
 }
+// How a finished frame reaches the screen in each look.
+function comicPipe(scene, camera) { const c = new Comic(renderer); return { render: () => c.render(scene, camera), resize: () => c.resize(), dispose: () => c.dispose() }; }
+function realPipe(view, camera) { return { render: (dt) => view.render(camera, dt), resize: () => view.resize(innerWidth, innerHeight), pace: (ms) => view.pace(ms), dispose: () => view.dispose() }; }
 function pause(p) { if (!battle) return; battle.paused = p; $('pausecard').classList.toggle('show', p); $('btnPause').textContent = p ? '▶' : 'II'; }
 function frame(now) {
-  if (!battle) return; const B = battle; let dt = Math.min(0.05, (now - B.last) / 1000); B.last = now;
+  if (!battle) return; const B = battle; const ms = now - B.last; let dt = Math.min(0.05, ms / 1000); B.last = now;
   if (!B.paused) { const steps = B.speed > 1 ? 2 : 1; for (let i = 0; i < steps; i++) B.g.update(dt * B.speed / steps); }
   B.ui.update(B.paused ? 0 : dt); snd.ambience(B.g.ents.filter(e => e.side === 'e' && e.cls === 'unit' && !e.dead && B.g.world.visible(e.x, e.z)).length * 0.01);
-  if (B.comic) B.comic.render(B.scene, B.camera); else renderer.render(B.scene, B.camera); requestAnimationFrame(frame);
+  B.pipe.render(dt); B.pipe.pace?.(ms); requestAnimationFrame(frame);
 }
-function endBattle() { if (!battle) return; battle.comic?.dispose(); battle.ui.dispose(); removeEventListener('resize', battle.resize); battle.scene.traverse(o => { o.geometry?.dispose?.(); }); battle = null; pause(false); $('pausecard').classList.remove('show'); openMap(quick); }
+// Hands the battle's memory back, so a long campaign does not grow heavier with every map.
+function closeBattle() { battle.pipe.dispose(); battle.ui.dispose(); removeEventListener('resize', battle.resize); battle.scene.traverse(o => { o.geometry?.dispose?.(); for (const m of [o.material].flat()) if (m) { for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap', 'alphaMap']) m[k]?.dispose(); m.dispose(); } if (o.isLight || o.isInstancedMesh) o.dispose(); }); battle = null; }
+function endBattle() { if (!battle) return; closeBattle(); pause(false); $('pausecard').classList.remove('show'); openMap(quick); }
 function debrief(b, win, why, stats) {
   if (!battle) return; const s = quick ? quickSave : save, wasRank = fullName(s);
-  battle.comic?.dispose(); battle.ui.dispose(); removeEventListener('resize', battle.resize); battle = null; show('endcard');
+  closeBattle(); show('endcard');
   $('endTitle').textContent = win ? 'Victory' : 'Defeat'; const mins = Math.floor((stats.time || 0) / 60);
   $('endText').innerHTML = `${why}<br><br>Enemy losses: ${stats.kills} · Your losses: ${stats.lost} · Buildings raised: ${stats.built} · Crates found: ${stats.loot}`;
   $('endGo').onclick = () => { snd.play('click');
@@ -119,4 +129,4 @@ function debrief(b, win, why, stats) {
 }
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('brief').classList.contains('show')) openMap(quick); });
 // handy for testing from the browser console: FP.quick('normandy', 'us')
-window.FP = { quick(id, nation = 'us') { const b = BATTLES.find(x => x.id === id); quickSave = { nation, side: NATIONS[nation].side, name: 'Test', done: [] }; quick = true; const es = NATIONS[nation].side === 'allies' ? 'axis' : 'allies'; startBattle(b, b[es][0]); }, get battle() { return battle; } };
+window.FP = { quick(id, nation = 'us') { const b = BATTLES.find(x => x.id === id); quickSave = { nation, side: NATIONS[nation].side, name: 'Test', done: [] }; quick = true; const es = NATIONS[nation].side === 'allies' ? 'axis' : 'allies'; startBattle(b, b[es][0]); }, get battle() { return battle; }, draw(dt = 0.016) { battle.pipe.render(dt); }, end: endBattle };

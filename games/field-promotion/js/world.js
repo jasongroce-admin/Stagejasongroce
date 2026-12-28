@@ -15,7 +15,8 @@ function makeNoise(r) {
 }
 
 // Art style. The comic look swaps every lit material for a flat toon one; the post pass in comic.js adds the ink.
-export const look = { comic: (() => { try { return localStorage.getItem('fieldPromotion.look') !== 'real'; } catch (e) { return true; } })() };
+// The realistic look is the normal one since December 2026 (see GRAPHICS-LOG.md). It is drawn by js/real/ and never comes here.
+export const look = { comic: (() => { try { return localStorage.getItem('fieldPromotion.look2') === 'comic'; } catch (e) { return false; } })() };
 let _grad = null;
 function gradient() { if (_grad) return _grad; const d = new Uint8Array([70, 70, 70, 255, 150, 150, 150, 255, 220, 220, 220, 255, 255, 255, 255, 255]); _grad = new THREE.DataTexture(d, 4, 1, THREE.RGBAFormat); _grad.minFilter = _grad.magFilter = THREE.NearestFilter; _grad.needsUpdate = true; return _grad; }
 export function surf(p = {}) { if (!look.comic) return new THREE.MeshStandardMaterial(p); const q = { ...p }; delete q.roughness; delete q.metalness; delete q.flatShading; delete q.normalScale; if (q.normalMap) delete q.normalMap; q.gradientMap = gradient(); return new THREE.MeshToonMaterial(q); }
@@ -129,12 +130,13 @@ export class World {
     for (const b of [this.pBase, this.eBase]) for (const sx of [-1, 1]) clumps.push([b.x + sx * (46 + r() * 10), b.z + (r() - 0.5) * 20, 14]);
     for (const [cx, cz, cnt] of clumps) for (let j = 0; j < cnt; j++) { const x = cx + (r() - 0.5) * (cnt > 6 ? 22 : 16), z = cz + (r() - 0.5) * (cnt > 6 ? 22 : 16); if (ok(x, z)) { const t = { x, z, ry: r() * 6.28, s: 0.8 + r() * 0.5, i: out.length }; out.push(t); const [ci, cj] = this.cellOf(x, z); if (th.jungle || th.trees === 'pine') { this.grid[cj * N + ci] = 2; t.cell = cj * N + ci; } } }
     return out; }
-  cutTree(t) { if (t.cell != null && this.grid[t.cell] === 2) this.grid[t.cell] = 0; if (this.treeMesh) { this.treeMat.makeScale(0, 0, 0); this.treeMesh.setMatrixAt(t.i, this.treeMat); this.treeMesh.instanceMatrix.needsUpdate = true; } }
+  cutTree(t) { this.art?.cut(t.i); if (t.cell != null && this.grid[t.cell] === 2) this.grid[t.cell] = 0; if (this.treeMesh) { this.treeMat.makeScale(0, 0, 0); this.treeMesh.setMatrixAt(t.i, this.treeMat); this.treeMesh.instanceMatrix.needsUpdate = true; } }
   nearSpots(x, z, d) { const s = this.spots; for (const p of [this.pBase, this.eBase]) if (Math.hypot(x - p.x, z - p.z) < 40 + d) return true; for (const p of [...s.ammo, ...s.fuel]) if (Math.hypot(x - p.x, z - p.z) < 9 + d) return true; return this.roadDist(x, z) < 6 + d; }
 
   // -------- visuals --------
   build(scene, quality = 1) {
     const th = this.theme, r = rng(this.b.id.length * 977 + 13), s = N + 1;
+    if (this.art) { this.scatter(scene, r, quality); return this.art.ground; } // the realistic look brings its own land
     const geo = new THREE.PlaneGeometry(SIZE, SIZE, N, N); geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color(), c2 = new THREE.Color();
     const g0 = new THREE.Color(th.ground[0]), g1 = new THREE.Color(th.ground[1]), g2 = new THREE.Color(th.ground[2]), sand = new THREE.Color(th.sand || 0xc8b98c), road = new THREE.Color(th.snow ? 0xb8b4a8 : th.desert ? 0xb08a5a : 0x7a6a4e), mud = new THREE.Color(0x5a4a38);
@@ -173,31 +175,32 @@ export class World {
     for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const a = nz(i / 16, j / 16, 3), b = nz(i / 16 + 0.08, j / 16, 3), c = nz(i / 16, j / 16 + 0.08, 3), k = (j * 128 + i) * 4; img.data[k] = 128 + (a - b) * 900; img.data[k + 1] = 128 + (a - c) * 900; img.data[k + 2] = 255; img.data[k + 3] = 255; }
     x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
   scatter(scene, r, quality) {
-    const th = this.theme, inst = (geo, list, mat, shadow = true) => { if (!list.length) return null; const m = new THREE.InstancedMesh(geo, mat, list.length); const d = new THREE.Object3D();
+    const th = this.theme, inst = (kind, make, list, mat, shadow = true) => { if (!list.length) return null; if (this.art) return this.art.place(kind, list, r); const geo = make(), m = new THREE.InstancedMesh(geo, mat, list.length); const d = new THREE.Object3D();
       list.forEach((p, i) => { d.position.set(p.x, this.h(p.x, p.z) - 0.1, p.z); d.rotation.set(0, p.ry ?? r() * 6.28, 0); d.scale.setScalar(p.s ?? (0.8 + r() * 0.5)); d.updateMatrix(); m.setMatrixAt(i, d.matrix); });
       m.castShadow = shadow; m.receiveShadow = true; scene.add(m); return m; };
     const mat = patchFog(surf({ vertexColors: true, roughness: 0.9, flatShading: false }));
     const free = (x, z, d) => !this.nearSpots(x, z, d) && !this.water(x, z) && this.h(x, z) > 0.4;
     const block = (x, z, rad) => { const [a, b] = this.cellOf(x - rad, z - rad), [c, d] = this.cellOf(x + rad, z + rad); for (let j = b; j <= d; j++) for (let i = a; i <= c; i++) this.grid[j * N + i] = 2; };
     // trees, in clumps
-    this.treeMesh = inst(treeGeo(th.trees), this.trees, mat); this.treeMat = new THREE.Matrix4();
+    this.treeMesh = inst('trees', () => treeGeo(th.trees), this.trees, mat); if (this.art) this.treeMesh = null; this.treeMat = new THREE.Matrix4();
     // ground clutter: grass tufts and stones, thinned on low quality
     if (!th.snow) { const gr = [], rk = [], n2 = quality < 1 ? 900 : 2200; for (let k = 0; k < n2; k++) { const x = (r() - 0.5) * 250, z = (r() - 0.5) * 250; if (this.water(x, z) || this.roadDist(x, z) < 3) continue; (r() < (th.desert || th.city ? 0.6 : 0.12) ? rk : gr).push({ x, z, s: 0.7 + r() * 0.8 }); }
-      inst(grassGeo(th.desert ? 'dry' : 'grass'), gr, mat, false); inst(grassGeo('rock'), rk, mat, false); }
+      inst('grass', () => grassGeo(th.desert ? 'dry' : 'grass'), gr, mat, false); inst('rocks', () => grassGeo('rock'), rk, mat, false); }
+    else if (this.art) this.art.place('grass', [{}], () => 0);
     // distant hills on the horizon so the world does not end at the map edge
-    { const hills = new THREE.Group(), hm = surf({ color: mix(th.ground[0], th.fog, 0.55), roughness: 1, flatShading: true }); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, d = 330 + r() * 90; const m = new THREE.Mesh(new THREE.ConeGeometry(60 + r() * 70, 25 + r() * 45, 6), hm); m.position.set(Math.cos(a) * d, -4, Math.sin(a) * d); hills.add(m); } if (!this.seaSouth) scene.add(hills); }
-    if (th.jungle || th.trees === 'palm') { const sc = []; for (let k = 0; k < 160; k++) { const x = (r() - 0.5) * 240, z = (r() - 0.5) * 240; if (free(x, z, 2)) sc.push({ x, z }); } inst(treeGeo('scrub'), sc, mat, false); }
+    if (!this.art) { const hills = new THREE.Group(), hm = surf({ color: mix(th.ground[0], th.fog, 0.55), roughness: 1, flatShading: true }); for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2, d = 330 + r() * 90; const m = new THREE.Mesh(new THREE.ConeGeometry(60 + r() * 70, 25 + r() * 45, 6), hm); m.position.set(Math.cos(a) * d, -4, Math.sin(a) * d); hills.add(m); } if (!this.seaSouth) scene.add(hills); }
+    if (th.jungle || th.trees === 'palm') { const sc = []; for (let k = 0; k < 160; k++) { const x = (r() - 0.5) * 240, z = (r() - 0.5) * 240; if (free(x, z, 2)) sc.push({ x, z }); } inst('scrub', () => treeGeo('scrub'), sc, mat, false); }
     // houses and ruins
     const houses = []; const hk = th.houses;
     if (hk === 'city') { for (let gx = -5; gx <= 5; gx++) for (let gz = -4; gz <= 4; gz++) { const x = gx * 20 + (r() - 0.5) * 3, z = gz * 20 + (r() - 0.5) * 3; if (r() < 0.62 && free(x, z, 8)) houses.push({ x, z, ry: (r() < 0.5 ? 0 : Math.PI / 2), s: 1, i: houses.length }); } }
     else if (hk !== 'none') { const villages = [[-60, 5], [65, -10], [0, -30], [-20, 40]]; for (const [vx, vz] of villages) for (let j = 0; j < 6; j++) { const x = vx + (r() - 0.5) * 34, z = vz + (r() - 0.5) * 26; if (free(x, z, 6)) houses.push({ x, z, ry: r() * 6.28, s: 1, i: houses.length }); } }
     const byKind = [[], [], [], []]; houses.forEach(h => byKind[h.i % 4].push(h));
-    byKind.forEach((list, i) => { inst(houseGeo(hk === 'none' ? 'village' : hk, i), list, mat); list.forEach(h => block(h.x, h.z, hk === 'city' ? 4.5 : 3.2)); });
+    byKind.forEach((list, i) => { inst('house' + i, () => houseGeo(hk === 'none' ? 'village' : hk, i), list, mat); list.forEach(h => block(h.x, h.z, hk === 'city' ? 4.5 : 3.2)); });
     this.houses = houses;
-    if (th.city) { const rub = []; for (let k = 0; k < 90; k++) { const x = (r() - 0.5) * 220, z = (r() - 0.5) * 200; if (free(x, z, 3)) rub.push({ x, z }); } inst(rubbleGeo(), rub, mat); }
-    if (th.hedges) { const hed = []; for (let row = -3; row <= 3; row++) { const z = row * 26 + 6; for (let x = -118; x < 118; x += 4.2) { if (((x + 300) / 4.2 | 0) % 9 < 2) continue; if (free(x, z, 3)) { hed.push({ x, z, ry: 0, s: 1 }); block(x, z, 1.6); } } } inst(hedgeGeo(), hed, mat); }
-    if (th.obstacles && this.seaSouth) { const ob = []; for (let k = 0; k < 70; k++) { const x = (r() - 0.5) * 230, edge = 76 + r() * 20, z = edge * this.seaSouth; if (this.h(x, z) > -0.5 && Math.abs(x - this.pBase.x) > 12) ob.push({ x, z, s: 1 }); } inst(hedgehogGeo(), ob, mat); }
-    if (this.river) { const br = []; for (const bx of [-70, 0, 66]) { const rz = 4 + Math.sin(bx / 30) * 10; br.push({ x: bx, z: rz, ry: 0, s: 1 }); } const k = new THREE.BoxGeometry(10, 0.5, 20); const bm = new THREE.InstancedMesh(k, patchFog(surf({ color: 0x6a5a48, roughness: 0.9 })), br.length); const d = new THREE.Object3D(); br.forEach((b, i) => { d.position.set(b.x, 0.5, b.z); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); }); bm.receiveShadow = true; scene.add(bm); }
+    if (th.city) { const rub = []; for (let k = 0; k < 90; k++) { const x = (r() - 0.5) * 220, z = (r() - 0.5) * 200; if (free(x, z, 3)) rub.push({ x, z }); } inst('rubble', () => rubbleGeo(), rub, mat); }
+    if (th.hedges) { const hed = []; for (let row = -3; row <= 3; row++) { const z = row * 26 + 6; for (let x = -118; x < 118; x += 4.2) { if (((x + 300) / 4.2 | 0) % 9 < 2) continue; if (free(x, z, 3)) { hed.push({ x, z, ry: 0, s: 1 }); block(x, z, 1.6); } } } inst('hedges', () => hedgeGeo(), hed, mat); }
+    if (th.obstacles && this.seaSouth) { const ob = []; for (let k = 0; k < 70; k++) { const x = (r() - 0.5) * 230, edge = 76 + r() * 20, z = edge * this.seaSouth; if (this.h(x, z) > -0.5 && Math.abs(x - this.pBase.x) > 12) ob.push({ x, z, s: 1 }); } inst('traps', () => hedgehogGeo(), ob, mat); }
+    if (this.river) { const br = []; for (const bx of [-70, 0, 66]) { const rz = 4 + Math.sin(bx / 30) * 10; br.push({ x: bx, z: rz, ry: 0, s: 1 }); } if (this.art) { this.art.place('bridges', br, r); return; } const k = new THREE.BoxGeometry(10, 0.5, 20); const bm = new THREE.InstancedMesh(k, patchFog(surf({ color: 0x6a5a48, roughness: 0.9 })), br.length); const d = new THREE.Object3D(); br.forEach((b, i) => { d.position.set(b.x, 0.5, b.z); d.updateMatrix(); bm.setMatrixAt(i, d.matrix); }); bm.receiveShadow = true; scene.add(bm); }
   }
   // fog of war: units = [{x,z,sight}] for the player side. Also records explored cells.
   updateFog(viewers) {

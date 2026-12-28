@@ -75,7 +75,7 @@ export class BattleUI {
     $('cmds').addEventListener('pointerover', e => { const b = e.target.closest('button[data-c]'); this.tip(b ? b.dataset.c : null, b); });
     $('cmds').addEventListener('pointerout', () => this.tip(null));
   }
-  dispose() { removeEventListener('pointermove', this._mv); removeEventListener('pointerup', this._up); removeEventListener('keydown', this._kd); removeEventListener('keyup', this._ku); removeEventListener('resize', this._rs); this.overlay.remove(); }
+  dispose() { removeEventListener('pointermove', this._mv); removeEventListener('pointerup', this._up); removeEventListener('keydown', this._kd); removeEventListener('keyup', this._ku); removeEventListener('resize', this._rs); this.overlay.remove(); this.icons.dispose(); }
   mine() { return this.g.sel.filter(u => u.side === 'p' && u.cls === 'unit' && !u.dead); }
   down(e) {
     this.snd.resume(); if (e.pointerType === 'touch') return this.tdown(e);
@@ -161,7 +161,7 @@ export class BattleUI {
       this.toastLocal({ wedge: 'Spearhead formation', line: 'Wall formation', flankL: 'Flank left: next move swings out left', flankR: 'Flank right: next move swings out right', col: 'Column formation' }[key]); return; }
     if (kind === 'bld') { if (key === 'rally') this.mode = 'rally'; if (key === 'unload') for (const b of g.sel) if (b.inside?.length) g.eject(b); return; }
   }
-  makeGhost(type) { if (this.ghost) this.g.view.scene.remove(this.ghost); const m = M.buildingModel(type, this.g.side); this.ghostMat = this.ghostMat || new THREE.MeshBasicMaterial({ color: 0x70ff70, transparent: true, opacity: 0.45, depthWrite: false }); this.ghost = new THREE.Mesh(m.geo, this.ghostMat); this.ghost.rotation.y = Math.PI; this.g.view.scene.add(this.ghost); this.updateGhost(); }
+  makeGhost(type) { if (this.ghost) this.g.view.scene.remove(this.ghost); const geo = this.g.view.ghostGeo?.(type) || M.buildingModel(type, this.g.side).geo; this.ghostMat = this.ghostMat || new THREE.MeshBasicMaterial({ color: 0x70ff70, transparent: true, opacity: 0.45, depthWrite: false }); this.ghost = new THREE.Mesh(geo, this.ghostMat); this.ghost.rotation.y = Math.PI; this.g.view.scene.add(this.ghost); this.updateGhost(); }
   updateGhost() { if (!this.place || !this.ghost) return; const gp = this.ground(this.mouse.x, this.mouse.y); if (!gp) return; const s = BUILDINGS[this.place].size, snap = (v) => Math.round(v / 2) * 2 + (s / 2 % 2 ? 1 : 0); gp.x = snap(gp.x); gp.z = snap(gp.z);
     this.ghost.visible = true; this.ghost.position.set(gp.x, this.g.world.h(gp.x, gp.z), gp.z); this.ghostOk = this.g.world.canPlace(gp.x, gp.z, s) && this.g.world.explored(gp.x, gp.z); this.ghostMat.color.set(this.ghostOk ? 0x70ff70 : 0xff5050); this.ghostPos = gp; }
   tryPlace(keep) { const g = this.g; if (!this.ghostOk) { this.toastLocal('Cannot build there'); return; } const berm = BUILDINGS[this.place].dozer, can = (u) => berm ? u.type === 'dozer' : u.type === 'worker' || u.type === 'dozer'; const ws = this.mine().filter(can);

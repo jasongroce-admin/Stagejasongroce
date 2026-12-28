@@ -25,7 +25,7 @@ export class Game {
     this.hooks = o.hooks || {}; this.stats = { kills: 0, lost: 0, built: 0, loot: 0 };
     this.defendTime = this.attacker === 'e' ? [11, 14, 17][this.diff] * 60 : 0;
     this.strikeCd = 0; this.rallyCd = 0; this.rallyT = 0;
-    if (o.scene) this.view = new View(this, o.scene, o.quality ?? 1);
+    if (o.scene) this.view = new (o.View || View)(this, o.scene, o.quality ?? 1, o.renderer);
     this.setup(); this.ai = new AI(this);
   }
   toast(t, kind) { this.hooks.toast?.(t, kind); }
@@ -383,9 +383,10 @@ class AI {
 
 // ---------------- the 3D view ----------------
 const SOLDIER_MAX = 420;
-class View {
-  constructor(g, scene, quality) {
-    this.g = g; this.scene = scene; this.q = quality; const th = g.world.theme;
+export class View {
+  constructor(g, scene, quality, renderer) { this.g = g; this.scene = scene; this.q = quality; this.setup(renderer); }
+  setup() {
+    const { g, scene, q: quality } = this, th = g.world.theme;
     scene.background = new THREE.Color(th.sky[1]); scene.fog = new THREE.Fog(th.fog, 170, 460);
     const hemi = new THREE.HemisphereLight(th.sky[0], th.ground[0], th.snow ? 1.1 : 0.85); scene.add(hemi);
     const sun = new THREE.DirectionalLight(th.desert ? 0xfff0d0 : th.snow ? 0xe8eef8 : 0xfff4e0, th.snow ? 1.7 : 2.4); sun.position.set(80, 140, 60); sun.castShadow = true;
@@ -396,8 +397,9 @@ class View {
     this.bmat = patchFog(surf({ vertexColors: true, roughness: 0.88, metalness: 0.05 }));
     this.dmat = surf({ map: this.atlas, transparent: true, alphaTest: 0.4, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -1 });
     this.cache = {}; this.rings = []; this.markers = []; this.floats = []; this.wrecks = [];
-    this.soldiers(); this.time = 0; this.strikes = [];
-    this.ringGeo = M.ringGeo(); this.ringMat = [new THREE.MeshBasicMaterial({ color: 0x7cff6a, transparent: true, opacity: 0.85, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.85, depthWrite: false })];
+    this.soldiers(); this.time = 0; this.strikes = []; this.markerMats();
+  }
+  markerMats() { this.ringGeo = M.ringGeo(); this.ringMat = [new THREE.MeshBasicMaterial({ color: 0x7cff6a, transparent: true, opacity: 0.85, depthWrite: false }), new THREE.MeshBasicMaterial({ color: 0xff5040, transparent: true, opacity: 0.85, depthWrite: false })];
   }
   sky(th) { const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 8), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false })); sunDisc.position.set(320, 420, 240); this.scene.add(sunDisc); this.sunDisc = sunDisc; const g = new THREE.SphereGeometry(900, 24, 12), m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(th.sky[0]) }, b: { value: new THREE.Color(th.sky[1]) } },
     vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
@@ -456,6 +458,9 @@ class View {
     this.weps = {}; for (const w of ['rifle', 'mg', 'at', 'shovel', 'smg', 'axe', 'sniper', 'flamer']) this.weps[w] = mk(M.weaponGeo(w));
     this.backs = {}; for (const b of ['pack', 'ammo', 'tanks', 'radio', 'log', 'can', 'crate', 'sack', 'map', 'tools', 'ghillie', 'mgpack', 'officer']) this.backs[b] = mk(M.backGeo(b));
     this.slots = []; this.freeSlots = []; for (let i = SOLDIER_MAX - 1; i >= 0; i--) this.freeSlots.push(i);
+    this.uniforms();
+  }
+  uniforms() {
     this.uniCol = {}; for (const s of ['p', 'e']) { const n = NATIONS[this.g.nat[s]]; let c = n.uni; if (this.g.world.theme.desert && ['uk', 'germany', 'italy'].includes(this.g.nat[s])) c = 0xb09a6a; if (this.g.world.theme.snow && this.g.nat[s] === 'ussr') c = 0xc8ccc8; if (this.g.world.theme.jungle && this.g.nat[s] === 'us') c = 0x5a6440; this.uniCol[s] = new THREE.Color(c); }
     this.skins = [0xe8c4a0, 0xd8a880, 0xc8946c, 0xb07a52, 0x8a5a3a, 0xe0b890].map(c => new THREE.Color(c));
     if (['japan', 'china'].includes(this.g.nat.p) || ['japan', 'china'].includes(this.g.nat.e)) this.skinsAsia = [0xe6c49a, 0xd8b088, 0xcca078].map(c => new THREE.Color(c));
@@ -546,12 +551,16 @@ class View {
       else if (e.cls === 'loot') { e.obj.position.y = e.y + 0.1 + Math.sin(this.time * 2 + e.id) * 0.1; e.obj.rotation.y += dt * 0.6; e.glow.material.opacity = 0.4 + Math.sin(this.time * 4) * 0.3; }
       else if (e.cls === 'res') { if (e.flare) e.flare.paused = false; const k = Math.max(0.35, Math.min(1, e.amount / 1600 + 0.2)); e.obj.scale.set(1, k, 1); }
     }
+    this.rest(dt);
+    if (w.waterMesh?.material.normalMap) { w.waterMesh.material.normalMap.offset.x += dt * 0.01; w.waterMesh.material.normalMap.offset.y += dt * 0.006; }
+    this.updateSoldiers(dt); this.fx.update(dt); this.rings_();
+  }
+  // Bombers, order markers and floating numbers, the same in both looks.
+  rest(dt) { const g = this.g, w = g.world;
     for (const s of this.strikes) { s.z += s.dir * 60 * dt; s.o.position.set(s.x, w.h(s.x, s.z) + 40, s.z); if (!s.dropped && Math.abs(s.z - s.tz) < 16) { s.dropped = 1; for (let i = 0; i < 4; i++) g.proj.push({ x: s.x, y: 38, z: s.z, sx: s.x, sy: 38, sz: s.z, tx: s.x + (rnd() - 0.5) * 10, ty: w.h(s.x, s.tz), tz: s.tz + (i - 1.5) * 7, t: 0, T: 1.4 + i * 0.12, kind: 'bomb', dmg: 160, w: { wclass: 'bomb', splash: 9 }, src: { side: s.side, x: s.x, z: s.z }, target: null }); } }
     this.strikes = this.strikes.filter(s => { const keep = Math.abs(s.z) < 170; if (!keep) this.scene.remove(s.o); return keep; });
     for (const m of this.markers) { m.t += dt; m.m.scale.setScalar(2.5 * (1 - m.t * 1.2) + 0.3); m.m.material.opacity = 0.85; if (m.t > 0.7) this.scene.remove(m.m); } this.markers = this.markers.filter(m => m.t <= 0.7);
     for (const f of this.floats) { f.t += dt; f.y += dt * 2; } this.floats = this.floats.filter(f => f.t < 1.6);
-    if (w.waterMesh?.material.normalMap) { w.waterMesh.material.normalMap.offset.x += dt * 0.01; w.waterMesh.material.normalMap.offset.y += dt * 0.006; }
-    this.updateSoldiers(dt); this.fx.update(dt); this.rings_();
   }
   rings_() { const sel = this.g.sel; let i = 0; for (const e of sel) { if (e.dead || e.gone) continue; let r = this.rings[i]; if (!r) { r = new THREE.Mesh(this.ringGeo, this.ringMat[0]); this.scene.add(r); this.rings.push(r); } r.visible = true; r.material = this.ringMat[e.side === 'p' ? 0 : 1]; r.position.set(e.x, (e.kind === 'air' ? this.g.world.h(e.x, e.z) : e.y) + 0.12, e.z); r.scale.setScalar(e.cls === 'bldg' ? e.r * 1.15 : e.r + 0.4); i++; } for (; i < this.rings.length; i++) this.rings[i].visible = false; }
   follow(t, d) { this.camTarget = t; this.sun.position.set(t.x + 80, 140, t.z + 60); this.sun.target.position.set(t.x, 0, t.z); this.skyMesh.position.set(t.x, 0, t.z); this.sunDisc?.position.set(t.x + 320, 420, t.z + 240); const half = Math.min(140, Math.max(60, d * 0.9)); const S = this.sun.shadow.camera; if (S.right !== half) { S.left = -half; S.right = half; S.top = half; S.bottom = -half; S.updateProjectionMatrix(); } }
