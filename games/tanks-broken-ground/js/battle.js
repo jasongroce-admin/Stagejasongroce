@@ -56,7 +56,7 @@ export class Battle extends Chase{
     if(this.flat)this.allyFlat(u,dt,p,t,td);else this.ally3(u,dt,p,t,td);
     if(u.dead)return;
     // Close-in machine gun against buggies, drones and anything that strays too near
-    if(t&&td<(u.scout?38:24)&&u.mgT<=0){this.mg(u,t,td,(t.type==='drone'||t.type==='buggy'||t.type==='moto'||t.type==='truck'?1.4:.4));u.mgT=.13;}
+    if(t&&td<(u.scout||u.light?38:24)&&u.mgT<=0){this.mg(u,t,td,(t.type==='drone'||t.type==='buggy'||t.type==='moto'||t.type==='truck'?1.4:.4));u.mgT=.13;}
     this.pose(u,dt);}
   ally3(u,dt,p,t,td){const c=Math.cos(p.h),s=Math.sin(p.h),sl=[[-10,7.5],[-10,-7.5],[-17,0]][u.slot%3];let gx=p.x+c*sl[0]-s*sl[1],gz=p.z+s*sl[0]+c*sl[1];const dp=Math.hypot(p.x-u.x,p.z-u.z);
     // Too far behind and out of sight: catch up off camera.
@@ -69,7 +69,7 @@ export class Battle extends Chase{
     this.drive(u,want,dt,want>0?head:undefined);if(u.dead)return;
     if(t){const lead=td/42,A={x:t.x+(t.vx||0)*lead,y:t.y+(t.air?.4:t.ht*.45),z:t.z+(t.vz||0)*lead},to=Math.atan2(A.z-u.z,A.x-u.x),dh=A.y-u.y-2.3,deg=Math.atan2(dh,td)*57.3+7+td*.1,el=deg*PI/180;
       u.ax=damp(u.ax,Math.cos(to)*Math.cos(el),5,dt);u.az=damp(u.az,Math.sin(to)*Math.cos(el),5,dt);u.ay=damp(u.ay,Math.sin(el),5,dt);
-      if(!u.scout&&td<64&&u.cool<=0&&u.ty!==undefined&&Math.abs(wrap(to-u.ty))<.18){const e=rand(-1.4,1.4)*(1+td/45),a=this.lob3(u,{x:A.x+e,y:A.y,z:A.z+rand(-1.4,1.4)},deg,E.ally);
+      if(!u.scout&&!u.quiet&&td<64&&u.cool<=0&&u.ty!==undefined&&Math.abs(wrap(to-u.ty))<.18){const e=rand(-1.4,1.4)*(1+td/45),a=this.lob3(u,{x:A.x+e,y:A.y,z:A.z+rand(-1.4,1.4)},deg,E.ally);
         if(a){this.shoot(u,E.ally,a.mx,a.my,a.ax*a.v,a.ay*a.v,a.mz,a.az*a.v);this.fx.muzzle(a.mx,a.my,a.ax,a.ay,.8,a.mz,a.az,.5);this.sfx.shot(u.x,.5,u.z);u.recoil=1;u.cool=rand(3.4,5)*(save.level===0?.85:1);}else u.cool=.5;}}
     else{u.ax=damp(u.ax,Math.cos(u.h)*.97,2,dt);u.az=damp(u.az,Math.sin(u.h)*.97,2,dt);u.ay=damp(u.ay,.12,2,dt);}}
   allyFlat(u,dt,p,t,td){const gx=p.x-(9+u.slot*7)*p.face;let want=Math.abs(gx-u.x)>3?Math.sign(gx-u.x):0;u.speed=u.base*(Math.abs(p.x-u.x)>30?1.4:1);

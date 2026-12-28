@@ -5,7 +5,7 @@ import {clamp,damp,rand,save} from './core.js';
 import {Troops} from './troops.js';
 import {E} from './game.js';
 import {G} from './weapons.js';
-import {KINDS,Sortie,plane,planesFor} from './air.js';
+import {KINDS,SOON,Sortie,plane,planesFor} from './air.js';
 const ALT=76,RACK=13,SPEED=20,PUSH=16,FALL=(Math.sqrt(PUSH*PUSH+2*G*(ALT-RACK))-PUSH)/G,LEAD=SPEED*FALL,N=8,GAP=5.6,RUN=190;
 const BOMB={...E.raid,R:6.6,dmg:85};
 const iron=new THREE.MeshStandardMaterial({color:0x2c2f2b,roughness:.55,metalness:.5});
@@ -25,15 +25,15 @@ export class Bomber extends Troops{
   mark(){const p=this.player;if(this.mk)return this.send();if(this.state!=='play'||!p||p.dead)return;if(this.sorties.length)return this.ui.toast('The planes are still over the field.');if(!this.airReady)return;
     this.mk={kind:save.air,x:p.x,z:p.z,t:0,n:0,near:false,at:performance.now()};this.start4();this.aimMark(0);this.sfx.radio();}
   // Begin on the thickest knot of enemies within reach, or on whatever the gun is pointed at.
-  start4(){const m=this.mk,p=this.player,R=KINDS[m.kind].R,L=this.units.filter(u=>u.foe&&!u.dead&&!u.air&&(u.seen||u.pier)&&Math.hypot(u.x-p.x,u.z-p.z)<170);let b=this.ctl.lock||this.sol?.A,bs=0;for(const u of L){const n=L.filter(q=>Math.hypot(q.x-u.x,q.z-u.z)<R).length-Math.hypot(u.x-p.x,u.z-p.z)*.004;if(n>bs){bs=n;b=u;}}if(b)this.putMark(b.x,b.z);m.cx=(m.x*2+p.x)/3;m.cz=(m.z*2+p.z)/3;}
-  putMark(x,z){const m=this.mk;m.x=clamp(x,-150,255);m.z=clamp(z,-92,92);}
+  start4(){const m=this.mk,p=this.player,R=KINDS[m.kind].R,L=this.units.filter(u=>u.foe&&!u.dead&&!u.air&&(u.seen||u.pier||u.inb!==undefined)&&Math.hypot(u.x-p.x,u.z-p.z)<215).map(u=>({x:u.x+(u.vx||0)*SOON*.7,z:u.z+(u.vz||0)*SOON*.7}));let b=this.ctl.lock||this.sol?.A,bs=0;for(const u of L){const d=Math.hypot(u.x-p.x,u.z-p.z),n=L.filter(q=>Math.hypot(q.x-u.x,q.z-u.z)<R).length-d*.004-(d<30?1.2:0);if(n>bs){bs=n;b=u;}}if(b)this.putMark(b.x,b.z);m.cx=(m.x*2+p.x)/3;m.cz=(m.z*2+p.z)/3;}
+  putMark(x,z){const m=this.mk;m.x=clamp(x,-150,255);m.z=clamp(z,-104,104);}
   // The mouse, a finger or the driving keys slide the ring over the map.
   slide(r,u){const m=this.mk;m.tall?this.putMark(m.x+u,m.z+r):this.putMark(m.x+r,m.z-u);}
   scope(d){const m=this.mk;if(!m)return super.scope(d);m.near2=d>0;this.sfx.click();}
   mapRun(real){const m=this.mk,c=this.ctl;if(c.str||c.thr)this.slide(c.str*62*real,c.thr*62*real);c.str=c.thr=0;const g=1-Math.exp(-real*3.2),w=(m.hw||60)*.5,h=(m.hh||40)*.45,dx=m.x-m.cx,dz=m.z-m.cz;m.cx+=(dx-clamp(dx,-w,w))*g;m.cz+=(dz-clamp(dz,-h,h))*g;}
   mapView(cam,asp){const m=this.mk,tall=m.tall=asp<1,V=(tall?72:58)*(m.near2?.62:1),T=Math.tan(.349),H=V/T,y=Math.max(this.ter.at(m.cx,m.cz),this.map.water?.y??-99);m.mpp=V*2/innerHeight;m.hw=tall?V:V*asp;m.hh=tall?V*asp:V;if(cam.view?.enabled)cam.clearViewOffset();cam.lf=null;cam.near=2;cam.far=1500;cam.fov=40;cam.aspect=asp;m.y??=H*.55;m.y=damp(m.y,H,6,1/60);cam.up.set(tall?1:0,0,tall?0:-1);cam.position.set(m.cx,y+m.y,m.cz);cam.lookAt(m.cx,y,m.cz);cam.updateProjectionMatrix();
     this.player.v.g.visible=true;const c=this.cam;c.x=m.cx;c.z=m.cz;c.y=y;c.d=60;c.up=m.y;}
-  aimMark(){const m=this.mk;const R=KINDS[m.kind].R;m.n=0;for(const u of this.units)if(u.foe&&!u.dead&&Math.hypot(u.x-m.x,u.z-m.z)<R+2)m.n++;m.near=this.units.some(u=>!u.foe&&!u.dead&&Math.hypot(u.x-m.x,u.z-m.z)<R*.5);}
+  aimMark(){const m=this.mk;const R=KINDS[m.kind].R;m.n=0;for(const u of this.units)if(u.foe&&!u.dead&&!u.air&&(u.seen||u.pier||u.inb!==undefined)&&(Math.hypot(u.x-m.x,u.z-m.z)<R+2||Math.hypot(u.x+(u.vx||0)*SOON-m.x,u.z+(u.vz||0)*SOON-m.z)<R))m.n++;m.near=this.units.some(u=>!u.foe&&!u.dead&&Math.hypot(u.x-m.x,u.z-m.z)<R*.5);}
   send(){const m=this.mk,K=KINDS[m.kind];if(performance.now()-m.at<280)return;if(m.near){this.sfx.click();return;}this.mk=null;this.markOff=performance.now();this.charge=Math.max(0,this.charge-K.cost);this.raidTold=false;this.raidN=(this.raidN||0)+1;this.raidEnd=this.time+19;
     const s=new Sortie(this,m.kind,m.x,m.z);this.sorties.push(s);this.sfx.radio();this.ui.toast(m.kind===1?`Smoke is out. Three ${s.name}s inbound.`:`Smoke is out. ${s.name}s coming down.`);}
   // What your planes hit does not wind the bar back up.
@@ -62,7 +62,7 @@ export class Bomber extends Troops{
   look(dx,dy){const b=this.bs,m=this.mk;if(m){const k=(this.ctl.touch?Math.min(innerWidth,innerHeight,620)/2.3:1.15/.0021)*(m.mpp||.2);return this.slide(dx*k,-dy*k*(this.ctl.touch?1.25:1));}if(!b)return super.look(dx,dy);if(!b.row&&this.state==='play')b.want=clamp(b.want+dx*34,-48,48);}
   // Your crew stays put and buttoned up while you are in the air.
   control(p,dt){if(!this.bs)return super.control(p,dt);const c=this.ctl,a=c.thr,s=c.str;c.thr=c.str=0;super.control(p,dt);c.thr=a;c.str=s;c.lock=null;}
-  hurt(u,d,...a){if((this.bs||this.mk)&&u===this.player)return;if(this.airHit&&u.foe)d*=u.type==='heavy'?.25:u.type==='boss'?.4:u.type==='tank'?.5:1;super.hurt(u,d,...a);}
+  hurt(u,d,...a){if((this.bs||this.mk)&&u===this.player)return;if(this.airHit&&u.foe)d*=u.type==='heavy'?.25:u.type==='boss'?.4:u.type==='tank'?.65:1;super.hurt(u,d,...a);}
   sightRun(dt){const b=this.bs;b.t+=dt;b.S+=SPEED*dt;
     if(!b.row)b.want=clamp(b.want+this.ctl.str*20*dt,-48,48);
     const v=b.row?0:clamp((b.want-b.lat)*3.2,-17,17);b.v=damp(b.v,v,5,dt);if(!b.row)b.lat+=b.v*dt;b.roll=damp(b.roll,b.v*.011,4,dt);

@@ -1,14 +1,14 @@
-// What makes each battle its own: solid wrecks, the journey from a start to an end place, and a set of surprises that
+// What makes each battle its own: the journey from a start to an end place, and a set of surprises that
 // belong to that battle alone. They come in a different order, at different times and places, every time you play.
 import {clamp,damp,rand,pick,save} from './core.js';
 import {wrap} from './chase.js';
 import {plane} from './battle.js';
 import {crate} from './vehicles.js';
-import {Grit} from './grit.js';
+import {Wrecks} from './wrecks.js';
 import {E} from './game.js';
 import {G} from './weapons.js';
 import {smokeOf} from './vista.js';
-const PI=Math.PI,SOFT=new Set(['truck','buggy','moto','mortar']);
+const PI=Math.PI;
 // kind, what the crew says, and options for that kind.
 const EVENTS={
 raseiniai:[['burst','They hid a tank in that barn!'],['air','Bomber overhead, and it is on fire. It is coming down!'],['guns','Their guns have found you. Keep moving!',{foe:1}],['join','Another KV has found its way back to you.'],['veil','Smoke from the burning fields is drifting over the road.',{haze:.009,tint:[1,.97,.9]}],['drop','A supply plane got through. Crates coming down.']],
@@ -24,25 +24,9 @@ bastogne:[['drop','C-47s, right overhead! Supplies for Bastogne.'],['veil','Fog 
 cologne:[['fall','The front of that block is coming down!'],['burst','Tank in the shop front!'],['veil','Dust from the ruins. You can hardly see the street.',{haze:.014,tint:[1,.97,.92]}],['mines','They have mined the street!'],['air','One of theirs is hit. It is coming down over the city!'],['join','Another Pershing turns in behind you.']],
 remagen:[['mines','They are blowing the road in front of you!'],['burst','Tank behind the shutters!'],['guns','Guns on the far bank are firing at you!',{foe:1}],['air','Dive bomber hit! It is going into the valley.'],['men','Riflemen of the 27th Armored are right behind you.'],['veil','White phosphorus. The bank is covered in smoke.',{haze:.015,tint:[1,1,1]}]],
 zossen:[['train','A train is leaving with ammunition. Stop it!',{z:-72}],['burst','That house was a bunker!'],['guns','Katyushas on the camp!',{rocket:1}],['veil','Forest fire. Smoke between the trees.',{haze:.014,tint:[1.02,.94,.84]}],['mines','Mines among the pines!'],['join','Another T-34 has broken through to you.']]};
-export class Story extends Grit{
+export class Story extends Wrecks{
   reset(){super.reset();if(this.rail)this.scene.remove(this.rail.g);this.rail=null;for(const q of this.falls||[])this.scene.remove(q.g);this.falls=[];this.mined=[];this.veil=null;this.mood=null;}
   begin(m,...a){super.begin(m,...a);this.wasThere=false;this.deck=null;this.nextE=rand(18,32);this.plume=0;if(!this.endless&&EVENTS[m.id]){const D=EVENTS[m.id].map(e=>({k:e[0],say:e[1],...e[2]}));for(let i=D.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[D[i],D[j]]=[D[j],D[i]];}this.deck=D;}}
-  // ---- solid wrecks ----
-  // Everything burnt out that is lying about: what was knocked out just now and what was there before.
-  lumps(){const L=[];for(const w of this.wrecks)if(!w.air&&w.hl)L.push(w);for(const i of this.flora.props.items)if(!i.gone&&i.k.startsWith('hulk')){if(!i.hl){i.soft=/blitz|sdkfz|kubel/.test(i.k);i.hl=3;i.hw=1.6;i.H=i.soft?1.3:2;i.prop=true;}i.h=i.a;L.push(i);}return this.lumpL=L;}
-  // How high a crushed truck lifts what drives over it.
-  crest(x,z){let y=0;for(const w of this.lumpL||[])if(w.soft){const dx=x-w.x,dz=z-w.z;if(dx>6||dx<-6||dz>6||dz<-6)continue;const c=Math.cos(w.h),s=Math.sin(w.h),k=clamp((1.45-Math.max(Math.abs(dx*c+dz*s)/w.hl,Math.abs(dz*c-dx*s)/w.hw))/.8);if(k>0)y=Math.max(y,w.H*(w.sq??1)*k*k*(3-2*k));}return y;}
-  // Light vehicles go round every wreck. Tanks go round other tanks but ride up over trucks, cars and motorcycles.
-  heavy(u){return u===this.player||u.type==='tank'||u.type==='heavy'||u.type==='boss'||u.type==='ally'&&!u.scout;}
-  blocked(u,x,z){const big=this.heavy(u);for(const w of this.lumpL||[])if(!(big&&w.soft)&&Math.abs(w.x-x)<4.2&&Math.abs(w.z-z)<4.2)return true;return false;}
-  wreckHit(u,x,z,dt){if(u.air||u.type==='drone')return[x,z];const big=this.heavy(u);for(const w of this.lumpL||[]){const dx=x-w.x,dz=z-w.z,d=Math.hypot(dx,dz)||.01,R=(u.hl+w.hl)*(big&&w.soft?.8:.62);if(d>R)continue;
-      if(big&&w.soft){const c=Math.cos(w.h),s=Math.sin(w.h);if(Math.abs(dx*c+dz*s)<w.hl+u.hw*.7&&Math.abs(dz*c-dx*s)<w.hw+u.hw*.8){const v=Math.hypot(u.vx,u.vz);if(!w.crushed&&v>.5){w.crushed=true;this.sfx.clang(w.x,w.z);this.sfx.rubble(.6);for(let i=0;i<8;i++)this.fx.spark(w.x+rand(-1.5,1.5),u.y+rand(.4,1.4),w.z+rand(-1,1),2,7,.8);for(let i=0;i<4;i++)this.fx.dust(w.x+rand(-2,2),u.y+.6,w.z+rand(-2,2),1.6);if(u===this.player){this.shake=Math.max(this.shake,.3);if(!this.overT){this.overT=1;this.ui.toast('Tanks can climb over burnt-out trucks. Go round burnt-out tanks.');}}}if(w.crushed){w.sq=damp(w.sq??1,.5,2.6,dt);if(w.prop){w.fl=w.sq;this.flora.props.dirty=1;}else w.v.g.scale.y=w.sq;}u.slow=Math.max(u.slow,.12);}continue;}
-      const n=R-d,deck=this.map.span&&x>108&&x<154&&Math.abs(z)<6&&big,q=deck?.75:u.type==='boss'?.9:big?.22:.04;x+=dx/d*n*(1-q);z+=dz/d*n*(1-q);if(q>.1&&!this.world.hit(w.x-dx/d*(n*q+w.hl),(w.y||0)+1.4,w.z-dz/d*(n*q+w.hl))){w.x-=dx/d*n*q;w.z-=dz/d*n*q;if(w.prop){w.y=this.ter.at(w.x,w.z);this.flora.props.dirty=1;}}
-      if(u===this.player&&Math.hypot(u.vx,u.vz)>3&&this.time>(this.bumpT||0)){this.bumpT=this.time+.7;this.sfx.clang(w.x,w.z);this.shake=Math.max(this.shake,.18);u.vx*=.4;u.vz*=.4;}}
-    return[x,z];}
-  kill(u,o){const n=this.wrecks.length;super.kill(u,o);const w=this.wrecks.at(-1);if(w&&w.v===u.v){w.hl=u.hl;w.hw=u.hw;w.soft=SOFT.has(u.type);w.H=clamp(u.ht*.55,.5,1.4);}
-    // The oldest wrecks far behind you go first, never the one you are about to drive into.
-    const max=this.low?12:18,p=this.player;while(this.wrecks.length>max){let b=0,bd=-1;this.wrecks.forEach((q,i)=>{const d=q===w?-1:Math.hypot(q.x-p.x,q.z-p.z);if(d>bd){bd=d;b=i;}});const q=this.wrecks.splice(b,1)[0];q.v.dispose();if(q.t)this.scene.remove(q.t.m);}}
   // Supply crates come down where a tank can reach them: on your side of the river, on open and fairly level ground.
   landCrates(){const p=this.player,m=this.map,w=m.water,W=this.world,mid=m.mid;if(this.flat)return;for(const c of this.crates)if(!c.fit){c.fit=true;const side=m.span&&mid?Math.sign(p.x-mid(p.z))||1:0,good=(x,z)=>{const y=this.ter.at(x,z);if(w&&y<w.y+2||m.clear?.(x,z)||side&&Math.sign(x-mid(z))!==side)return false;if(W.list.some(q=>!q.bridge&&x>q.x-3&&x<q.x+q.nx+3&&z>q.z-3&&z<q.z+q.nz+3))return false;return[[4,0],[-4,0],[0,4],[0,-4]].every(([i,j])=>Math.abs(this.ter.at(x+i,z+j)-y)<2.2);};
       if(good(c.x,c.z))continue;const h=c.y-this.ter.at(c.x,c.z);let b=null,bs=1e9;for(const[ox,oz]of[[c.x,c.z],[p.x,p.z]]){for(let r=4;r<60;r+=4)for(let i=0;i<14;i++){const x=clamp(ox+Math.cos(i*.4488)*r,-135,234),z=clamp(oz+Math.sin(i*.4488)*r,this.zone[0]+4,this.zone[1]-4),k=r+Math.hypot(x-p.x,z-p.z)*.5;if(k<bs&&good(x,z)){bs=k;b=[x,z];}}if(b)break;}
