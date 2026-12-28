@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { NOISE, BUMP, seeded } from '../tbg/core.js';
 import { strip } from '../tbg/vehicles.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { DET } from './shapes.js';
+import { DET, shell } from './shapes.js';
 
 // a look: two colours, roughness, metalness, own light, and its kind
 export const HARD = 0, FUR = 1, HIDE = 2, WET = 3, SCALE = 4;
@@ -49,9 +49,17 @@ function crease(g) { const P = g.attributes.position.array, N = g.attributes.nor
     for (const [e, f] of R) { const dx = x + a[0] * e + b[0] * f, dy = y + a[1] * e + b[1] * f, dz = z + a[2] * e + b[2] * f; for (let s = 2.4; s < 8; s += 1.4) { const q = at(P[p] + dx * c * s, P[p + 1] + dy * c * s, P[p + 2] + dz * c * s); if (q >= 0 && V[q]) { o += 1 / (1 + s * 0.2); break; } } }
     const k = Math.round((1 - Math.min(0.62, o * 0.2)) * (y < -0.3 ? 0.85 : 1) * 10) / 10; for (let j = 0; j < 3; j++) { A[p + j] *= k; B[p + j] *= k; } } }
 
+// What the lab has done to the creature that is being built: heated blades, armour on the back and legs, more muscle, hotter venom.
+export const MUT = { on: false, S: null };
+const HOTEDGE = look(0xf4c060, 0xe06a20, 0.25, 0.4, 0.9), RIM = look(0x33383d, 0x6a6e70, 0.38, 0.75), warm = m => m.warm ||= { ...m, a: m.a.map(v => Math.min(1, v * 1.25 + 0.08)), b: m.b.map(v => Math.min(1, v * 1.25 + 0.08)), s: [m.s[0], m.s[1], Math.max(1.5, m.s[2] * 3), m.s[3]] };
+// Overlapping plates bolted along the back (the biggest part that lies in the middle), following the body in every pose.
+function armour(b) { const S = MUT.S, big = MUT.plates, L = b.L.slice(0, 24); if (MUT.pick === undefined) { let best = 0; if (b.back !== undefined) { const s = b.L[MUT.pick = b.back]; s.computeBoundingBox(); const v = s.boundingBox.getSize(new THREE.Vector3()); MUT.tall = v.y > v.x * 1.15; } else L.forEach((g, i) => { g.computeBoundingBox(); const s = g.boundingBox.getSize(new THREE.Vector3()), v = s.x * s.y * s.z, q = g.boundingBox; if (v > best && Math.abs(q.min.z + q.max.z) < s.z * 0.15) { best = v; MUT.pick = i; MUT.tall = s.y > s.x * 1.15; } }); }
+  const P = b.L[MUT.pick].attributes.position.array, n = big ? 6 : 5, ax = MUT.tall ? 1 : 0; let lo = 1e9, hi = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 3) { const v = P[i + ax]; lo = Math.min(lo, v); hi = Math.max(hi, v); z0 = Math.min(z0, P[i + 2]); z1 = Math.max(z1, P[i + 2]); } const D = hi - lo, st = D * 0.72 / n, hw = (z1 - z0) / 2, zm = (z0 + z1) / 2;
+  for (let i = 0; i < n; i++) { const c = lo + D * 0.14 + st * (i + 0.5); let top = -1e9; for (let j = 0; j < P.length; j += 3) if (Math.abs(P[j + ax] - c) < st * 0.6 && Math.abs(P[j + 2] - zm) < hw * 0.5) top = Math.max(top, MUT.tall ? -P[j] : P[j + 1]); if (top < -1e8) top = 0; const w = hw * (0.5 + 0.22 * Math.sin((i + 0.5) / n * Math.PI)), r = st * 0.78, h = Math.max(0.05, r * 0.5);
+    for (const [m, k, up] of [[RIM, 1.1, 0], [S.paint, 0.88, h * 0.4]]) { const g = strip(shell(0, 0, 0, r * k, h * k, w * k)); if (MUT.tall) g.rotateZ(Math.PI / 2).translate(-(top - h * 0.2 + up), c, zm); else g.rotateZ(0.12).translate(c, top - h * 0.2 + up, zm); b.add(m, g); } } }
 export class Beast { constructor() { this.L = []; }
-  add(m, ...gs) { for (const g0 of gs.flat(4)) { const g = strip(g0).clone(), n = g.attributes.position.count; for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); for (const [k, v] of [['aA', m.a], ['aB', m.b], ['aS', m.s]]) { const a = new Float32Array(n * v.length); for (let i = 0; i < n; i++) a.set(v, i * v.length); g.setAttribute(k, new THREE.BufferAttribute(a, v.length)); } this.L.push(g); } return this; }
-  geo() { const g = mergeGeometries(this.L); if (SHADED.on) crease(g); return g; }
+  add(m, ...gs) { if (MUT.on) { if (m.sharp && MUT.claws) m = HOTEDGE; else if (m.venom && MUT.venom || m.s[2] > 1 && MUT.claws) m = warm(m); } for (const g0 of gs.flat(4)) { const g = strip(g0).clone(), n = g.attributes.position.count; for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); for (const [k, v] of [['aA', m.a], ['aB', m.b], ['aS', m.s]]) { const a = new Float32Array(n * v.length); for (let i = 0; i < n; i++) a.set(v, i * v.length); g.setAttribute(k, new THREE.BufferAttribute(a, v.length)); } this.L.push(g); } return this; }
+  geo() { if (MUT.on && (MUT.hides || MUT.plates)) armour(this); const g = mergeGeometries(this.L); if (SHADED.on) crease(g); return g; }
   done() { const g = new THREE.Group(), o = new THREE.Mesh(this.geo(), HIDEMAT); o.castShadow = o.receiveShadow = true; g.add(o); return g; } }
 
 // Locks of fur standing off a body that follows the same curve and thickness as its limb().

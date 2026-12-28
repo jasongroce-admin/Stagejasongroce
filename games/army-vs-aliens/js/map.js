@@ -63,6 +63,9 @@ export class Map {
   free2(x, y) { for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { if (!this.in(x + i, y + j)) return false; const t = this.t[(y + j) * this.n + x + i]; if ((t !== T.GRASS && t !== T.DIRT) || this.block[(y + j) * this.n + x + i]) return false; } return this.distBase(x, y) > 4.5 && !this.spots.some(s => Math.abs(s.x - x) < 4 && Math.abs(s.y - y) < 4); }
   // can a ground unit stand on this tile?
   walk(x, y) { if (!this.in(x, y)) return false; const i = y * this.n + x, t = this.t[i]; return t !== T.WATER && t !== T.ROCK && !this.block[i]; }
+  // can a boat float on this tile? Boats fit under the bridges.
+  float(x, y) { if (!this.in(x, y)) return false; const t = this.t[y * this.n + x]; return t === T.WATER || t === T.BRIDGE; }
+  can(x, y, w) { return w ? this.float(x, y) : this.walk(x, y); }
   buildable(x, y) { if (!this.in(x, y)) return false; const i = y * this.n + x, t = this.t[i]; return (t === T.GRASS || t === T.DIRT || t === T.SAND || t === T.ROAD) && !this.block[i]; }
   canPlace(x, y, s, ignoreUnits) { for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (!this.buildable(x + i, y + j)) return false; return true; }
   mark(x, y, s, v, id) { for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (this.in(x + i, y + j)) { const k = (y + j) * this.n + x + i; this.block[k] = v; this.occ[k] = v ? id : -1; } }
@@ -71,8 +74,8 @@ export class Map {
   // If the goal can't be reached, it returns the path to the closest reachable tile, so units always get as near as they can.
   path(sx, sy, gx, gy, opts = {}) {
     const N = this.n; sx = Math.floor(sx); sy = Math.floor(sy); gx = Math.max(0, Math.min(N - 1, Math.floor(gx))); gy = Math.max(0, Math.min(N - 1, Math.floor(gy)));
-    const ok = (x, y) => this.walk(x, y) || (opts.through && opts.through(x, y)) || (x === sx && y === sy);
-    if (!ok(gx, gy) && !opts.adjacent) { const g = this.nearestWalk(gx, gy, sx, sy); if (g) { gx = g.x; gy = g.y; } }
+    const w = !!opts.water, ok = (x, y) => this.can(x, y, w) || (opts.through && opts.through(x, y)) || (x === sx && y === sy);
+    if (!ok(gx, gy) && !opts.adjacent) { const g = this.nearestWalk(gx, gy, sx, sy, w); if (g) { gx = g.x; gy = g.y; } }
     const S = sy * N + sx, G = gy * N + gx; if (S === G) return [];
     const gs = this._g ||= new Float32Array(N * N), from = this._f ||= new Int32Array(N * N), seen = this._s ||= new Uint32Array(N * N); this._stamp = (this._stamp || 0) + 1; const st = this._stamp;
     const heap = new Heap(); const h = (x, y) => { const dx = Math.abs(x - gx), dy = Math.abs(y - gy); return (dx + dy) + (1.414 - 2) * Math.min(dx, dy); };
@@ -86,16 +89,16 @@ export class Map {
         const ni = ny * N + nx, ng = gs[c] + (dx && dy ? 1.414 : 1) + (this.t[ni] === T.ROAD || this.t[ni] === T.BRIDGE ? -0.15 : 0);
         if (seen[ni] !== st || ng < gs[ni]) { seen[ni] = st; gs[ni] = ng; from[ni] = c; heap.push(ni, ng + h(nx, ny)); } } }
     const out = []; for (let c = best; c !== S && c >= 0; c = from[c]) out.push({ x: c % N + 0.5, y: ((c / N) | 0) + 0.5 }); out.reverse();
-    return this.smooth(sx + 0.5, sy + 0.5, out);
+    return this.smooth(sx + 0.5, sy + 0.5, out, w);
   }
   // string-pull: skip waypoints when there's a clear straight line, so walks look natural
-  smooth(x, y, pts) { if (pts.length < 3) return pts; const out = []; let ax = x, ay = y, i = 0;
-    while (i < pts.length) { let j = pts.length - 1; while (j > i && !this.line(ax, ay, pts[j].x, pts[j].y)) j--; out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; } return out; }
-  line(x0, y0, x1, y1) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 3); for (let k = 1; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
-      for (const [ox, oy] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (!this.walk(Math.floor(x + ox), Math.floor(y + oy))) return false; } return true; }
-  nearestWalk(gx, gy, sx, sy) { for (let r = 1; r < 14; r++) { let best = null, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const x = gx + i, y = gy + j; if (this.walk(x, y)) { const d = Math.hypot(x - sx, y - sy) * 0.05 + Math.hypot(i, j); if (d < bd) { bd = d; best = { x, y }; } } } if (best) return best; } return null; }
+  smooth(x, y, pts, w) { if (pts.length < 3) return pts; const out = []; let ax = x, ay = y, i = 0;
+    while (i < pts.length) { let j = pts.length - 1; while (j > i && !this.line(ax, ay, pts[j].x, pts[j].y, w)) j--; out.push(pts[j]); ax = pts[j].x; ay = pts[j].y; i = j + 1; } return out; }
+  line(x0, y0, x1, y1, w) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d * 3); for (let k = 1; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      for (const [ox, oy] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (!this.can(Math.floor(x + ox), Math.floor(y + oy), w)) return false; } return true; }
+  nearestWalk(gx, gy, sx, sy, w) { for (let r = 1; r < (w ? 60 : 14); r++) { let best = null, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const x = gx + i, y = gy + j; if (this.can(x, y, w)) { const d = Math.hypot(x - sx, y - sy) * 0.05 + Math.hypot(i, j); if (d < bd) { bd = d; best = { x, y }; } } } if (best) return best; } return null; }
   // free tiles around a spot, for spreading a group out at its destination
-  spread(x, y, n) { const out = [], used = new Set(); for (let r = 0; r < 12 && out.length < n; r++) for (let j = -r; j <= r && out.length < n; j++) for (let i = -r; i <= r && out.length < n; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const tx = Math.floor(x) + i, ty = Math.floor(y) + j, k = ty * this.n + tx; if (this.walk(tx, ty) && !used.has(k)) { used.add(k); out.push({ x: tx + 0.5, y: ty + 0.5 }); } } return out; }
+  spread(x, y, n, w) { const out = [], used = new Set(); for (let r = 0; r < 12 && out.length < n; r++) for (let j = -r; j <= r && out.length < n; j++) for (let i = -r; i <= r && out.length < n; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const tx = Math.floor(x) + i, ty = Math.floor(y) + j, k = ty * this.n + tx; if (this.can(tx, ty, w) && !used.has(k)) { used.add(k); out.push({ x: tx + 0.5, y: ty + 0.5 }); } } return out; }
   // fog of war
   reveal(side, x, y, r, add) { const N = this.n, V = this.vis[side], F = this.fog[side], r2 = r * r; for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const dx = i + 0.5 - x, dy = j + 0.5 - y; if (dx * dx + dy * dy > r2) continue; const k = j * N + i; V[k] += add; if (add > 0) F[k] = 2; else if (V[k] === 0) F[k] = 1; } }
   seen(side, x, y) { const i = Math.floor(y) * this.n + Math.floor(x); return this.in(Math.floor(x), Math.floor(y)) && this.vis[side][i] > 0; }

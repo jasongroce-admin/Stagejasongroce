@@ -1,6 +1,6 @@
 // Mouse, keyboard, the command panels, hints and sound.
 import { RECIPES, mix } from './sounds.js';
-import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS } from './data.js';
+import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, PORTAL } from './data.js';
 import { cx, cy, hidden } from './game.js';
 import { picture } from './engine.js';
 
@@ -8,8 +8,11 @@ const $ = id => document.getElementById(id);
 const fmt = (c, fac) => { const r = SIDES[fac].resIcon; return ['a', 'b', 'c'].filter(k => c[k]).map(k => `<i class="ic ${r[k]}"></i>${c[k]}`).join(' '); };
 
 // line icons for orders, drawn as crisp vectors
-const I = { amove: '<path d="M4 20 15 9M12 4h8v8M20 4 11 13M5 14l5 5"/>', stop: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8 12h8"/>', hold: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', recycle: '<path d="M9 5l3-2 3 2 2.500 4.300M19.500 7l-2 2.300-3-.8M20 14l1 2.500-2 3h-5M16 17l-2 2.500 2 2.500M8 19.500H5l-2-3L5.500 12M2.500 12.500l3-.8.9 3"/>', rally: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', wedge: '<path d="M12 4v0M8 10v0M16 10v0M4 16v0M20 16v0"/>', line: '<path d="M3 12v0M8 12v0M12.500 12v0M17 12v0M21 12v0"/>', flankL: '<path d="M18 20C6 20 4 12 6 5M3 8l3-4 4 3"/>', flankR: '<path d="M6 20c12 0 14-8 12-15M21 8l-3-4-4 3"/>', box: '<path d="M7 7v0M12 7v0M17 7v0M7 12v0M12 12v0M17 12v0M7 17v0M12 17v0M17 17v0"/>', build: '<path d="M14 4l6 6-3 3-6-6zM12.500 8.500 4 17l3 3 8.500-8.500"/>', unload: '<path d="M4 4h16v7M4 4v16h7M12 12l8 8M20 13v7h-7"/>', main: '<path d="M10 5l-6 7 6 7M4 12h16"/>', power: '<path d="M12 2v7M12 15v7M2 12h7M15 12h7"/><circle cx="12" cy="12" r="6"/>', army: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M2 20c0-5 3-7 6-7s6 2 6 7M15 14c4-1 7 1 7 5"/>', idle: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>', tech: '<path d="M12 3v18M5 10l7-7 7 7M5 17l7-7 7 7"/>' };
+const I = { amove: '<path d="M4 20 15 9M12 4h8v8M20 4 11 13M5 14l5 5"/>', stop: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8 12h8"/>', hold: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>', recycle: '<path d="M9 5l3-2 3 2 2.500 4.300M19.500 7l-2 2.300-3-.8M20 14l1 2.500-2 3h-5M16 17l-2 2.500 2 2.500M8 19.500H5l-2-3L5.500 12M2.500 12.500l3-.8.9 3"/>', rally: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>', wedge: '<path d="M12 4v0M8 10v0M16 10v0M4 16v0M20 16v0"/>', line: '<path d="M3 12v0M8 12v0M12.500 12v0M17 12v0M21 12v0"/>', flankL: '<path d="M18 20C6 20 4 12 6 5M3 8l3-4 4 3"/>', flankR: '<path d="M6 20c12 0 14-8 12-15M21 8l-3-4-4 3"/>', box: '<path d="M7 7v0M12 7v0M17 7v0M7 12v0M12 12v0M17 12v0M7 17v0M12 17v0M17 17v0"/>', build: '<path d="M14 4l6 6-3 3-6-6zM12.500 8.500 4 17l3 3 8.500-8.500"/>', load: '<path d="M3 9h12v9H3zM15 12h4l2 3v3h-6M9 2v6M6 5l3 3 3-3"/><circle cx="7" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>', drop: '<path d="M12 21s6-6 6-11a6 6 0 0 0-12 0c0 5 6 11 6 11z"/><circle cx="12" cy="10" r="2"/>', portal: '<ellipse cx="12" cy="12" rx="6" ry="9"/><ellipse cx="12" cy="12" rx="2.500" ry="5"/>', route: '<path d="M4 19l5-9 6 5 5-10"/><circle cx="4" cy="19" r="1.500"/><circle cx="20" cy="5" r="1.500"/>', loop: '<path d="M4 12a8 8 0 0 1 14-5M18 3v4h-4M20 12a8 8 0 0 1-14 5M6 21v-4h4"/>', home: '<path d="M3 20h18M12 3v11M7 10l5 5 5-5"/>', unload: '<path d="M4 4h16v7M4 4v16h7M12 12l8 8M20 13v7h-7"/>', main: '<path d="M10 5l-6 7 6 7M4 12h16"/>', power: '<path d="M12 2v7M12 15v7M2 12h7M15 12h7"/><circle cx="12" cy="12" r="6"/>', army: '<circle cx="8" cy="8" r="3"/><circle cx="17" cy="9" r="2.500"/><path d="M2 20c0-5 3-7 6-7s6 2 6 7M15 14c4-1 7 1 7 5"/>', idle: '<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 3"/>', tech: '<path d="M12 3v18M5 10l7-7 7 7M5 17l7-7 7 7"/>' };
 const icon = c => { const [k, a] = c.split(':'); return `<svg viewBox="0 0 24 24" class="${['wedge', 'line', 'box'].includes(a) ? 'dots' : ''}">${I[k === 'power' ? 'power' : k === 'train' ? 'tech' : a] || I.tech}</svg>`; };
+
+// how high above the ground an aircraft is drawn, so that it can be clicked where it is seen
+const high = e => e.v?.alt ?? 10.5;
 
 export class UI {
   constructor(game, rend, opts) {
@@ -38,6 +41,7 @@ export class UI {
     game.hooks.levelUp = (s, l) => { if (s === 'p') { this.toast(`${BUILDINGS[SIDES[this.fac].hall].name} upgraded: ${SIDES[this.fac].levels[l - 1]}. New buildings and units unlocked`, 'good'); this.snd.play('levelup'); this.dirty = 1; } };
     game.hooks.researched = (s, k) => { if (s === 'p' && !TECH[k].level) { this.toast(`${TECH[k].name} done`, 'good'); this.snd.play('done'); this.dirty = 1; } };
     game.hooks.wave = (n, t) => { if (t) { this.lastAlert = { x: cx(t), y: cy(t) }; } this.toast(n < 0 ? 'More enemies are coming in from the edge of the map' : 'Scouts report an enemy attack heading your way', 'bad'); };
+    game.hooks.portal = p => { if (p.side === 'p') this.ported = 1; if (p.side !== 'p') { this.lastAlert = { x: p.b.x, y: p.b.y }; if (game.map.explored('p', p.b.x, p.b.y)) { this.toast('A portal is opening! Press Space to look', 'bad'); this.snd.play('alarm'); } } };
     this.panelT = 0; this.mmT = 0; this.dirty = 1;
   }
   destroy() { this.off.abort(); }
@@ -47,7 +51,7 @@ export class UI {
   // ---------- picking: what is under the mouse, judged on screen ----------
   pick(px, py) { const g = this.g, r = this.r, w = r.toWorld(px, py); let best = null, bd = 1e9; const k = 62 / (r.sd || r.cam.dist);
     for (const e of g.ents) { if (e.gone && !e.stump || e.dead || e.inside0) continue; if (e.side === 'e' && e.cls === 'unit' && (!g.map.seen('p', e.x, e.y) || hidden(e))) continue; if (e.cls !== 'unit' && !g.map.explored('p', e.x + 0.5, e.y + 0.5) && e.side !== 'p') continue;
-      if (e.cls === 'unit') { const s = r.toScreen(e.x, e.y, e.air ? 10.5 : e.type === 'giant' ? 4.5 : e.big ? 1.5 : 1.2); const d = Math.hypot(px - s.x, py - s.y), rr = (e.type === 'giant' ? 60 : e.big || e.air ? 42 : 20) * k + 6; if (d < rr && d < bd) { bd = d; best = e; } }
+      if (e.cls === 'unit') { const s = r.toScreen(e.x, e.y, e.air ? high(e) : e.type === 'giant' ? 4.5 : e.big ? 1.5 : 1.2); const d = Math.hypot(px - s.x, py - s.y), rr = (e.type === 'giant' ? 60 : e.big || e.air ? 42 : 20) * k + 6; if (d < rr && d < bd) { bd = d; best = e; } }
       else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x - 0.2 && w.x < e.x + s + 0.2 && w.y >= e.y - 0.4 && w.y < e.y + s + 0.2) { const d = 40 + (e.cls === 'node' ? 10 : 0); if (d < bd) { bd = d; best = e; } } } }
     return best; }
   down(e) { const p = this.P(e); this.snd.resume(); const g = this.g;
@@ -55,9 +59,13 @@ export class UI {
     if (this.place) { if (e.button === 2) { this.place = null; return; } if (e.button === 0) { this.tryPlace(p, e.shiftKey); return; } }
     if (this.mode && e.button === 0) { const w = this.r.toWorld(p.x, p.y), t = this.pick(p.x, p.y);
       if (this.mode === 'amove') { if (t && t.side === 'e') g.order(this.mine(), 'attack', null, t); else g.order(this.mine(), 'amove', w, null, e.shiftKey); this.voice('attack'); }
+      else if (this.mode === 'route') { this.route.push({ x: w.x, y: w.y }); this.r.marks.push({ x: w.x, y: w.y, k: 'move', t: 0 }); return; }
+      else if (this.mode === 'drop') { for (const c of this.carriers()) g.unload(c, w); this.r.marks.push({ x: w.x, y: w.y, k: 'move', t: 0 }); this.voice('move'); }
+      else if (this.mode === 'portal') { const u = this.opener(), no = u ? g.openPortal(u, w.x, w.y, this.mine()) : 'Your Nordic is gone'; if (no) { this.toast(no); this.snd.play('no'); return; } this.toast('Opening a portal. The selected troops go through when it is ready', 'good'); }
       else if (this.mode === 'rally') { for (const b of g.sel.filter(b => b.cls === 'bldg' && b.side === 'p')) b.rally = t && t.cls === 'node' ? { x: cx(t), y: cy(t), node: t } : { x: w.x, y: w.y }; this.r.marks.push({ x: w.x, y: w.y, k: 'move', t: 0 }); }
       else if (this.mode === 'power') { if (g.map.seen('p', w.x, w.y)) { if (!g.power('p', w.x, w.y)) this.toast('Not ready yet'); } else { this.toast('You can only strike where you can see'); return; } }
       if (!e.shiftKey || this.mode !== 'amove') this.mode = null; return; }
+    if (this.mode === 'route' && e.button === 2) { const w = this.r.toWorld(p.x, p.y); this.route.push({ x: w.x, y: w.y }); this.sendRoute(); return; }
     if (this.mode && e.button === 2) { this.mode = null; return; }
     if (e.button === 0) this.drag = { x: p.x, y: p.y, x1: p.x, y1: p.y, shift: e.shiftKey };
     if (e.button === 2) this.rightClick(p, e.shiftKey); }
@@ -66,8 +74,13 @@ export class UI {
     if (!us.length) return; const t = this.pick(p.x, p.y);
     if (t && t.cls === 'node' && us.some(u => u.d.worker)) { const key = g.resKey(us.find(u => u.d.worker), t); if (!key) { this.toast(t.kind === 'oil' ? 'The Collectors have no use for oil. Dig for gold' : 'The Army doesn\'t mine gold. Pump oil from the wells'); return; } }
     if (t && t.side === 'e') { g.order(us, 'attack', null, t); this.voice('attack'); return; }
+    if (t && t.side === 'p' && t.cls === 'unit' && t.d.carry && us.some(u => u !== t && g.rides(u))) { g.order(us, 'move', w, t); this.voice('move'); return; }
     if (t && (t.cls === 'node' || (t.cls === 'bldg' && t.side === 'p'))) { g.order(us, 'move', w, t, shift); this.voice(t.cls === 'node' || t.built < 1 ? 'work' : 'move'); return; }
     g.order(us, 'move', w, null, shift); this.voice('move'); }
+  // ---------- carriers, scouts and portals ----------
+  carriers() { return this.mine().filter(u => u.d.carry && u.inside?.length); }
+  opener() { return this.mine().filter(u => u.d.portal).sort((a, b) => (a.pcd || 0) - (b.pcd || 0))[0]; }
+  sendRoute() { const us = this.mine().filter(u => u.d.scout); for (const u of us) this.g.scout(u, this.route.map(p => ({ ...p })), !!this.loop); if (us.length) { this.toast(this.loop ? 'Flying the route again and again, landing to rest each time' : 'Flying the route, then coming home', 'good'); this.voice('move'); } this.route = []; this.mode = null; this.dirty = 1; }
   up(e) { if (e.button === 1) { this.pan = null; return; } if (e.button !== 0 || !this.drag) return; const d = this.drag; this.drag = null; const g = this.g;
     const now = performance.now(), dbl = now - (this.lastClick || 0) < 300; this.lastClick = now;
     if (Math.abs(d.x1 - d.x) < 4 && Math.abs(d.y1 - d.y) < 4) { const t = this.pick(d.x, d.y);
@@ -77,7 +90,7 @@ export class UI {
       else g.sel = [t];
       if (t.side === 'p' && t.cls === 'unit') this.voice('select', t); this.dirty = 1; this.menu = 'main'; return; }
     const x0 = Math.min(d.x, d.x1), x1 = Math.max(d.x, d.x1), y0 = Math.min(d.y, d.y1), y1 = Math.max(d.y, d.y1);
-    let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? 10.5 : 1.2); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
+    let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? high(u) : 1.2); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
     if (us.some(u => !u.d.worker)) us = us.filter(u => !u.d.worker || us.every(x => x.d.worker));
     if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.voice('select', us[0]); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
   move(e) { const p = this.P(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = true; this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
@@ -107,7 +120,14 @@ export class UI {
     if (kind === 'menu') { this.menu = key; this.dirty = 1; return; }
     if (kind === 'build') { const w = g.why('p', 'bldg', key); if (w) { this.toast(w); return; } this.place = key; this.menu = 'main'; this.dirty = 1; return; }
     if (kind === 'train') { const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.built >= 1 && (b.d.trains?.includes(key) || b.d.research?.includes(key) || TECH[key]?.at === b.type)); if (!bs.length) return; const b = bs.sort((p, q) => p.queue.length - q.queue.length)[0]; const w = g.train(b, key); if (w) this.toast(w); this.dirty = 1; return; }
-    if (kind === 'u') { const us = this.mine(); if (key === 'amove') this.mode = 'amove'; else if (key === 'stop') g.order(us, 'stop'); else if (key === 'hold') g.order(us, 'hold'); else if (key === 'rally') { if (!g.rally('p')) this.toast(g.rallyCd > 0 ? `Ready in ${Math.ceil(g.rallyCd)}s` : 'Your hero is not here'); } return; }
+    if (kind === 'u') { const us = this.mine();
+      if (key === 'route') { this.route = []; this.mode = 'route'; this.toast('Click each stop. Right-click the last one'); return; } if (key === 'loop') { this.loop = !this.loop; this.dirty = 1; return; }
+      if (key === 'home') { let n = 0; for (const u of us.filter(u => u.air)) if (!u.landed && !g.home(u)) n++; if (n) this.toast(`No free place to land. Build another ${BUILDINGS[this.fac === 'army' ? 'airstrip' : 'aviary'].name}`); return; }
+      if (key === 'load') { for (const c of us.filter(u => u.d.carry)) { const near = g.units('p').filter(u => g.rides(u) && !u.d.worker && !u.inside0 && u.order?.t !== 'board' && Math.hypot(u.x - c.x, u.y - c.y) < 9); if (near.length) g.board(near, c); else this.toast('No troops close by'); } return; }
+      if (key === 'unload') { for (const c of this.carriers()) { if (c.d.naval) { const s = g.map.nearestWalk(Math.floor(c.x), Math.floor(c.y), c.x, c.y); if (!s || Math.hypot(s.x - c.x, s.y - c.y) > 5) { this.toast('Too far from the bank'); continue; } } g.disembark(c); } this.dirty = 1; return; }
+      if (key === 'drop') { this.mode = 'drop'; this.toast('Click where to set the troops down'); return; }
+      if (key === 'portal') { this.mode = 'portal'; this.toast('Click a spot inside the circle'); return; }
+      if (key === 'amove') this.mode = 'amove'; else if (key === 'stop') g.order(us, 'stop'); else if (key === 'hold') g.order(us, 'hold'); else if (key === 'rally') { if (!g.rally('p')) this.toast(g.rallyCd > 0 ? `Ready in ${Math.ceil(g.rallyCd)}s` : 'Your hero is not here'); } return; }
     if (kind === 'form') { g.formation.p = key; const us = this.mine(); if (us.length > 1) { const d = us.find(u => u.order && (u.order.t === 'move' || u.order.t === 'amove') && u.goal); const pt = d ? { x: d.goal.x, y: d.goal.y } : { x: us.reduce((s, u) => s + u.x, 0) / us.length, y: us.reduce((s, u) => s + u.y, 0) / us.length }; g.formMove(us, d?.order.t || 'move', pt); }
       this.toast({ wedge: 'Spearhead formation', line: 'Wall formation', flankL: 'Flank left: the next long move swings out to the left', flankR: 'Flank right: the next long move swings out to the right', box: 'Block formation' }[key]); this.dirty = 1; return; }
     if (kind === 'b') { const b = g.sel[0]; if (key === 'rally') this.mode = 'rally'; if (key === 'unload' && b?.inside?.length) g.eject(b);
@@ -120,7 +140,8 @@ export class UI {
     const b = g.placeBuilding('p', this.place, x, y, use); if (!b) { this.toast(g.why('p', 'bldg', this.place) || 'Can\'t build there'); return; } this.voice('work');
     if (!(shift || d.wall) || g.why('p', 'bldg', this.place)) this.place = null; this.dirty = 1; }
   // ---------- overlay drawn inside the canvas: drag box and building ghost ----------
-  overlay3d(x) { const d = this.drag;
+  overlay3d(x) { const d = this.drag; this.r.reach = this.mode === 'portal' ? this.opener() : null;
+    if (this.mode === 'route') { const L = [...this.route.map(p => this.r.toScreen(p.x, p.y, 0.4)), { x: this.mouse.x, y: this.mouse.y }]; x.strokeStyle = 'rgba(120,200,255,.9)'; x.lineWidth = 1.5; x.setLineDash([7, 6]); x.beginPath(); L.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.stroke(); x.setLineDash([]); L.slice(0, -1).forEach((p, i) => this.r.stop(x, p, i + 1)); }
     if (d && (Math.abs(d.x1 - d.x) > 3 || Math.abs(d.y1 - d.y) > 3)) { x.strokeStyle = '#7dff8c'; x.lineWidth = 1.5; x.fillStyle = 'rgba(110,255,130,0.10)'; const a = Math.min(d.x, d.x1), b = Math.min(d.y, d.y1), w = Math.abs(d.x1 - d.x), h = Math.abs(d.y1 - d.y); x.fillRect(a, b, w, h); x.strokeRect(a + 0.5, b + 0.5, w, h); }
     if (this.place) { const dd = BUILDINGS[this.place], w = this.r.toWorld(this.mouse.x, this.mouse.y), tx = Math.floor(w.x - dd.size / 2 + 0.5), ty = Math.floor(w.y - dd.size / 2 + 0.5); this.r.setGhost(this.place, 'p', dd.size, tx, ty);
       const no = this.g.siteProblem(this.place, 'p', tx, ty), fits = this.g.map.canPlace(tx, ty, dd.size), z = no && fits ? 0 : 1; // the outline shows the path that stays open
@@ -142,7 +163,7 @@ export class UI {
     else if (sel.length === 1) { const e = sel[0], d = e.d; const name = e.cls === 'node' ? (e.kind === 'tree' ? (this.fac === 'army' ? 'Trees (lumber)' : 'Trees (timber)') : d?.name || (e.kind === 'oil' ? 'Oil well' : 'Gold outcrop')) : d.name;
       const pic = e.cls === 'unit' ? this.img('u:' + e.type) : e.cls === 'bldg' && e.side === 'p' ? this.img('b:' + e.type) : '';
       let stats = ''; if (e.cls === 'node') stats = e.kind === 'tree' ? this.fac === 'army' ? 'Engineers cut it for lumber.' : 'Gold moles cut it for timber.' : `${Math.floor(e.amount)} left. ${e.kind === 'oil' ? 'Army engineers pump fuel here.' : 'Gold moles drill here.'}`;
-      else { stats = `<span class="hp">${Math.ceil(e.hp)}/${e.max}</span>`; if (d.w) stats += ` · Damage ${d.w.dmg}${d.w.kind === 'salvo' ? '×3' : ''} · Range ${d.w.range}`; stats += ` · Armour ${g.armorOf(e)}`; if (e.cls === 'bldg' && e.d.farm) stats += ` · Stock ${Math.floor(e.store)}`; if (e.inside?.length) stats += ` · ${e.inside.length}/${e.d.garrison} inside`; if (e.carry) stats += ` · Carrying ${e.carry.n} ${F.res[e.carry.k]}`; }
+      else { stats = `<span class="hp">${Math.ceil(e.hp)}/${e.max}</span>`; if (d.w) stats += ` · Damage ${d.w.dmg}${d.w.kind === 'salvo' ? '×3' : ''} · Range ${d.w.range}`; stats += ` · Armour ${g.armorOf(e)}`; if (e.cls === 'bldg' && e.d.farm) stats += ` · Stock ${Math.floor(e.store)}`; if (e.inside?.length) stats += ` · ${e.inside.length}/${e.d.garrison || e.d.carry} ${e.d.carry ? 'on board' : 'inside'}`; if (e.carry) stats += ` · Carrying ${e.carry.n} ${F.res[e.carry.k]}`; }
       info = `<div class="one">${pic ? `<img src="${pic}">` : ''}<div><b class="${e.side === 'p' ? 'own' : e.side === 'e' ? 'foe' : ''}">${name}</b><p>${d?.role || ''}</p><p class="st">${stats}</p>${e.cls === 'bldg' && e.built < 1 ? `<p>Being built: ${Math.floor(e.built * 100)}%</p>` : ''}</div></div>`;
       if (e.cls === 'bldg' && e.side === 'p' && e.queue.length) queue = e.queue.map((q, i) => `<span data-q="${i}" title="Click to cancel">${q.unit ? `<img src="${this.img('u:' + q.unit)}">` : `<b>${TECH[q.tech].name.split(' ').map(w => w[0]).join('')}</b>`}${i === 0 ? `<em style="width:${Math.floor(q.t / q.T * 100)}%"></em>` : ''}</span>`).join('');
       if (e.cls === 'bldg' && e.side === 'p' && e.built >= 1) { for (const t of d.trains || []) { const u = UNITS[t]; push('train:' + t, u.name + (u.squad ? ` ×${u.squad}` : ''), u.key, { ic: this.img('u:' + t), cost: u.cost, why: g.why('p', 'unit', t), tip: u.role + (u.squad ? `. Comes as a group of ${u.squad}` : '') }); }
@@ -156,6 +177,10 @@ export class UI {
       if (us.some(u => u.d.w && !u.d.worker)) push('u:amove', 'Attack-move', 'A', { tip: 'Move, and fight anything on the way' });
       push('u:stop', 'Stop', 'S'); if (us.some(u => u.d.w && !u.d.worker)) push('u:hold', 'Hold', 'H', { tip: 'Stay put and only shoot what comes in range' });
       if (us.filter(u => !u.d.worker).length > 1) for (const [f, n, k, t] of [['wedge', 'Spearhead', 'F', 'Point unit first, the rest fan out behind'], ['line', 'Wall', 'G', 'Side by side, so every gun faces the enemy'], ['flankL', 'Flank left', 'Z', 'Swing out left on the way, then close in'], ['flankR', 'Flank right', 'C', 'Swing out right on the way, then close in'], ['box', 'Block', 'N', 'Tight group for towns and woods']]) push('form:' + f, (g.formation.p === f ? '● ' : '') + n, k, { tip: t });
+      if (us.some(u => u.d.carry)) { push('u:load', 'Load', 'E', { tip: 'Pick up the troops close by. You can also select troops and right-click the carrier' }); const why = this.carriers().length ? null : 'Nobody on board'; push('u:unload', 'Unload here', 'D', { why, tip: 'Set everyone down right here' }); push('u:drop', 'Unload at', 'W', { why, tip: 'Click a spot. It goes there and sets everyone down' }); }
+      if (us.some(u => u.d.scout)) { push('u:route', 'Set route', 'T', { tip: 'Click each stop, then right-click the last one. It flies the route and comes home to land' }); push('u:loop', (this.loop ? '● ' : '') + 'Repeat route', 'L', { tip: this.loop ? 'On. The next route is flown again and again' : 'Off. The next route is flown once' }); }
+      if (us.some(u => u.air)) push('u:home', 'Return to base', 'V', { tip: 'Fly home, land, and get repaired' });
+      const op = this.opener(); if (op) push('u:portal', 'Open portal', 'O', { cost: PORTAL.cost, why: op.pcd > 0 ? `Ready in ${Math.ceil(op.pcd)}s` : g.canPay('p', PORTAL.cost) ? null : 'Not enough gold', tip: `Click a spot up to ${PORTAL.range} tiles away. It opens after ${PORTAL.warn} seconds, and the enemy can see it coming. The selected troops go through` });
       if (us.some(u => u.d.hero)) push('u:rally', 'Rally!', 'R', { tip: g.rallyCd > 0 ? `Ready in ${Math.ceil(g.rallyCd)}s` : UNITS[F.hero].role, why: g.rallyCd > 0 ? `Ready in ${Math.ceil(g.rallyCd)}s` : null }); }
     if (us.some(u => u.d.worker) && this.menu === 'build') { for (const t of BUILD_MENU[this.fac]) { const b = BUILDINGS[t]; push('build:' + t, b.name, b.key, { ic: this.img('b:' + t), cost: b.cost, why: g.why('p', 'bldg', t), tip: b.role }); } push('menu:main', 'Back', 'Escape'); }
     const pw = [...g.tech.p].find(t => TECH[t].power); if (pw) push('power:x', POWERS[TECH[pw].power].name, 'X', { why: g.powerCd.p > 0 ? `Ready in ${Math.ceil(g.powerCd.p)}s` : null, tip: TECH[pw].desc });
@@ -177,12 +202,14 @@ export class UI {
       { t: `Build a ${B(A ? 'barracks' : 'genelab')} to ${A ? 'train infantry' : 'raise your first troops'}.`, done: () => has(A ? 'barracks' : 'genelab') },
       { t: `Select the ${B(A ? 'barracks' : 'genelab')} and ${A ? 'train riflemen and machine gunners' : 'raise Greys and sloth cats'}. Build an army of 6.`, done: () => fight >= 6, at: atB(A ? 'barracks' : 'genelab') },
       { t: `Build a ${B(A ? 'depot' : 'smelter')} next to far trees or ${A ? 'oil' : 'gold'}. Shorter trips mean faster supplies.`, done: () => has(A ? 'depot' : 'smelter') },
-      { t: `Train a ${UNITS[A ? 'recon' : 'owl'].name} at your ${B(F.hall)}, then right-click far away to scout for the enemy.`, done: () => cnt(A ? 'recon' : 'owl') > 0 || g.map.explored('p', g.map.eBase.x, g.map.eBase.y), at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
-      { t: `Upgrade your ${B(F.hall)} to ${F.levels[1]}: select it and press Upgrade. It unlocks ${A ? 'the Motor Pool, Bunkers, Rocket Troopers, Snipers and Medics' : 'the Beast Works, Burrows, Reptilian Guards, Storm Eels, Chameleons and Medusa Medics'}.`, done: () => g.level.p >= 2, at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
+      { t: `Upgrade your ${B(F.hall)} to ${F.levels[1]}: select it and press Upgrade. It unlocks ${A ? 'the Motor Pool, Airfield, Boathouse, Bunkers, Rocket Troopers, Snipers and Medics' : 'the Beast Works, Aviary, Tide Pool, Burrows, Reptilian Guards, Storm Eels, Chameleons and Medusa Medics'}.`, done: () => g.level.p >= 2, at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
       { t: `Build a ${B(A ? 'motor' : 'works')} for ${A ? 'Motorcycles and Patrol Trucks, and later Battle Tanks' : 'Wheelhounds and Octobreakers, and later Siege Tortoises'}.`, done: () => has(A ? 'motor' : 'works') },
+      { t: `Build an ${B(A ? 'airstrip' : 'aviary')} and ${A ? 'a Recon Drone' : 'raise a Spy Owl'} to find the enemy. Right-click a far spot: it looks around and flies home to land. Press T to draw a route.`, done: () => cnt(A ? 'recon' : 'owl') > 0 || g.map.explored('p', g.map.eBase.x, g.map.eBase.y), at: atB(A ? 'airstrip' : 'aviary') },
+      { t: `A ${A ? 'Patrol Truck or Transport Truck' : 'Grav Skiff or Armadillo Hauler'} carries troops. Select troops and right-click it to get in, then press W and click where to drop them.`, done: () => this.rode ||= g.units('p').some(u => u.inside0?.cls === 'unit'), show: () => g.units('p').some(u => u.d.carry) },
       { t: `Build a ${B(A ? 'workshop' : 'splicer')} and research upgrades. ${A ? 'Better Rifles' : 'Sharper Weapons'} makes every soldier hit harder.`, done: () => g.tech.p.size > 0 },
-      { t: `Upgrade to ${F.levels[2]} for ${A ? 'Battle Tanks, Rocket Launchers, the Airstrip and the Launch Site' : 'Siege Tortoises, Quillbacks, Giants, the Aviary and the Star Caller'}.`, done: () => g.level.p >= 3, at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
+      { t: `Upgrade to ${F.levels[2]} for ${A ? 'Battle Tanks, Rocket Launchers, Stealth Jets and the Launch Site' : 'Siege Tortoises, Quillbacks, Giants, Nordics and the Star Caller'}.`, done: () => g.level.p >= 3, at: () => hall() && { x: cx(hall()), y: cy(hall()) } },
       { t: A ? 'Build a Launch Site and research Orbital Strike. Then press X and click a target.' : 'Build a Star Caller and research Starfall. Then press X and click a target.', done: () => [...g.tech.p].some(t => TECH[t].power) },
+      { t: 'Your Nordic can open a portal. Select it with some troops, press O and click a spot past a river or a wood.', done: () => this.ported, show: () => g.units('p').some(u => u.d.portal) },
       { t: 'Misplaced a building? Select it and press Recycle. You get a third of its price back and can build it somewhere else.', done: () => (this.tipT = this.tipT || g.time) + 25 < g.time },
       { t: 'Use formations: select the army and press F for a spearhead, G for a wall, or Z and C to flank.', done: () => g.formation.p !== 'box' },
     ]; }
