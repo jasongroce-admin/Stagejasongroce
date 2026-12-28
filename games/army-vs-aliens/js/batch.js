@@ -5,7 +5,7 @@ import { softlit } from '../tbg/light.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { strip } from '../tbg/vehicles.js';
 import { kindOf, bake, weld, SHADE } from '../tbg/slim.js';
-import { SKIN } from './aliens.js';
+import { HIDEMAT, SHADED } from './hide.js';
 
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, V4 = THREE.Vector4, IBA = THREE.InstancedBufferAttribute;
 const fill = (n, v) => { const k = v.length, a = new Float32Array(n * k); for (let i = 0; i < n; i++) a.set(v, i * k); return new THREE.BufferAttribute(a, k); };
@@ -36,19 +36,6 @@ function tuned(m, mode, vat) {
 }
 function depthMat(vat) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, vat); s.vertexShader = VAT_HEAD + s.vertexShader.replace('#include <begin_vertex>', VAT_P); }; m.customProgramCacheKey = () => 'vatdepth'; return m; }
 
-// All the skins of one creature in a single material: which skin a corner wears is stored with the corner.
-const skinSets = new WeakMap();
-function fusedSkin(mats) { const k0 = mats[0]; let m = skinSets.get(k0); if (m && m.userData.n >= mats.length) return m;
-  const base = SKIN(), u = { sA: { value: [] }, sB: { value: [] }, sV: { value: [] }, sP: { value: [] }, sE: { value: [] } };
-  for (let i = 0; i < 6; i++) { const q = mats[i] || mats[0], s = q.userData.skin; const C = (h, k = 1) => { const c = new THREE.Color(h).multiplyScalar(k); return new V3(c.r, c.g, c.b); };
-    if (s) { u.sA.value.push(C(s.c1)); u.sB.value.push(C(s.c2)); u.sV.value.push(C(s.vein)); u.sP.value.push(new V4(s.rough, s.vk, s.em, s.k)); u.sE.value.push(new V3()); }
-    else { u.sA.value.push(new V3()); u.sB.value.push(new V3()); u.sV.value.push(new V3()); u.sP.value.push(new V4(0.4, 0, 0, 1)); u.sE.value.push(new V3(q.color.r, q.color.g, q.color.b)); } }
-  m = softlit(new THREE.MeshStandardMaterial({ metalness: 0.05 }), [0.9, 0.42, 0.26]); m.userData = { soft: 1, n: mats.length }; const f = base.onBeforeCompile;
-  m.onBeforeCompile = s => { f(s); Object.assign(s.uniforms, u);
-    s.vertexShader = 'attribute float aM;uniform vec3 sA[6],sB[6],sV[6],sE[6];uniform vec4 sP[6];varying vec3 cA,cB,cV,cE;varying vec4 cP;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{int k=int(aM+.5);cA=sA[k];cB=sB[k];cV=sV[k];cE=sE[k];cP=sP[k];}');
-    s.fragmentShader = 'varying vec3 cA,cB,cV,cE;varying vec4 cP;\n#define uC2 cB\n#define uV cV\n#define uVk cP.y\n#define uEm cP.z\n#define uK cP.w\n' + s.fragmentShader.replace('uniform vec3 uC2,uV;uniform float uVk,uK,uEm;', '').replace('#include <map_fragment>', '').replace('vec3 q=vO*uK', 'diffuseColor.rgb=cA;vec3 q=vO*uK').replace('clamp(roughness+', 'clamp(cP.x+').replace('totalEmissiveRadiance+=uV*vK*uVk*2.2', 'totalEmissiveRadiance+=cE+uV*vK*uVk*2.2'); };
-  m.customProgramCacheKey = () => 'fused'; skinSets.set(k0, m); return m; }
-
 // ---------- shapes ----------
 // Leave out loose bits smaller than `min` metres: bolts and handles that no one can see from further off.
 export function thin(g, min) { const p = g.attributes.position.array, n = p.length / 3, id = new Map(), at = new Int32Array(n), par = []; const find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
@@ -72,11 +59,6 @@ export function rigid(v, scale = 1) { const root = v.g || v, nodes = [root], res
     else put(to, IDW); });
   const parts = [...sets.values()].map(({ k, m, L }) => ({ node: k, mat: m, g: weld(L) })); return { kind: 'rigid', scale: scale * (v.g ? v.g.scale.x : 1), rest, parts, mode: 'roll', muzzle: v.muzzle !== undefined ? v.muzzle : null }; }
 
-// A living building: one fused skin, nothing moves.
-export function grown(b, S, scale = 1) { const mats = wear(S), { g } = skinOf(b, mats); g.setAttribute('aW', fill(g.attributes.position.count, IDW)); g.setAttribute('aP1', fill(g.attributes.position.count, [0, 0, 0])); return { kind: 'rigid', scale: scale * b.scale.x, rest: [new M4()], mode: 'roll', parts: [{ node: 0, mat: fusedSkin(mats), g }] }; }
-const wear = S => [S.shell, S.flesh, S.bone, S.sac, S.eye];
-function skinOf(b, mats) { const G = []; for (const o of b.children) { const i = Math.max(0, mats.indexOf(o.material)); const g = strip(o.geometry).clone(); for (const k in g.attributes) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.setAttribute('aM', fill(g.attributes.position.count, [i])); G.push(g); } return { g: mergeGeometries(G) }; }
-
 // A creature or soldier: `frames` are the same shape in different poses.
 export function posed(frames, mat, scale = 1) { const g0 = frames[0], P = g0.attributes.position.array, N0 = g0.attributes.normal.array, extra = Object.keys(g0.attributes).filter(k => k !== 'position' && k !== 'normal'), n = P.length / 3, id = new Map(), ix = new Uint32Array(n), rep = [];
   for (let i = 0; i < n; i++) { let k = ''; for (let j = 0; j < 3; j++) k += Math.round(P[i * 3 + j] * 2000) + ',' + Math.round(N0[i * 3 + j] * 12) + ','; for (const e of extra) { const A = g0.attributes[e]; for (let j = 0; j < A.itemSize; j++) k += Math.round(A.array[i * A.itemSize + j] * 200) + ','; } let q = id.get(k); if (q === undefined) { q = rep.length; rep.push(i); id.set(k, q); } ix[i] = q; }
@@ -86,8 +68,9 @@ export function posed(frames, mat, scale = 1) { const g0 = frames[0], P = g0.att
   const T = (d, type, fmt) => { const t = new THREE.DataTexture(d, 2048, H, THREE.RGBAFormat, type); if (fmt) t.internalFormat = fmt; t.needsUpdate = true; return t; };
   const vat = { tV: { value: T(hp, THREE.HalfFloatType) }, tVn: { value: T(hn, THREE.ByteType, 'RGBA8_SNORM') }, uVN: { value: N } };
   return { kind: 'posed', scale, rest: [new M4()], mode: 'vat', vat, parts: [{ node: 0, mat, g }], verts: N, frames: F }; }
-export function creature(fn, S, scale = 1, walk = 12, hit = 5) { const mats = wear(S), fr = [], F = (ph, at) => fr.push(skinOf(fn(S, ph, at), mats).g); for (let i = 0; i < walk; i++) F(i / walk * Math.PI * 2, 0); for (let i = 1; i <= hit; i++) F(0, i / hit);
-  const p = posed(fr, fusedSkin(mats), scale); p.walk = walk; p.hit = hit; return p; }
+// fn(S, phase, attack) makes the creature in one pose: `walk` poses of a stride, then `hit` poses of an attack.
+export function creature(fn, S, scale = 1, walk = 12, hit = 5) { const fr = [], F = (ph, at) => { SHADED.on = !fr.length; fr.push(fn(S, ph, at).children[0].geometry); }; for (let i = 0; i < walk; i++) F(i / walk * Math.PI * 2, 0); for (let i = 1; i <= hit; i++) F(0, i / hit); SHADED.on = true;
+  const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; return p; }
 
 // ---------- the pool: every copy of one model on the field ----------
 const A = new M4(), B = new M4(), R = new M4();
