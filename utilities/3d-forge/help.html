@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>3D Forge help | Jason Groce</title>
+    <link rel="stylesheet" href="../../assets/css/site.css?v=20260509">
+    <link rel="stylesheet" href="style.css?v=20261227">
+    <style>
+      .help { display: grid; gap: 1rem; }
+      .help section { display: grid; gap: .7rem; }
+      .help ol, .help ul { color: var(--muted); margin: 0; padding-left: 1.3rem; display: grid; gap: .35rem; }
+      .help code { background: rgba(125,185,232,.12); border-radius: 6px; padding: .05rem .35rem; color: var(--accent-2); }
+      .help pre { background: rgba(3,8,13,.8); border: 1px solid var(--line); border-radius: 12px; padding: .8rem; overflow: auto; color: var(--accent-2); }
+      .help a { color: var(--accent-2); }
+    </style>
+  </head>
+  <body>
+    <main class="content help">
+      <header class="site-header">
+        <a class="brand-lockup" href="index.html"><strong>Jason Groce</strong><span>3D Forge help</span></a>
+        <nav class="site-menu" aria-label="Primary">
+          <a class="menu-link" href="index.html">Back to 3D Forge</a>
+          <a class="menu-link" href="../index.html">Utilities</a>
+        </nav>
+      </header>
+
+      <section class="panel" id="how">
+        <span class="kicker">How it works</span>
+        <h2>Claude designs, the page builds</h2>
+        <p>Meshy runs its own AI that guesses a mesh. 3D Forge works differently: Claude reads your words or your picture and writes the model as a parts list (shapes, sizes, positions and colours). The page turns that list into a real 3D mesh right in your browser, so you can see every part, change it by asking, undo, and export.</p>
+        <ul>
+          <li><strong>Good at:</strong> game props, vehicles, buildings, furniture, weapons, robots, stylized characters, and parts for 3D printing at real-world size.</li>
+          <li><strong>Not as good at:</strong> photo-real organic shapes like faces, animals with fur or rocks. For those, use Meshy (optional tab) or a local TRELLIS.2 on a PC with an NVIDIA card (below).</li>
+          <li><strong>Exports:</strong> GLB for games and Blender, OBJ, STL for slicers, a picture, or the Forge file to reopen and keep editing.</li>
+        </ul>
+      </section>
+
+      <section class="panel" id="claude-key">
+        <span class="kicker">Setup</span>
+        <h2>Get a Claude API key</h2>
+        <ol>
+          <li>Go to <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> and sign in (this is the Claude Console, separate from the Claude app plan).</li>
+          <li>Add a little credit under Billing, then make a key under API keys.</li>
+          <li>In 3D Forge, open Settings and paste the key. It stays in this browser only.</li>
+        </ol>
+        <p>Costs: a medium model on Claude Opus 5.6 is usually a few cents. Sonnet 5.6 is about half that, Haiku 5.5 much less. The page shows the cost of each build.</p>
+      </section>
+
+      <section class="panel" id="install">
+        <span class="kicker">Windows app</span>
+        <h2>Install 3D Forge on Windows</h2>
+        <ol>
+          <li>Open 3D Forge in Microsoft Edge or Google Chrome.</li>
+          <li>Press <strong>Install as Windows app</strong> at the top, or use the install icon at the right of the address bar (Edge: Apps → Install this site as an app).</li>
+          <li>3D Forge gets its own window, a Start menu entry and taskbar pin, and it opens .glb files you double-click once you pick it as the app for them.</li>
+        </ol>
+      </section>
+
+      <section class="panel" id="local">
+        <span class="kicker">Work PC with an RTX 4070</span>
+        <h2>Free photo-real models on your own graphics card</h2>
+        <p>TRELLIS.2 is Microsoft's open-source picture-to-3D model (MIT license), close to Meshy's quality and free to run. This Windows build has a one-click installer and was tuned to fit 8 GB cards.</p>
+        <ol>
+          <li>Download the Windows installer from <a href="https://github.com/IgorAherne/TRELLIS.2-stableprojectorz" target="_blank" rel="noopener">TRELLIS.2-stableprojectorz on GitHub</a> (Releases) and run it. It needs current NVIDIA drivers and a lot of disk space for the model weights.</li>
+          <li>Start it, drop in a picture (a clean front view on a plain background works best) and export a GLB.</li>
+          <li>Drag that GLB onto the 3D Forge viewer to look at it, keep it in your library, and export it as OBJ or STL.</li>
+        </ol>
+        <p>Prefer a plain desktop app? <a href="https://github.com/xtrigg/modly" target="_blank" rel="noopener">Modly</a> is a free Windows app built on Hunyuan3D 2 Mini. ComfyUI also runs TRELLIS.2 natively.</p>
+      </section>
+
+      <section class="panel" id="proxy">
+        <span class="kicker">Optional</span>
+        <h2>Meshy proxy (only if Meshy refuses the page)</h2>
+        <p>Meshy asks that its key not be used from web pages. If the Meshy tab says your browser could not reach Meshy, put this tiny free Cloudflare Worker in between. It holds the key and only answers when the page sends your passcode.</p>
+        <ol>
+          <li>Make a free account at <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>, then Workers &amp; Pages → Create → Worker.</li>
+          <li>Replace its code with <a href="proxy/meshy-proxy-worker.js" target="_blank" rel="noopener">meshy-proxy-worker.js</a> and deploy.</li>
+          <li>In the Worker's Settings → Variables and secrets, add the secrets <code>MESHY_API_KEY</code> (your msy_ key) and <code>PROXY_PASSCODE</code> (a long password you make up).</li>
+          <li>In 3D Forge Settings, leave the Meshy key empty and enter the Worker address and passcode.</li>
+        </ol>
+      </section>
+
+      <section class="panel" id="skill">
+        <span class="kicker">Inside Claude</span>
+        <h2>Ask for models in Claude chat</h2>
+        <p>The 3D Forge skill teaches Claude the same parts-list format, so in the Claude app you can say "forge me a WWII jeep" and get a Forge file to open here. Add it in the Claude app under Settings → Capabilities → Skills, using <a href="skill/3d-forge-skill.zip">3d-forge-skill.zip</a>.</p>
+      </section>
+    </main>
+  </body>
+</html>

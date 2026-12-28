@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>3D Forge | Jason Groce</title>
+    <meta name="claude:search" content="3D Forge is a personal 3D model maker: type a description or drop a picture and Claude builds a parametric 3D model, shown in a dark blue studio viewer with orbit, lighting, wireframe and clay modes. Change the model by asking, see its parts list, keep a library, and export GLB, OBJ or STL. Similar to Meshy, a text-to-3D and image-to-3D tool.">
+    <meta name="description" content="Jason's 3D Forge: describe a thing or drop a picture, Claude builds the 3D model, and you export it as GLB, OBJ or STL.">
+    <meta name="theme-color" content="#05090d">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="../../assets/css/site.css?v=20260509">
+    <link rel="stylesheet" href="style.css?v=20261227">
+    <script type="importmap">
+      { "imports": { "three": "./vendor/three.module.min.js" } }
+    </script>
+  </head>
+  <body>
+    <main class="content forge-shell">
+      <header class="site-header">
+        <a class="brand-lockup" href="../../index.html">
+          <strong>Jason Groce</strong>
+          <span>3D Forge</span>
+        </a>
+        <nav class="site-menu" aria-label="Primary">
+          <a class="menu-link" href="../../index.html">Home</a>
+          <a class="menu-link" href="../../games/index.html">Games</a>
+          <a class="menu-link active" href="../index.html">Utilities</a>
+        </nav>
+      </header>
+
+      <section class="fg-bar panel">
+        <div>
+          <span class="kicker">Words or a picture in, 3D model out</span>
+          <h1>3D Forge</h1>
+        </div>
+        <div class="fg-bar-right">
+          <span class="fg-pill" id="pillClaude">Claude: not set up</span>
+          <span class="fg-pill" id="pillMeshy" hidden>Meshy</span>
+          <button class="fg-btn" id="installBtn" hidden>Install as Windows app</button>
+          <a class="fg-btn ghost" href="help.html">Help</a>
+          <button class="fg-btn ghost" id="settingsBtn">Settings</button>
+        </div>
+      </section>
+
+      <div class="fg-grid">
+        <section class="panel fg-create" aria-label="Create">
+          <nav class="fg-tabs" role="tablist">
+            <button role="tab" data-tab="claude" aria-selected="true">Claude builds it</button>
+            <button role="tab" data-tab="meshy" aria-selected="false">Meshy (optional)</button>
+          </nav>
+
+          <!-- CLAUDE -->
+          <form class="fg-form" data-pane="claude" id="formClaude">
+            <label class="fg-field">
+              <span>What should I build? <em class="fg-count" id="cCount">0 / 2000</em></span>
+              <textarea id="cPrompt" rows="4" maxlength="2000" placeholder="A WWII jeep with a canvas top, spare tire on the back and a mounted radio"></textarea>
+            </label>
+            <div class="fg-chips" id="cIdeas" aria-label="Ideas">
+              <button type="button">Wooden treasure chest with iron bands</button>
+              <button type="button">Sci-fi supply crate with glowing panels</button>
+              <button type="button">Cartoon army scout in an A-pose</button>
+              <button type="button">Small farmhouse with porch and chimney</button>
+              <button type="button">Desk lamp for 3D printing</button>
+            </div>
+            <div class="fg-drop" id="cDrop" tabindex="0" role="button" aria-label="Add a reference picture">
+              <input type="file" id="cFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              <div id="cDropBody"><strong>Optional: drop a picture</strong> to model from it, or paste one with Ctrl+V.</div>
+            </div>
+            <div class="fg-row">
+              <label class="fg-field"><span>Look</span>
+                <select id="cStyle">
+                  <option value="game">Game-ready</option>
+                  <option value="lowpoly">Low-poly</option>
+                  <option value="cartoon">Cartoon</option>
+                  <option value="realistic">Realistic</option>
+                  <option value="toy">Toy</option>
+                  <option value="print">For 3D printing</option>
+                </select>
+              </label>
+              <label class="fg-field"><span>Detail</span>
+                <select id="cDetail"><option value="simple">Simple</option><option value="medium" selected>Medium</option><option value="detailed">Detailed</option></select>
+              </label>
+              <label class="fg-field"><span>Effort</span>
+                <select id="cEffort"><option value="low">Quick</option><option value="medium" selected>Normal</option><option value="high">Careful</option></select>
+              </label>
+            </div>
+            <div class="fg-submit">
+              <span class="fg-note" id="cNote">Uses your Claude API key. A typical model costs a few cents.</span>
+              <button class="fg-btn primary" type="submit" id="cGo">Build it</button>
+            </div>
+
+            <div class="fg-progress" id="cProgress" hidden>
+              <div class="fg-bar-track"><div class="fg-bar-fill" id="cProgFill"></div></div>
+              <p id="cProgText">Thinking about the shape…</p>
+              <button type="button" class="fg-btn ghost sm" id="cStop">Stop</button>
+            </div>
+
+            <div class="fg-edit" id="cEditBox" hidden>
+              <label class="fg-field">
+                <span>Change it</span>
+                <input id="cEdit" placeholder="Make the wheels bigger and paint it desert tan" autocomplete="off">
+              </label>
+              <div class="fg-row">
+                <button type="button" class="fg-btn" id="cEditGo">Apply change</button>
+                <button type="button" class="fg-btn ghost" id="cUndo" disabled>Undo</button>
+                <button type="button" class="fg-btn ghost" id="cNew">Start a new model</button>
+              </div>
+            </div>
+          </form>
+
+          <!-- MESHY -->
+          <form class="fg-form" data-pane="meshy" id="formMeshy" hidden>
+            <p class="fg-note" id="mNotice">Meshy makes photo-real models with its own AI and uses your Meshy credits. Add a Meshy key in Settings to use it.</p>
+            <label class="fg-field"><span>Describe it <em class="fg-count" id="mCount">0 / 800</em></span>
+              <textarea id="mPrompt" rows="3" maxlength="800" placeholder="A weathered WWII jeep, olive drab, game-ready"></textarea>
+            </label>
+            <div class="fg-drop" id="mDrop" tabindex="0" role="button" aria-label="Add pictures for Meshy">
+              <input type="file" id="mFile" accept="image/png,image/jpeg,image/webp" multiple hidden>
+              <div id="mDropBody"><strong>Or drop 1 to 4 pictures</strong> (several views of one object, front first).</div>
+            </div>
+            <div class="fg-row">
+              <label class="fg-field"><span>Shape model</span>
+                <select id="mModel"><option value="latest">Meshy 7.5</option><option value="meshy-6-lite">Meshy 6 Lite (cheaper)</option><option value="meshy-t3-preview">T3 Preview (clean quads)</option></select>
+              </label>
+              <label class="fg-field"><span>Texture</span>
+                <select id="mTexture"><option value="meshy-7">Meshy 7</option><option value="meshy-n1">Meshy N1</option><option value="">No texture</option></select>
+              </label>
+              <label class="fg-check"><input type="checkbox" id="mPbr"> PBR maps</label>
+            </div>
+            <div class="fg-submit">
+              <span class="fg-note" id="mCost"></span>
+              <button class="fg-btn primary" type="submit">Generate with Meshy</button>
+            </div>
+            <div class="fg-queue" id="mQueue"></div>
+          </form>
+
+          <div class="fg-parts" id="partsBox" hidden>
+            <h3>Parts <span class="fg-note" id="partsCount"></span></h3>
+            <p class="fg-note">Click a part to find it, or click the model. The eye hides a part.</p>
+            <ul id="partsList"></ul>
+          </div>
+        </section>
+
+        <section class="panel fg-viewer" aria-label="3D viewer">
+          <div class="fg-stage" id="stage">
+            <div class="fg-stage-empty" id="stageEmpty">
+              <p><strong>Your model shows up here.</strong></p>
+              <p>Build one, pick one from the library, or drop a .glb file here to look at it.</p>
+            </div>
+          </div>
+          <div class="fg-viewbar">
+            <button class="fg-btn ghost sm" data-view="fit">Fit</button>
+            <button class="fg-btn ghost sm" data-view="spin" aria-pressed="false">Turntable</button>
+            <button class="fg-btn ghost sm" data-view="wire" aria-pressed="false">Wireframe</button>
+            <button class="fg-btn ghost sm" data-view="clay" aria-pressed="false">Clay</button>
+            <select class="fg-select sm" id="lightPick" aria-label="Lighting"><option value="studio">Studio</option><option value="sun">Sunny day</option><option value="dusk">Dusk</option><option value="night">Night</option></select>
+            <select class="fg-select sm" id="clipPick" aria-label="Animation" hidden></select>
+          </div>
+          <div class="fg-stats" id="stats"></div>
+          <div class="fg-export" id="exportBar" hidden>
+            <span class="fg-note">Download:</span>
+            <button class="fg-btn sm" data-export="glb">GLB</button>
+            <button class="fg-btn sm" data-export="obj">OBJ</button>
+            <button class="fg-btn sm" data-export="stl">STL</button>
+            <button class="fg-btn ghost sm" data-export="json" id="exportJson">Forge file</button>
+            <button class="fg-btn ghost sm" data-export="png">Picture</button>
+          </div>
+          <p class="fg-summary" id="summary"></p>
+        </section>
+      </div>
+
+      <section class="panel fg-library" aria-label="Library">
+        <div class="fg-lib-head">
+          <div><span class="kicker">Saved on this computer</span><h2>Library</h2></div>
+          <div class="fg-row">
+            <input type="search" id="libSearch" class="fg-input" placeholder="Search">
+            <select id="libKind" class="fg-select"><option value="">Everything</option><option value="claude">Claude builds</option><option value="meshy">Meshy</option><option value="file">Opened files</option></select>
+            <button class="fg-btn ghost" id="libImport" type="button">Open file</button>
+            <input type="file" id="libFile" accept=".glb,.gltf,.json" hidden>
+          </div>
+        </div>
+        <div class="fg-lib-grid" id="libGrid"></div>
+      </section>
+
+      <footer class="copyright">3D Forge runs in your browser. Your keys stay on this computer and are sent only to Claude and Meshy.</footer>
+    </main>
+
+    <dialog class="fg-dialog" id="settingsDlg">
+      <form method="dialog" class="fg-form" id="settingsForm">
+        <h2>Settings</h2>
+        <fieldset class="fg-box">
+          <legend>Claude (builds the models)</legend>
+          <label class="fg-field"><span>Claude API key</span><input name="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+          <label class="fg-field"><span>Claude model</span><select name="claudeModel"></select></label>
+          <p class="fg-note">Make a key at platform.claude.com under API keys. It's billed to your Claude Console account, separate from your Claude plan.</p>
+        </fieldset>
+        <fieldset class="fg-box">
+          <legend>Meshy (optional)</legend>
+          <label class="fg-field"><span>Meshy API key</span><input name="meshyKey" type="password" autocomplete="off" placeholder="msy_…"></label>
+          <label class="fg-field"><span>Or your Meshy proxy address</span><input name="meshyProxy" type="url" placeholder="https://meshy-proxy.you.workers.dev"></label>
+          <label class="fg-field"><span>Proxy passcode</span><input name="meshyPass" type="password" autocomplete="off"></label>
+          <p class="fg-note">If Meshy refuses calls from web pages, the <a href="help.html#proxy" target="_blank" rel="noopener">proxy setup</a> keeps your key off the page.</p>
+        </fieldset>
+        <label class="fg-check"><input type="checkbox" name="remember" checked> Remember keys on this computer</label>
+        <div class="fg-submit">
+          <button class="fg-btn ghost" type="button" id="forgetBtn">Forget keys</button>
+          <button class="fg-btn ghost" value="cancel" formnovalidate>Close</button>
+          <button class="fg-btn primary" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="fg-toast" id="toast" role="status" aria-live="polite"></div>
+    <script>
+      addEventListener('error', (e) => { const t = document.getElementById('toast'); if (t) { t.textContent = 'Something broke: ' + (e.message || e.error); t.classList.add('show'); } });
+      addEventListener('unhandledrejection', (e) => { const t = document.getElementById('toast'); if (t) { t.textContent = 'Something broke: ' + (e.reason && e.reason.message || e.reason); t.classList.add('show'); } });
+    </script>
+    <script type="module" src="app.js?v=20261227"></script>
+  </body>
+</html>
