@@ -5,11 +5,12 @@ import { Terrain, Flora } from '../tbg/terrain.js';
 import { World } from '../tbg/structures.js';
 import { FX } from '../tbg/fx.js';
 import { shadeOnly } from '../tbg/slim.js';
+import { guardScans } from '../tbg/scans.js';
 let E = null;
 export function engine(canvas) { if (E) return E;
   const R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!window.AVASHOT }); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.setPixelRatio(1); shadeOnly(R); R.info.autoReset = false;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1.6, 1, 900), post = new Post(R, false), sky = new Sky(R, scene), water = new Water(scene), weather = new Weather(scene), ter = new Terrain(scene), fx = new FX(scene, ter, false), flora = new Flora(scene, ter), world = new World(scene, ter, fx, false);
-  sky.sun.shadow.bias = -0.0009; sky.sun.shadow.camera.far = 330;
+  guardScans(R, scene); sky.sun.shadow.bias = -0.0009; sky.sun.shadow.camera.far = 330;
   return E = { R, scene, cam, post, sky, water, weather, ter, fx, flora, world }; }
 
 // ---------- unit pictures ----------
