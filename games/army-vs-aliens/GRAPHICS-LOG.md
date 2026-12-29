@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-29: a quick mouse
+
+The version before this is commit `c5ef6d4`. The game drew its own pointer, which could only move as often as the 3D picture did.
+
+- **`js/grab.js`**: Begin opens the battle in full screen. With one monitor the computer's own pointer is used there (`free()`). In a window, or with two monitors, the mouse is still held and the pointer drawn, now with a speed setting (`ava.pace`).
+- **`js/play.js`**: the camera and the rules use real time, so scrolling no longer slows down below 20 pictures a second.
+- **`js/render.js`** (`govern`): the automatic level aims for about 50 pictures a second instead of 33, gets there sooner, has one lighter step, and remembers the level (`ava.found`).
+
 ## 2026-12-29: unit voices and building sounds
 
 The version before this is commit `4d00ac3`.

@@ -112,11 +112,15 @@ export class Renderer {
 
   // ---------- graphics level ----------
   // The game watches its own speed and picks the best picture the computer can keep smooth. A player can also fix the level.
-  pref() { const v = localStorage.getItem('ava.gfx') || 'auto'; this.fixed = v !== 'auto'; return v === 'low' ? 0 : v === 'high' ? 3 : 2; }
-  setGfx(v) { localStorage.setItem('ava.gfx', v); this.q.level = this.pref(); this.q.cap = 0; this.apply(); }
-  scale() { const d = Math.min(devicePixelRatio || 1, 2), w = this.W * this.H, lim = [0.75e6, 1.3e6, 2.2e6, 4.2e6][this.q.level]; return Math.min(d, Math.sqrt(lim / w)) * (this.q.level ? 1 : 0.95); }
+  pref() { const v = localStorage.getItem('ava.gfx') || 'auto'; this.fixed = v !== 'auto'; return v === 'low' ? 0 : v === 'high' ? 3 : +(localStorage.getItem('ava.found') ?? 2); }
+  setGfx(v) { localStorage.setItem('ava.gfx', v); this.q.level = this.pref(); this.q.cap = 0; this.q.lean = false; this.apply(); }
+  scale() { const d = Math.min(devicePixelRatio || 1, 2), w = this.W * this.H, lim = this.q.lean ? 0.5e6 : [0.75e6, 1.3e6, 2.2e6, 4.2e6][this.q.level]; return Math.min(d, Math.sqrt(lim / w)) * (this.q.level ? 1 : 0.95); }
   apply() { const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072][q]; E.post.quality = [0, 1, 2, 2][q]; E.flora.thick = [0.25, 0.5, 0.8, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
-  govern(ms) { const q = this.q; if (this.fixed || document.hidden || ms > 3000) return; q.t += ms; q.n++; if (q.t < 1500) return; const a = q.t / q.n; q.t = q.n = 0; if (a > 30 && q.level > 0) { if (++q.slow >= 2) { q.level--; q.cap = (q.cap || 0) + 1; q.slow = 0; q.good = 0; this.apply(); } } else { q.slow = 0; if (a < 18 && q.level < 3 && (q.cap || 0) < 2) { if (++q.good >= 5) { q.level++; q.good = 0; this.apply(); } } else q.good = 0; } }
+  // It aims for about 50 pictures a second or more, because a slow picture also makes the mouse feel heavy. What it finds is kept for the next battle.
+  govern(ms) { const q = this.q; if (this.fixed || document.hidden || ms > 3000) return; q.t += ms; q.n++; if (q.t < 1000) return; const a = q.t / q.n; q.t = q.n = 0; if (!q.warm) { q.warm = 1; return; } // the first second is spent on setting up
+    const to = (l, lean) => { q.level = l; q.lean = lean; q.slow = q.good = 0; localStorage.setItem('ava.found', l); this.apply(); };
+    if (a > 21) { q.good = 0; if (q.lean || (++q.slow < 2 && a < 33)) return; q.cap = (q.cap || 0) + 1; if (q.level > 0) to(Math.max(0, q.level - (a > 50 ? 2 : 1)), false); else to(0, true); }
+    else { q.slow = 0; if (a < 17.5 && (q.level < 3 || q.lean) && (q.cap || 0) < 2) { if (++q.good >= 8) q.lean ? to(0, false) : to(q.level + 1, false); } else q.good = 0; } }
 
   // ---------- one picture ----------
   draw(dt, ui) { const { E, g } = this, now = performance.now(); if (this.last) this.govern(now - this.last); this.last = now; this.time += dt; if (!this.applied) { this.applied = 1; this.apply(); } this.aim(dt || 0.016);
