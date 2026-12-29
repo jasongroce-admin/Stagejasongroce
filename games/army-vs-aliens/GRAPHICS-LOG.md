@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-29: the real pointer with two screens, and cheaper pictures
+
+The version before this is commit `9d0499b`. With a second screen connected the game still used the pointer it draws itself.
+
+- **`js/grab.js`**: in full screen the real pointer is always used. On another screen it keeps the view scrolling that way. The pause menu button goes fast, locked in the game, free (`ava.lock`, `ava.hold`).
+- **`tbg/light.js`, `tbg/sky.js`**: detail levels 1 and 2 of 4 use a quick shadow blur (`sky.lite`). Levels 3 and 4 keep the soft one.
+- **`js/render.js`**: near trees are drawn first and the ground last, so hidden parts are skipped. The lightest level redraws shadows every second picture and smooths edges less. Auto starts one level lower on a graphics chip built into the processor. The pause menu shows the speed and the chip (`report()`).
+
 ## 2026-12-29: a quick mouse
 
 The version before this is commit `c5ef6d4`. The game drew its own pointer, which could only move as often as the 3D picture did.
