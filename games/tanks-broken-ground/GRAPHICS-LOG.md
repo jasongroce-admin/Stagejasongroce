@@ -66,6 +66,11 @@ Also fixed, with no switch: dark stripes on sloped armor. The corner shading rea
 
 Drawing time in a busy fight, measured in software, stayed level with the second round.
 
+## Zossen speed fix, 29 December 2026
+- `cones`: pine shadows come from a plain solid shape instead of see-through needle cards. In a software test Zossen takes 17 to 28% less work to draw.
+- `veil`: leaf and needle outlines are drawn first, so hidden ones are not lit. Same picture.
+- No switch: the battle keeps real time when pictures come slowly (`frame` in `js/game.js`), Smooth lowers the picture size when it stays under about 30 pictures a second (`squeeze` in `js/main.js`), shapes from earlier battles are cleared from graphics memory (`note` in `js/main.js`), and the camp flag stands beside the camera instead of in front of it (`js/vista.js`).
+
 ## Second round, 28 December 2026: rocks, trees and the distance
 
 | Switch | What it does | Where |
