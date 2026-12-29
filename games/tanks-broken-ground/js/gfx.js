@@ -2,7 +2,9 @@
 // 1 is on, 0 is off. To compare without editing, open the game with ?off=clouds,mist in the address.
 // What each one does, where it lives and why some were left out is written in GRAPHICS-LOG.md.
 import * as THREE from 'three';
-export const GFX={fire:1,fringe:1,clouds:1,cloudShade:1,soft:1,ao:1,mist:1,mirror:1,glow:1,ambient:1,ground:1,crowns:1,blur:1,grade:1,walls:1,rocks:1,trees:1,veil:1,cones:1, // cones: pines cast their shadow from a plain shape
+export const GFX={fire:1,fringe:1,clouds:1,cloudShade:1,soft:1,ao:1,mist:1,mirror:1,glow:1,ambient:1,ground:1,crowns:1,blur:1,grade:1,walls:1,rocks:1,trees:1,veil:1,cones:1,thrift:1,plain:1, // plain: broken walls, rubble and soldiers cast shadows from simple copies
+   // thrift: skip light and sky that cannot be seen
+   // cones: pines cast their shadow from a plain shape
    // leaves and needles: outlines first, so only the front ones are lit
   herd:1,far:1,fields:1,lean:1,men:1,steel:1,gables:1,copse:1,sheets:1,tufts:1,still:1,shutters:1};
 for(const k of(new URLSearchParams(location.search).get('off')||'').split(','))if(k==='all')for(const q in GFX)GFX[q]=0;else if(k in GFX)GFX[k]=0;
@@ -10,6 +12,10 @@ const COARSE=matchMedia('(pointer:coarse)').matches;
 // Where the sun is as the camera sees it, and how strong its light and the sky's light are. Shared by everything that glows.
 export const LIGHT={uSv:{value:new THREE.Vector3(0,1,0)},uSk:{value:new THREE.Color()},uAm:{value:new THREE.Color()}};
 export function setLight(s){LIGHT.uSk.value.set(s.sun).multiplyScalar(s.power*.12);LIGHT.uAm.value.set(s.zen).lerp(new THREE.Color(s.hor),.5).multiplyScalar(s.amb*.8);}
+// Skip sums that always come to nothing: the shadow of a side that faces away from the sun, and flashes that are out or far off.
+if(GFX.thrift){const c=THREE.ShaderChunk,k='lights_fragment_begin',s=c[k],P=s.indexOf('getPointLightInfo('),S=s.indexOf('getSpotLightInfo(');
+  const cut=s.slice(0,P)+s.slice(P,S).replace('RE_Direct( directLight','if(directLight.visible)RE_Direct( directLight')+s.slice(S).replace('( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap','( directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap');
+  if(P>0&&S>P)c[k]=cut;}
 // Shadows that are crisp where a thing touches the ground and softer the further they fall. First a few looks to see how
 // far away the thing casting the shadow is, then a disc of samples as wide as that distance asks for.
 if(GFX.soft&&!COARSE){

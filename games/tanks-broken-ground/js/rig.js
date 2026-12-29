@@ -6,6 +6,7 @@ import {strip,box,cylX,cylY,ball,tube} from './vehicles.js';
 import {KIT,HATS,FACE,stack,limb,hand} from './people.js';
 import {NOISE,BUMP,clamp} from './core.js';
 import {GFX,LIGHT} from './gfx.js';
+import {SHADE} from './slim.js';
 import {body,rifle,smg,lmg,WEAR} from './squad.js';
 const UA=.265,FA=.25,TH=.41,SH=.41,NECK=.6;
 // Helmets worn on foot
@@ -68,10 +69,13 @@ function joint(a,t,l1,l2,pole,out){D.subVectors(t,a);let d=D.length();const m=(l
 function seg(a,b,front,out){Y.subVectors(a,b).normalize();X.copy(front).addScaledVector(Y,-front.dot(Y));if(X.lengthSq()<1e-5)X.set(Y.y,-Y.x,0);X.normalize();Z.crossVectors(X,Y);return out.makeBasis(X,Y,Z).setPosition(a);}
 const FRONT=new THREE.Vector3(1,0,0),KNEE=new THREE.Vector3(1,0,0),EL=[new THREE.Vector3(-.35,-.8,.5),new THREE.Vector3(-.35,-.8,-.5)];
 const TINT=new THREE.Color();
+const shadeMat=new THREE.MeshBasicMaterial();
 export class Rigs{
   constructor(scene){this.scene=scene;this.sets=new Map();this.tools={};}
   mesh(g,n){const m=new THREE.InstancedMesh(g,material(),n);m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.count=0;this.scene.add(m);return m;}
-  set(key){let s=this.sets.get(key);if(!s){const far=key.endsWith('~'),kk=far?key.slice(0,-1):key,tank=kk.startsWith('t-'),medic=kk.startsWith('m-'),n=tank||medic?kk.slice(2):kk,N=tank?1:medic?4:16,G=parts(n,tank,medic,far?0:1);if(GFX.men&&!tank&&!medic)Object.assign(G,modern(n,tank,medic,far?0:1,1));s={N};for(const k in G)s[k]=this.mesh(G[k],/^(torso|head)/.test(k)?N:N*2);this.sets.set(key,s);}return s;}
+  set(key){let s=this.sets.get(key);if(!s){const far=key.endsWith('~'),kk=far?key.slice(0,-1):key,tank=kk.startsWith('t-'),medic=kk.startsWith('m-'),n=tank||medic?kk.slice(2):kk,N=tank?1:medic?4:16,G=parts(n,tank,medic,far?0:1);if(GFX.men&&!tank&&!medic)Object.assign(G,modern(n,tank,medic,far?0:1,1));s={N};for(const k in G)s[k]=this.mesh(G[k],/^(torso|head)/.test(k)?N:N*2);this.sets.set(key,s);if(GFX.plain&&GFX.men&&!far){const f=parts(n,tank,medic,0);if(s.torso2)Object.assign(f,modern(n,tank,medic,0,1));for(const k in f)if(s[k])this.dim(s[k],f[k]);}}return s;}
+  // A near man's shadow comes from the plainer body that stands in for the men further off.
+  dim(m,g){const d=new THREE.InstancedMesh(g,shadeMat,1);d.instanceMatrix=m.instanceMatrix;d.frustumCulled=false;d.castShadow=true;m.castShadow=false;d.layers.set(SHADE);Object.defineProperty(d,'count',{get:()=>m.count,set(){}});Object.defineProperty(d,'visible',{get:()=>m.visible,set(){}});this.scene.add(d);}
   tool(k){return this.tools[k]??=this.mesh(TOOLS[k](),20);}
   begin(){for(const s of this.sets.values())for(const k in s)if(k!=='N')s[k].count=0;for(const k in this.tools)this.tools[k].count=0;}
   push(m,mat,tint){if(m.count<m.instanceMatrix.count){if(tint){m.setColorAt(m.count,tint);m.instanceColor.needsUpdate=true;}m.setMatrixAt(m.count++,mat);}}

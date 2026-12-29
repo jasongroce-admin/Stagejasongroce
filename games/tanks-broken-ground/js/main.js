@@ -257,7 +257,7 @@ function gauge(t,real){if(document.hidden||game.state!=='play'||real>.25){G.n=G.
   // While frames run late, thin the smoke at once. That costs nothing to change.
   G.ease=clamp(G.ease+(real>lim?.05:-.003));fx.cap=Math.round(fx.N*GRADES[grade].fx*(1-.55*G.ease));
   // The lightest level has one thing left to give: a smaller picture, only while the game stays below about 30 a second.
-  if(grade===3&&squeeze>.7&&!game.bs&&!game.mk){G.lag=clamp((G.lag||0)+(real>.034?real:-real*2),0,3);if(G.lag>=2.5){G.lag=-1;squeeze*=.82;size();}}
+  if(grade===3&&squeeze>.7&&!game.bs&&!game.mk){G.lag=clamp((G.lag||0)+(real>.032?real:-real*.6),-1,3);if(G.lag>=1.2){G.lag=-1;squeeze*=.82;size();}}
   if(save.gfx!=='auto'||(G.rest-=real)>0)return;G.n++;G.sum+=real;if(real>lim)G.slow++;if(G.sum<1)return;
   const f=G.sum/G.n,k=G.slow/G.n;G.n=G.sum=G.slow=0;if(f>.005)G.base=Math.min(G.base,f);if(k<.03)G.fine++;
   G.bad=k>.16?G.bad+(f>.03?2:1):Math.max(0,G.bad-.5);
