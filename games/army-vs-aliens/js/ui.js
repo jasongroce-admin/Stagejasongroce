@@ -1,5 +1,6 @@
 // Mouse, keyboard, the command panels, hints and sound.
 import { RECIPES, mix } from './sounds.js';
+import { Voices } from './voices.js';
 import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, PORTAL, RANKS, MINE, rankName } from './data.js';
 import { cx, cy, hidden } from './game.js';
 import { picture } from './engine.js';
@@ -35,16 +36,16 @@ export class UI {
     this.kd = e => this.key(e, true); this.ku = e => this.key(e, false); addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); addEventListener('blur', () => this.keys = {});
     $('cmds').onclick = e => { const b = e.target.closest('button[data-c]'); if (b && !b.classList.contains('off')) this.cmd(b.dataset.c); else if (b) this.toast(b.dataset.why || 'Not ready'); };
     $('cmds').onmouseover = e => { const b = e.target.closest('button[data-c]'); this.tip(b); }; $('cmds').onmouseout = () => this.tip(null);
-    $('cards').onclick = e => { const c = e.target.closest('[data-id]'); if (!c) return; const u = this.g.get(+c.dataset.id); if (!u) return; if (e.shiftKey) this.g.sel = this.g.sel.filter(s => s !== u); else if (e.ctrlKey) this.g.sel = this.g.sel.filter(s => s.type === u.type); else { this.g.sel = [u]; if (c.dataset.q) { const b = this.g.sel[0]; } } this.dirty = 1; };
+    $('cards').onclick = e => { const c = e.target.closest('[data-id]'); if (!c) return; const u = this.g.get(+c.dataset.id); if (!u) return; if (e.shiftKey) this.g.sel = this.g.sel.filter(s => s !== u); else if (e.ctrlKey) this.g.sel = this.g.sel.filter(s => s.type === u.type); else { this.g.sel = [u]; this.greet(); } this.dirty = 1; };
     $('queue').onclick = e => { const c = e.target.closest('[data-q]'); if (!c) return; const b = this.g.sel[0]; if (b) { this.g.cancel(b, +c.dataset.q); this.dirty = 1; } };
-    const mm = $('mini'); const mmGo = e => { const b = mm.getBoundingClientRect(), k = this.g.map.n / b.width; const tx = (e.clientX - b.left) * k, ty = (e.clientY - b.top) * k; if (e.button === 2) { this.g.order(this.mine(), 'move', { x: tx, y: ty }); } else this.r.center(tx, ty); };
+    const mm = $('mini'); const mmGo = e => { const b = mm.getBoundingClientRect(), k = this.g.map.n / b.width; const tx = (e.clientX - b.left) * k, ty = (e.clientY - b.top) * k; if (e.button === 2) { if (this.mine().length) { this.g.order(this.mine(), 'move', { x: tx, y: ty }); this.voice('move'); } } else this.r.center(tx, ty); };
     mm.onmousedown = e => { mmGo(e); this.mmDrag = e.button === 0; }; mm.oncontextmenu = e => e.preventDefault(); addEventListener('mousemove', e => { if (this.mmDrag) mmGo(e); }); addEventListener('mouseup', () => this.mmDrag = false);
     $('hintGo').onclick = () => { const h = this.curHint; if (h?.at) { const p = h.at(); if (p) this.r.center(p.x, p.y); } }; $('hintHide').onclick = () => { this.hidden = !this.hidden; this.hintT = 0; };
     game.hooks.sound = (k, e) => this.sound(k, e); game.hooks.mark = (x, y, k) => this.r.marks.push({ x, y, k, t: 0 }); game.hooks.toast = (side, t) => { if (side === 'p') this.toast(t); };
     game.hooks.gain = (u, c) => { if (u.side !== 'p') return; if (!c.found) this.gathered[c.k] += c.n; if (this.onScreen(u)) this.r.floats.push({ x: u.x, y: u.y, s: '+' + c.n, c: { a: '#ffd98a', b: '#d9c08e', c: '#8fdcff' }[c.k], t: 0 }); };
     game.hooks.attacked = e => { if (this.alertT > 0) return; this.alertT = 8; this.lastAlert = { x: cx(e), y: cy(e) }; this.toast(`${e.cls === 'bldg' ? 'Your base is' : 'Your troops are'} under attack! Press Space to look`, 'bad'); this.snd.play('alarm'); };
     game.hooks.built = b => { if (b.side === 'p') { this.toast(`${b.d.name} is ready`); this.snd.play('done'); this.dirty = 1; } };
-    game.hooks.trained = u => { if (u.side === 'p') { this.snd.play('ready'); this.dirty = 1; } };
+    game.hooks.trained = u => { if (u.side === 'p') { if (!this.snd.talk.say(u.type, 'ready')) this.snd.play('ready'); this.dirty = 1; } };
     game.hooks.levelUp = (s, l) => { if (s === 'p') { this.toast(`${BUILDINGS[SIDES[this.fac].hall].name} upgraded: ${SIDES[this.fac].levels[l - 1]}. New buildings and units unlocked`, 'good'); this.snd.play('levelup'); this.dirty = 1; } };
     game.hooks.researched = (s, k) => { if (s === 'p' && !TECH[k].level) { this.toast(`${TECH[k].name} done`, 'good'); this.snd.play('done'); this.dirty = 1; } };
     game.hooks.captured = (b, from) => { const n = b.d.name; if (b.side === 'p') { this.toast(b.d.site ? `You hold the ${n}. ${b.d.pays ? 'It pays you as long as you keep it' : b.d.cures ? 'Troops beside it heal' : 'You can see far from here'}` : `${n} captured! It works for you now`, 'good'); this.snd.play('ready'); } else if (from === 'p') { this.toast(b.side === 'n' ? `The ${n} is shot up. Nobody holds it now` : `The enemy took your ${n}!`, 'bad'); this.lastAlert = { x: cx(b), y: cy(b) }; } this.dirty = 1; };
@@ -108,11 +109,11 @@ export class UI {
       if (dbl && t.cls === 'unit' && t.side === 'p') { g.sel = g.units('p').filter(u => u.type === t.type && this.onScreen(u)); }
       else if (d.shift && t.side === 'p' && t.cls === 'unit') { g.sel = g.sel.includes(t) ? g.sel.filter(s => s !== t) : [...g.sel.filter(s => s.cls === 'unit'), t]; }
       else g.sel = [t];
-      if (t.side === 'p' && t.cls === 'unit') this.voice('select', t); this.dirty = 1; this.menu = 'main'; return; }
+      this.greet(); this.dirty = 1; this.menu = 'main'; return; }
     const x0 = Math.min(d.x, d.x1), x1 = Math.max(d.x, d.x1), y0 = Math.min(d.y, d.y1), y1 = Math.max(d.y, d.y1);
     let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? high(u) : 1.2); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
     if (us.some(u => !u.d.worker)) us = us.filter(u => !u.d.worker || us.every(x => x.d.worker));
-    if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.voice('select', us[0]); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
+    if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.greet(); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
   move(e) { const p = this.P(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = true; this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
     if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.21; this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) * k; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) * k * 1.25; this.r.clampCam(); }
     if (this.drag) { this.drag.x1 = p.x; this.drag.y1 = p.y; }
@@ -133,7 +134,7 @@ export class UI {
   key(e, down) { if (e.target?.tagName === 'INPUT') return; const k = e.key; this.keys[k] = down; if (!down) return; const g = this.g; if (g.surv?.picking && k >= '1' && k <= '4') { this.pickBonus(+k - 1); return; }
     if (k === 'Escape') { if (this.place || this.mode) { this.place = null; this.mode = null; } else if (this.menu !== 'main') { this.menu = 'main'; this.dirty = 1; } else this.opts.pause(); return; }
     if (k === 'F10' || k === 'Pause') { e.preventDefault(); this.opts.pause(); return; }
-    if (/^[0-9]$/.test(k)) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); g.groups[k] = g.sel.filter(s => s.side === 'p'); this.toast(`Group ${k} saved`); } else { const grp = (g.groups[k] || []).filter(u => g.alive(u)); if (grp.length) { const now = performance.now(); if (this.lastG === k && now - this.lastGT < 400) this.r.center(cx(grp[0]), cy(grp[0])); this.lastG = k; this.lastGT = now; g.sel = grp; this.dirty = 1; } } return; }
+    if (/^[0-9]$/.test(k)) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); g.groups[k] = g.sel.filter(s => s.side === 'p'); this.toast(`Group ${k} saved`); } else { const grp = (g.groups[k] || []).filter(u => g.alive(u)); if (grp.length) { const now = performance.now(); if (this.lastG === k && now - this.lastGT < 400) this.r.center(cx(grp[0]), cy(grp[0])); this.lastG = k; this.lastGT = now; g.sel = grp; this.greet(); this.dirty = 1; } } return; }
     if (k === ' ') { e.preventDefault(); if (this.lastAlert) this.r.center(this.lastAlert.x, this.lastAlert.y); else if (g.sel[0]) this.r.center(cx(g.sel[0]), cy(g.sel[0])); return; }
     if (k === '.') { this.cmd('sel:idle'); return; } if (k === '+' || k === '=') { this.zoom(1); return; } if (k === '-') { this.zoom(-1); return; }
     if (k === 'Tab') { e.preventDefault(); this.hidden = !this.hidden; return; }
@@ -142,7 +143,7 @@ export class UI {
   cmd(c) { const g = this.g, [kind, key] = c.split(':'); this.snd.play('click');
     if (kind === 'menu') { this.menu = key; this.dirty = 1; return; }
     if (kind === 'build') { const w = g.why('p', 'bldg', key); if (w) { this.toast(w); return; } this.place = key; this.menu = 'main'; this.dirty = 1; return; }
-    if (kind === 'train') { const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.built >= 1 && (b.d.trains?.includes(key) || b.d.research?.includes(key) || TECH[key]?.at === b.type)); if (!bs.length) return; const b = bs.sort((p, q) => p.queue.length - q.queue.length)[0]; const w = g.train(b, key); if (w) this.toast(w); this.dirty = 1; return; }
+    if (kind === 'train') { const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.built >= 1 && (b.d.trains?.includes(key) || b.d.research?.includes(key) || TECH[key]?.at === b.type)); if (!bs.length) return; const b = bs.sort((p, q) => p.queue.length - q.queue.length)[0]; const w = g.train(b, key); if (w) this.toast(w); else this.snd.talk.warm(key); this.dirty = 1; return; }
     if (kind === 'u') { const us = this.mine();
       if (key === 'route') { this.route = []; this.mode = 'route'; this.toast('Click each stop. Right-click the last one'); return; } if (key === 'loop') { this.loop = !this.loop; this.dirty = 1; return; }
       if (key === 'home') { let n = 0; for (const u of us.filter(u => u.air)) if (!u.landed && !g.home(u)) n++; if (n) this.toast(`No free place to land. Build another ${BUILDINGS[this.fac === 'army' ? 'airstrip' : 'aviary'].name}`); return; }
@@ -152,13 +153,13 @@ export class UI {
       if (key === 'mine') { this.mode = 'mine'; this.toast('Click each spot for a mine. Right-click when you are done'); return; }
       if (key === 'hunt') { this.mode = 'hunt'; this.toast('Click some woods near the enemy. They look after themselves from there'); return; }
       if (key === 'portal') { this.mode = 'portal'; this.toast('Click a spot inside the circle'); return; }
-      if (key === 'amove') this.mode = 'amove'; else if (key === 'stop') g.order(us, 'stop'); else if (key === 'hold') g.order(us, 'hold'); else if (key === 'rally') { if (!g.rally('p')) this.toast(g.rallyCd > 0 ? `Ready in ${Math.ceil(g.rallyCd)}s` : 'Your hero is not here'); } return; }
-    if (kind === 'form') { g.formation.p = key; const us = this.mine(); if (us.length > 1) { const d = us.find(u => u.order && (u.order.t === 'move' || u.order.t === 'amove') && u.goal); const pt = d ? { x: d.goal.x, y: d.goal.y } : { x: us.reduce((s, u) => s + u.x, 0) / us.length, y: us.reduce((s, u) => s + u.y, 0) / us.length }; g.formMove(us, d?.order.t || 'move', pt); }
+      if (key === 'amove') this.mode = 'amove'; else if (key === 'stop') { g.order(us, 'stop'); this.voice('move'); } else if (key === 'hold') { g.order(us, 'hold'); this.voice('move'); } else if (key === 'rally') { if (!g.rally('p')) this.toast(g.rallyCd > 0 ? `Ready in ${Math.ceil(g.rallyCd)}s` : 'Your hero is not here'); } return; }
+    if (kind === 'form') { g.formation.p = key; const us = this.mine(); if (us.length > 1) { const d = us.find(u => u.order && (u.order.t === 'move' || u.order.t === 'amove') && u.goal); const pt = d ? { x: d.goal.x, y: d.goal.y } : { x: us.reduce((s, u) => s + u.x, 0) / us.length, y: us.reduce((s, u) => s + u.y, 0) / us.length }; g.formMove(us, d?.order.t || 'move', pt); this.voice('move'); }
       this.toast({ wedge: 'Spearhead formation', line: 'Wall formation', flankL: 'Flank left: the next long move swings out to the left', flankR: 'Flank right: the next long move swings out to the right', box: 'Block formation' }[key]); this.dirty = 1; return; }
     if (kind === 'b') { const b = g.sel[0]; if (key === 'rally') this.mode = 'rally'; if (key === 'unload' && b?.inside?.length) g.eject(b);
       if (key === 'recycle' && b?.cls === 'bldg') { if (this.sure !== b.id || performance.now() > this.sureT) { this.sure = b.id; this.sureT = performance.now() + 4000; } else { this.sure = 0; const back = g.refund(b), no = g.recycle(b); this.toast(no || `${b.d.name} recycled: ${Object.entries(back).map(([k, n]) => `${n} ${SIDES[this.fac].res[k].toLowerCase()}`).join(', ')} back`, no ? 'bad' : 'good'); } this.dirty = 1; } return; }
     if (kind === 'power') { this.mode = 'power'; this.toast('Click a spot you can see'); return; }
-    if (kind === 'sel') { if (key === 'idle') { const idle = g.units('p').filter(u => u.d.worker && !u.order); if (!idle.length) { this.toast('No idle workers'); return; } this.idleI = ((this.idleI || 0) + 1) % idle.length; const u = idle[this.idleI]; g.sel = [u]; this.r.center(u.x, u.y); this.dirty = 1; } if (key === 'army') { g.sel = g.units('p').filter(u => !u.d.worker && !u.inside0); this.dirty = 1; } if (key === 'hall') { const h = g.bldgs('p').find(b => b.d.hall); if (h) { g.sel = [h]; this.r.center(cx(h), cy(h)); this.dirty = 1; } } } }
+    if (kind === 'sel') { if (key === 'idle') { const idle = g.units('p').filter(u => u.d.worker && !u.order); if (!idle.length) { this.toast('No idle workers'); return; } this.idleI = ((this.idleI || 0) + 1) % idle.length; const u = idle[this.idleI]; g.sel = [u]; this.r.center(u.x, u.y); this.greet(); this.dirty = 1; } if (key === 'army') { g.sel = g.units('p').filter(u => !u.d.worker && !u.inside0); this.greet(); this.dirty = 1; } if (key === 'hall') { const h = g.bldgs('p').find(b => b.d.hall); if (h) { g.sel = [h]; this.r.center(cx(h), cy(h)); this.greet(); this.dirty = 1; } } } }
   tryPlace(p, shift) { const g = this.g, d = BUILDINGS[this.place], w = this.r.toWorld(p.x, p.y), x = Math.floor(w.x - d.size / 2 + 0.5), y = Math.floor(w.y - d.size / 2 + 0.5);
     const no = g.siteProblem(this.place, 'p', x, y); if (no) { this.toast(no); this.snd.play('no'); return; } if (!g.map.explored('p', x + d.size / 2, y + d.size / 2)) { this.toast('Scout that area first'); return; }
     const ws = this.mine().filter(u => u.d.worker); const use = ws.length ? ws : g.units('p').filter(u => u.d.worker).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, 1);
@@ -267,13 +268,18 @@ export class UI {
     $('hintText').textContent = h.t; $('hintStep').textContent = alert ? 'Heads up' : `Step ${i + 1} of ${list.length}`; $('hintGo').style.display = h.at ? '' : 'none'; box.classList.toggle('alert', !!alert); }
   toast(t, kind) { if (this.toasts.some(x => x.t === t)) return; this.toasts.push({ t, kind, life: 4 }); this.toastDirty = 1; }
   toastTick(dt) { for (const x of this.toasts) x.life -= dt; const n = this.toasts.length; this.toasts = this.toasts.filter(x => x.life > 0).slice(-4); if (n !== this.toasts.length || this.toastDirty) { this.toastDirty = 0; $('toasts').innerHTML = this.toasts.map(x => `<div class="toast ${x.kind || ''}">${x.t}</div>`).join(''); } }
-  voice(k, u) { this.snd.play(k === 'attack' ? 'ack2' : 'ack'); }
+  // who answers for a group: the hero, or else the kind there is most of
+  speaker() { const us = this.mine(), n = {}; for (const u of us) n[u.type] = (n[u.type] || 0) + (u.d.hero ? 1e3 : 1); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
+  voice(k) { const t = this.speaker(); if (!t || !this.snd.talk.say(t, k)) this.snd.play(k === 'attack' ? 'ack2' : 'ack'); }
+  /** The sound of whatever was just selected: troops answer, a building makes its own noise. */
+  greet() { const b = this.g.sel[0]; if (!b) return; if (this.mine().length) this.voice('select'); else if (b.cls === 'bldg' && b.side !== 'e' && !this.snd.talk.building(b, this.fac)) this.snd.play('ack'); }
+  warmUp() { const T = this.snd.talk; T.warm(this.fac === 'army' ? 'army-base' : 'alien-base'); for (const u of this.g.units('p')) T.warm(u.type); }
   sound(k, e) { if (e && e.x != null && !this.onScreen(e) && k !== 'strike') return; const at = e && e.x != null ? this.r.toScreen(cx(e), cy(e), 1) : null; this.snd.play(k, at && { pan: Math.max(-0.7, Math.min(0.7, (at.x / this.r.W - 0.5) * 1.4)), near: Math.max(0.45, Math.min(1, 1.25 - this.r.sd / 130)) }); }
 }
 
 // ---------- tiny synth: every sound is made on the fly, so nothing to download ----------
 class Sound {
-  constructor() { this.on = localStorage.getItem('ava.sound') !== '0'; this.last = {}; }
+  constructor() { this.on = localStorage.getItem('ava.sound') !== '0'; this.last = {}; this.talk = new Voices(this); }
   // The first click may start sound, so the battle sounds are built then, one at a time so play never stalls.
   async bank() { if (this.shots) return; this.shots = {}; const { ZZFX } = await import('../vendor/zzfx.js'); ZZFX.audioContext.close(); for (const k in RECIPES) { const V = []; for (const p of [0.94, 1, 1.07]) { const a = mix((...q) => ZZFX.buildSamples(...q), ZZFX.sampleRate, k, p), b = this.ctx.createBuffer(1, a.length, ZZFX.sampleRate); b.copyToChannel(a, 0); V.push(b); await new Promise(f => setTimeout(f, 8)); } this.shots[k] = V; } }
   /** Play a battle sound: at = { pan: -1 to 1, near: 0 to 1 }. False when it is not built yet, and the simple version plays. */
