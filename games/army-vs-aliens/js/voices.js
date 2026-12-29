@@ -2,6 +2,8 @@
 // Where every sound came from: sounds/SOURCES.md
 import { CLIPS } from '../sounds/clips.js';
 const RATE = 32000; // the files are made at this rate, so the browser does not blow them up in memory
+/** Many jobs are done by both men and women (the packs ending in -w). A unit keeps the same voice for life. */
+export const pack = u => u.id % 2 && CLIPS[u.type + '-w'] ? u.type + '-w' : u.type;
 export class Voices {
   constructor(snd) { this.snd = snd; this.packs = {}; this.last = {}; this.now = null; }
   /** Fetch a pack ahead of time, so the first click already speaks. */
@@ -13,7 +15,7 @@ export class Voices {
     const id = name + key; let i = Math.random() * L.length | 0; if (L.length > 1 && i === this.last[id]) i = (i + 1) % L.length; this.last[id] = i; // never the same line twice running
     const c = S.ctx, t = c.currentTime, [at, d] = L[i], s = c.createBufferSource(), g = c.createGain(); this.hush(); s.buffer = P.buf; g.gain.value = vol; s.connect(g).connect(S.master); s.start(t, Math.max(0, at - 0.02), d + 0.08); this.now = { s, g, kind, end: t + d, t }; return true; }
   hush() { const n = this.now; if (!n) return; this.now = null; const t = this.snd.ctx.currentTime; try { n.g.gain.setTargetAtTime(0, t, 0.012); n.s.stop(t + 0.06); } catch { } }
-  /** kind: select, move, attack, work or ready. An order cuts off a greeting, but orders given in a hurry don't talk over each other. */
+  /** type: a pack name from pack(unit). kind: select, move, attack, work or ready. An order cuts off a greeting, but orders given in a hurry don't talk over each other. */
   say(type, kind) { const S = this.snd; if (!S.on || !S.ctx) return true; const n = this.now, t = S.ctx.currentTime;
     if (kind === 'select' ? n?.kind === 'select' && t - n.t < 0.35 : kind === 'ready' ? this.busy() : this.busy('order')) return kind !== 'ready';
     return this.clip(type, CLIPS[type]?.[kind] ? kind : 'move', kind === 'select' || kind === 'ready' ? kind : 'order', 1.7); }

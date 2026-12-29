@@ -7,7 +7,7 @@ What changed, where, and how to undo it. Newest first.
 The version before this is commit `149dd37`.
 
 - **`js/voices.js`** (new): who speaks, when, and which line. **`sounds/`** (new): one small mp3 for each unit and one for each side's buildings, `clips.js` with where each clip sits, and `SOURCES.md` with where every sound came from.
-- Units answer when selected, ordered to move, work or attack, and when they come out of a building. A group answers with its hero, or else with the kind there is most of. Buildings make their own noise when selected.
+- Units answer when selected, ordered to move, work or attack, and when they come out of a building. A group answers with its hero, or else with the kind there is most of. Seven Army jobs have both a man's and a woman's voice (files ending in `-w`); each unit keeps the one it has. Buildings play a soft two-note tone when selected, slightly different for each one.
 - A unit's sounds load the first time that unit is needed. If a file is missing, the old short beep plays.
 - To go back to beeps, make `say()` and `building()` in `js/voices.js` return false at once.
 

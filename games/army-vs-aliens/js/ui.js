@@ -1,6 +1,6 @@
 // Mouse, keyboard, the command panels, hints and sound.
 import { RECIPES, mix } from './sounds.js';
-import { Voices } from './voices.js';
+import { Voices, pack } from './voices.js';
 import { UNITS, BUILDINGS, TECH, SIDES, BUILD_MENU, POWERS, PORTAL, RANKS, MINE, rankName } from './data.js';
 import { cx, cy, hidden } from './game.js';
 import { picture } from './engine.js';
@@ -45,7 +45,7 @@ export class UI {
     game.hooks.gain = (u, c) => { if (u.side !== 'p') return; if (!c.found) this.gathered[c.k] += c.n; if (this.onScreen(u)) this.r.floats.push({ x: u.x, y: u.y, s: '+' + c.n, c: { a: '#ffd98a', b: '#d9c08e', c: '#8fdcff' }[c.k], t: 0 }); };
     game.hooks.attacked = e => { if (this.alertT > 0) return; this.alertT = 8; this.lastAlert = { x: cx(e), y: cy(e) }; this.toast(`${e.cls === 'bldg' ? 'Your base is' : 'Your troops are'} under attack! Press Space to look`, 'bad'); this.snd.play('alarm'); };
     game.hooks.built = b => { if (b.side === 'p') { this.toast(`${b.d.name} is ready`); this.snd.play('done'); this.dirty = 1; } };
-    game.hooks.trained = u => { if (u.side === 'p') { if (!this.snd.talk.say(u.type, 'ready')) this.snd.play('ready'); this.dirty = 1; } };
+    game.hooks.trained = u => { if (u.side === 'p') { if (!this.snd.talk.say(pack(u), 'ready')) this.snd.play('ready'); this.dirty = 1; } };
     game.hooks.levelUp = (s, l) => { if (s === 'p') { this.toast(`${BUILDINGS[SIDES[this.fac].hall].name} upgraded: ${SIDES[this.fac].levels[l - 1]}. New buildings and units unlocked`, 'good'); this.snd.play('levelup'); this.dirty = 1; } };
     game.hooks.researched = (s, k) => { if (s === 'p' && !TECH[k].level) { this.toast(`${TECH[k].name} done`, 'good'); this.snd.play('done'); this.dirty = 1; } };
     game.hooks.captured = (b, from) => { const n = b.d.name; if (b.side === 'p') { this.toast(b.d.site ? `You hold the ${n}. ${b.d.pays ? 'It pays you as long as you keep it' : b.d.cures ? 'Troops beside it heal' : 'You can see far from here'}` : `${n} captured! It works for you now`, 'good'); this.snd.play('ready'); } else if (from === 'p') { this.toast(b.side === 'n' ? `The ${n} is shot up. Nobody holds it now` : `The enemy took your ${n}!`, 'bad'); this.lastAlert = { x: cx(b), y: cy(b) }; } this.dirty = 1; };
@@ -143,7 +143,7 @@ export class UI {
   cmd(c) { const g = this.g, [kind, key] = c.split(':'); this.snd.play('click');
     if (kind === 'menu') { this.menu = key; this.dirty = 1; return; }
     if (kind === 'build') { const w = g.why('p', 'bldg', key); if (w) { this.toast(w); return; } this.place = key; this.menu = 'main'; this.dirty = 1; return; }
-    if (kind === 'train') { const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.built >= 1 && (b.d.trains?.includes(key) || b.d.research?.includes(key) || TECH[key]?.at === b.type)); if (!bs.length) return; const b = bs.sort((p, q) => p.queue.length - q.queue.length)[0]; const w = g.train(b, key); if (w) this.toast(w); else this.snd.talk.warm(key); this.dirty = 1; return; }
+    if (kind === 'train') { const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.built >= 1 && (b.d.trains?.includes(key) || b.d.research?.includes(key) || TECH[key]?.at === b.type)); if (!bs.length) return; const b = bs.sort((p, q) => p.queue.length - q.queue.length)[0]; const w = g.train(b, key); if (w) this.toast(w); else { this.snd.talk.warm(key); this.snd.talk.warm(key + '-w'); } this.dirty = 1; return; }
     if (kind === 'u') { const us = this.mine();
       if (key === 'route') { this.route = []; this.mode = 'route'; this.toast('Click each stop. Right-click the last one'); return; } if (key === 'loop') { this.loop = !this.loop; this.dirty = 1; return; }
       if (key === 'home') { let n = 0; for (const u of us.filter(u => u.air)) if (!u.landed && !g.home(u)) n++; if (n) this.toast(`No free place to land. Build another ${BUILDINGS[this.fac === 'army' ? 'airstrip' : 'aviary'].name}`); return; }
@@ -269,11 +269,11 @@ export class UI {
   toast(t, kind) { if (this.toasts.some(x => x.t === t)) return; this.toasts.push({ t, kind, life: 4 }); this.toastDirty = 1; }
   toastTick(dt) { for (const x of this.toasts) x.life -= dt; const n = this.toasts.length; this.toasts = this.toasts.filter(x => x.life > 0).slice(-4); if (n !== this.toasts.length || this.toastDirty) { this.toastDirty = 0; $('toasts').innerHTML = this.toasts.map(x => `<div class="toast ${x.kind || ''}">${x.t}</div>`).join(''); } }
   // who answers for a group: the hero, or else the kind there is most of
-  speaker() { const us = this.mine(), n = {}; for (const u of us) n[u.type] = (n[u.type] || 0) + (u.d.hero ? 1e3 : 1); return Object.keys(n).sort((a, b) => n[b] - n[a])[0]; }
+  speaker() { const us = this.mine(), n = {}; for (const u of us) n[u.type] = (n[u.type] || 0) + (u.d.hero ? 1e3 : 1); const t = Object.keys(n).sort((a, b) => n[b] - n[a])[0], of = us.filter(u => u.type === t); return of.length ? pack(of[Math.random() * of.length | 0]) : null; }
   voice(k) { const t = this.speaker(); if (!t || !this.snd.talk.say(t, k)) this.snd.play(k === 'attack' ? 'ack2' : 'ack'); }
-  /** The sound of whatever was just selected: troops answer, a building makes its own noise. */
+  /** The sound of whatever was just selected: troops answer, a building makes a soft two-note tone. */
   greet() { const b = this.g.sel[0]; if (!b) return; if (this.mine().length) this.voice('select'); else if (b.cls === 'bldg' && b.side !== 'e' && !this.snd.talk.building(b, this.fac)) this.snd.play('ack'); }
-  warmUp() { const T = this.snd.talk; T.warm(this.fac === 'army' ? 'army-base' : 'alien-base'); for (const u of this.g.units('p')) T.warm(u.type); }
+  warmUp() { const T = this.snd.talk; T.warm(this.fac === 'army' ? 'army-base' : 'alien-base'); for (const u of this.g.units('p')) T.warm(pack(u)); }
   sound(k, e) { if (e && e.x != null && !this.onScreen(e) && k !== 'strike') return; const at = e && e.x != null ? this.r.toScreen(cx(e), cy(e), 1) : null; this.snd.play(k, at && { pan: Math.max(-0.7, Math.min(0.7, (at.x / this.r.W - 0.5) * 1.4)), near: Math.max(0.45, Math.min(1, 1.25 - this.r.sd / 130)) }); }
 }
 
