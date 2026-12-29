@@ -31,7 +31,7 @@ let W=1,H=1,D=1;
 // fill, k: share of the screen's own sharpness, aa: edge smoothing, q: shading and light shafts, fx: smoke puffs.
 const GRADES=[{px:2.3e6,k:1,aa:4,q:2,fx:1,grass:1,sh:1},{px:1.7e6,k:.9,aa:4,q:1,fx:.75,grass:.8,sh:1},{px:1.15e6,k:.8,aa:2,q:1,fx:.55,grass:.6,sh:1},{px:.8e6,k:.66,aa:2,q:0,fx:.4,grass:0,sh:1}];
 let grade=clamp(save.gfx==='smooth'?3:save.gfx==='full'?0:save.grade??(low?1:0),0,3)|0;
-function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);const Q=GRADES[grade],k=Math.min(Math.min(D,1.5)*(low?.85:1)*Q.k,Math.sqrt(Q.px/(W*H)));renderer.setPixelRatio(1);renderer.setSize(Math.max(2,W*k|0),Math.max(2,H*k|0),false);post.size(Math.max(2,W*k|0),Math.max(2,H*k|0));{const d=D=Math.min(D,grade>1?1.25:1.75);hud.width=W*d;hud.height=H*d;}cam.aspect=W/H;cam.updateProjectionMatrix();layout();}
+function size(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);const Q=GRADES[grade],k=Math.min(Math.min(D,1.5)*(low?.85:1)*Q.k,Math.sqrt(Q.px/(W*H)))*squeeze;renderer.setPixelRatio(1);renderer.setSize(Math.max(2,W*k|0),Math.max(2,H*k|0),false);post.size(Math.max(2,W*k|0),Math.max(2,H*k|0));{const d=D=Math.min(D,grade>1?1.25:1.75);hud.width=W*d;hud.height=H*d;}cam.aspect=W/H;cam.updateProjectionMatrix();layout();}
 function layout(){document.body.dataset.v='chase';document.body.dataset.view=save.view;const h=$('bottom').offsetHeight,on=document.body.dataset.ck==='1';game.lift=(h||.2*H)/H;game.fit(W/H,on?(Math.min(W,H)<500?18:60)/W:0);const sm=Math.min(W,H)<500;if(on&&h)drawFrame($('frame'),W,H,D,W<H?156:sm?22:142);}
 addEventListener('resize',()=>{size();if(document.body.dataset.s==='menu')seeMap();arrange();});
 // ---- HUD ----
@@ -97,6 +97,11 @@ function cards(){$('cards').innerHTML=MAPS.map((m,i)=>`<button type="button" id=
 // Tell the camera which part of the screen the menu leaves free, so that the town sits there.
 function seeMap(){const d=$('deck').getBoundingClientRect();if(!d.height)return;const h=document.querySelector('#menu header').getBoundingClientRect();game.vis=[Math.min(h.bottom,d.top*.45)/H,d.top/H];}
 function preview(i){if(busy||i===sel&&game.map)return;sel=i;cards();busy=true;$('fade').classList.add('on');setTimeout(()=>{setMap(MAPS[i]);game.load(MAPS[i]);seeMap();$('fade').classList.remove('on');busy=false;},240);}
+// Shapes stay in the graphics card's memory until told to go. Whatever the last battle put on the field and this one does
+// not use is let go here. A shape that comes back later is simply sent to the card again.
+const used=new Set(),note=o=>o.traverse(x=>{if(x.geometry)used.add(x);});scene.addEventListener('childadded',e=>note(e.child));
+{const f=game.load.bind(game);game.load=(...a)=>{note(scene);const r=f(...a),now=new Set();scene.traverse(x=>{if(x.geometry)now.add(x).add(x.geometry);});
+  for(const x of used)if(!now.has(x)){if(x.isInstancedMesh)x.dispose();if(!now.has(x.geometry))x.geometry.dispose();used.delete(x);}return r;};}
 function setMap(m){const u=post.out.uniforms;u.ex.value=m.grade.ex;u.sat.value=m.grade.sat;u.tint.value.set(...m.grade.tint);}
 $('cards').addEventListener('click',e=>{const b=e.target.closest('.card');if(b){sfx.start();sfx.click();if(daily&&+b.dataset.i!==daily.map)daily=null;preview(+b.dataset.i);b.isConnected&&b.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});$('m-'+MAPS[+b.dataset.i].id)?.focus({preventScroll:true});}});
 $('mode').addEventListener('click',e=>{if(e.target.dataset.v&&!busy){endless=e.target.dataset.v!=='0';daily=e.target.dataset.v==='2'?dailyRun(MAPS.length):null;if(daily&&daily.map!==sel){preview(daily.map);$('m-'+MAPS[sel].id)?.scrollIntoView({inline:'center',block:'nearest'});}else cards();}});
@@ -221,7 +226,7 @@ function dash(){const p=game.player;if(!p)return;if(save.cockpit)dials();const[t
   const b=$('rack').children[game.w];for(const c of $('rack').children)if(c.dataset.i)c.lastElementChild.style.transform='scaleY(0)';{const k=`scaleY(${clamp(game.reload/game.reloadMax||0)})`;if(game.reload>0)b.lastElementChild.style.transform=k;$('shtab').firstElementChild.style.transform=k;}const s=$('strike'),K=game.air,q=game.airReady,out=game.sorties.length>0;s.disabled=!q&&!game.mk||out;s.style.setProperty('--k',out?'0%':Math.min(1,game.charge/K.cost)*100+'%');{const v=[save.air,out,!!game.mk,...KINDS.map(k=>Math.floor(Math.min(1,game.charge/k.cost+1e-6)*20))].join();if(ui.airV!==v){ui.airV=v;ui.airKind();}}}
 arrange();
 // ---- loop ----
-let last=0,run=true,shade=0,pace=.0166,owed=0;
+let last=0,gap=0,squeeze=1,run=true,shade=0,pace=.0166,owed=0;
 function tick(real){keyDrive(real);tips(real);game.frame(real);if(toastT>0&&(toastT-=real)<=0)$('toast').classList.remove('on');}
 const LOOKDIR=new THREE.Vector3();
 // Where detail matters most: under the camera on the ground, or further along its view when it looks down from high up.
@@ -237,7 +242,7 @@ function draw(real){game.camera(cam,real,W/H);cam.updateMatrixWorld();eyeOf();co
     for(const w of fx.waves.slice(-4)){const a=pt(w.x,w.y,w.z);if(a[2])continue;const k=w.t/.85,rr=w.R*(1.1+w.t*30),b=pt(w.x+rx.x*rr,w.y+rx.y*rr,w.z+rx.z*rr),d=cam.position.distanceTo(v3.set(w.x,w.y,w.z));
       sw[i++].set(a[0]/W,1-a[1]/H,Math.hypot(b[0]-a[0],b[1]-a[1])/H,clamp(w.R/5,.4,2.2)*.011*(1-k)*(1-k)*clamp(70/d,.3,1.4));}}
   renderer.shadowMap.needsUpdate=(shade=(shade+1)%(grade<3&&game.sorties.length?1:GRADES[grade].sh))===0||real<.002;air(real);post.render(scene,cam,fx,sky.dir,game.bs?0:game.map.sky.disc??1);overlay(real);if(game.state!=='menu'&&game.state!=='brief')dash();}
-function loop(t){requestAnimationFrame(loop);const real=Math.min(.1,(t-last)/1000||.016);last=t;if(!run||busy)return;
+function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000||.016,real=Math.min(.25,raw,Math.max(.1,gap*1.4));gap=raw;last=t;if(!run||busy)return;
   // Screens show frames at an even beat, but the time measured between them wobbles, and fast things such as planes show it.
   // So each step follows the recent average, and whatever that leaves over is paid back a little at a time.
   if(real>.09){pace=real;owed=0;}else{pace+=(real-pace)*.12;owed+=real-pace;}const step=clamp(pace+owed*.08,pace*.8,pace*1.2);owed-=step-pace;tick(step);draw(step);
@@ -251,6 +256,8 @@ function gauge(t,real){if(document.hidden||game.state!=='play'||real>.25){G.n=G.
   const lim=Math.max(.0215,G.base*1.3);
   // While frames run late, thin the smoke at once. That costs nothing to change.
   G.ease=clamp(G.ease+(real>lim?.05:-.003));fx.cap=Math.round(fx.N*GRADES[grade].fx*(1-.55*G.ease));
+  // The lightest level has one thing left to give: a smaller picture, only while the game stays below about 30 a second.
+  if(grade===3&&squeeze>.7&&!game.bs&&!game.mk){G.lag=clamp((G.lag||0)+(real>.034?real:-real*2),0,3);if(G.lag>=2.5){G.lag=-1;squeeze*=.82;size();}}
   if(save.gfx!=='auto'||(G.rest-=real)>0)return;G.n++;G.sum+=real;if(real>lim)G.slow++;if(G.sum<1)return;
   const f=G.sum/G.n,k=G.slow/G.n;G.n=G.sum=G.slow=0;if(f>.005)G.base=Math.min(G.base,f);if(k<.03)G.fine++;
   G.bad=k>.16?G.bad+(f>.03?2:1):Math.max(0,G.bad-.5);

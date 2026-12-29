@@ -43,12 +43,21 @@ export function tree(kind,far){const W=new Wood(),L=new Cards(),r=seeded(kind===
   return[W.done(),null];}
 // Draws a crowd of the same thing. It keeps everyone's place, and hands the graphics card only those near the camera or
 // ahead of it: the full shape close by, a lighter one further off. Stands in for an InstancedMesh where it is filled.
+// A pine as its shadow sees it: tiers of plain ragged stars, with no needles to cut out.
+export function cone(){const P=[],K=9,N=9;for(let k=0;k<K;k++){const t=k/K,y=1.25+8*Math.pow(t,.94),R=(2.3*Math.pow(1-t,.74)+.34)*.95,h=k*1.37,at=(i,r,d)=>[Math.cos(i/N*PI2+h)*r,y+d,Math.sin(i/N*PI2+h)*r];
+    for(let i=0;i<N;i++){const s=.86+.2*Math.sin(i*2.7+k*1.9),a=at(i-.5,R*.5,0),b=at(i,R*s,-.3),c=at(i+.5,R*.5,0);P.push(0,y+.55,0,...a,...b,0,y+.55,0,...b,...c);}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));return g;}
 export class Herd{
-  constructor(make,gs,mat,n,near,reach=1e9){this.n=n;this.near=near;this.reach=reach;this.M=new Float32Array(n*16);this.C=new Float32Array(n*3).fill(1);this.lod=gs.map(g=>{const m=make(g,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3);m.instanceColor.setUsage(THREE.DynamicDrawUsage);m.count=0;return m;});this.dirty=true;this.x=1e9;}
+  constructor(make,gs,mat,n,near,reach=1e9){this.n=n;this.near=near;this.reach=reach;this.M=new Float32Array(n*16);this.C=new Float32Array(n*3).fill(1);this.lod=gs.map(g=>{const m=make(g,mat,n);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3).fill(1),3);m.instanceColor.setUsage(THREE.DynamicDrawUsage);m.count=0;return m;});this.dirty=true;this.x=1e9;
+    // Leaves lie many layers deep. Their outlines go down first, and then only the front layer has to be lit.
+    this.veil=mat.userData.veil?this.lod.map(m=>{const q=new THREE.InstancedMesh(m.geometry,mat.userData.veil,1);q.instanceMatrix=m.instanceMatrix;q.frustumCulled=false;q.renderOrder=-5;q.count=0;q.dispose=()=>{};m.parent.add(q);return q;}):null;}
+  // Shadows come from this shape instead, for every tree close enough to throw one into view.
+  castBy(g,layer){const q=this.dark=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),this.n);q.instanceMatrix.setUsage(THREE.DynamicDrawUsage);q.count=0;q.castShadow=true;q.frustumCulled=false;q.layers.set(layer);const P=this.lod[0].parent;for(const m of this.lod)m.castShadow=false;P.add(q);this.veil=this.veil||[];return this;}
   setMatrixAt(i,m){m.toArray(this.M,i*16);this.dirty=true;}
   setColorAt(i,c){this.C[i*3]=c.r;this.C[i*3+1]=c.g;this.C[i*3+2]=c.b;this.dirty=true;}
   get instanceMatrix(){return this;}get instanceColor(){return this;}set needsUpdate(v){this.dirty=true;}
   look(e){const all=!e.dx&&!e.dz,zoom=55/(e.f||55);if(!this.dirty&&Math.hypot(e.x-this.x,e.z-this.z)<2.5&&(all?this.all:!this.all&&e.dx*this.dx+e.dz*this.dz>.9975)&&Math.abs(zoom-this.zoom)<.1)return;
-    this.dirty=false;this.x=e.x;this.z=e.z;this.dx=e.dx;this.dz=e.dz;this.all=all;this.zoom=zoom;const M=this.M,L=this.lod,k=L.map(()=>0),near=(all?this.near*.5:this.near)*zoom;
-    for(let i=0;i<this.n;i++){const o=i*16,s=Math.abs(M[o])+Math.abs(M[o+1])+Math.abs(M[o+2]);if(s<1e-5)continue;const x=M[o+12]-e.x,z=M[o+14]-e.z,d=Math.hypot(x,z);if(!all&&(d>38&&x*e.dx+z*e.dz<d*.4||d>40+s*this.reach*zoom))continue;const l=L.length>1&&d>near?1:0,m=L[l],c=k[l]++;m.instanceMatrix.array.set(M.subarray(o,o+16),c*16);m.instanceColor.array.set(this.C.subarray(i*3,i*3+3),c*3);}
-    L.forEach((m,l)=>{m.count=k[l];m.visible=k[l]>0;for(const[a,w]of[[m.instanceMatrix,16],[m.instanceColor,3]]){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(1,k[l])*w);a.needsUpdate=true;}});}}
+    this.dirty=false;this.x=e.x;this.z=e.z;this.dx=e.dx;this.dz=e.dz;this.all=all;this.zoom=zoom;const M=this.M,L=this.lod,k=L.map(()=>0),near=(all?this.near*.5:this.near)*zoom,D=this.dark;let dn=0;
+    for(let i=0;i<this.n;i++){const o=i*16,s=Math.abs(M[o])+Math.abs(M[o+1])+Math.abs(M[o+2]);if(s<1e-5)continue;const x=M[o+12]-e.x,z=M[o+14]-e.z,d=Math.hypot(x,z);if(D&&(d<70||d<165&&(all||x*e.dx+z*e.dz>d*.2)))D.instanceMatrix.array.set(M.subarray(o,o+16),dn++*16);if(!all&&(d>38&&x*e.dx+z*e.dz<d*.4||d>40+s*this.reach*zoom))continue;const l=L.length>1&&d>near?1:0,m=L[l],c=k[l]++;m.instanceMatrix.array.set(M.subarray(o,o+16),c*16);m.instanceColor.array.set(this.C.subarray(i*3,i*3+3),c*3);}
+    if(D){D.count=dn;D.visible=dn>0;D.instanceMatrix.clearUpdateRanges();D.instanceMatrix.addUpdateRange(0,Math.max(1,dn)*16);D.instanceMatrix.needsUpdate=true;}
+    L.forEach((m,l)=>{m.count=k[l];m.visible=k[l]>0;if(this.veil?.length){this.veil[l].count=k[l];this.veil[l].visible=k[l]>0;}for(const[a,w]of[[m.instanceMatrix,16],[m.instanceColor,3]]){a.clearUpdateRanges();a.addUpdateRange(0,Math.max(1,k[l])*w);a.needsUpdate=true;}});}}
