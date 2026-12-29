@@ -4,12 +4,20 @@ What changed, where, and how to undo it. Newest first.
 
 ## 2026-12-29: unit voices and building sounds
 
-The version before this is commit `149dd37`.
+The version before this is commit `4d00ac3`.
 
 - **`js/voices.js`** (new): who speaks, when, and which line. **`sounds/`** (new): one small mp3 for each unit and one for each side's buildings, `clips.js` with where each clip sits, and `SOURCES.md` with where every sound came from.
 - Units answer when selected, ordered to move, work or attack, and when they come out of a building. A group answers with its hero, or else with the kind there is most of. Seven Army jobs have both a man's and a woman's voice (files ending in `-w`); each unit keeps the one it has. Buildings play a soft two-note tone when selected, slightly different for each one.
 - A unit's sounds load the first time that unit is needed. If a file is missing, the old short beep plays.
 - To go back to beeps, make `say()` and `building()` in `js/voices.js` return false at once.
+
+## 2026-12-29: battles that can be won
+
+The version before this is commit `149dd37`. Every battle was played to the end by a simulated player.
+
+- **`js/map.js`**: maps of 100 tiles and more get a second oil well and gold outcrop near each base.
+- **`js/game.js`**: on Recruit the enemy starts with a third fewer fighters.
+- **`levels/`**: battles 5 and 6 of both sides start with smaller attacks (`wave`), battle 5 has more lumber, the Army gets a second tank there, and the aliens start battle 2 with more troops and a Storm Mast.
 
 ## 2026-12-28: survival mode
 

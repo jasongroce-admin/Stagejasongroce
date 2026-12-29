@@ -33,7 +33,8 @@ export class Game {
     const M = this.map;
     for (const t of M.trees) this.addNode('tree', t.x, t.y, 1, { look: t.kind, v: t.v });
     for (const s of M.spots) this.addNode(s.kind, s.x, s.y, 2);
-    const from = L.stages ? landing(M) : M.pBase; this.setupSide('p', from, L.start); this.setupSide('e', M.eBase, L.enemyStart); placeSites(this, rng((cfg.seed ?? 7) * 31 + 5));
+    const from = L.stages ? landing(M) : M.pBase; this.setupSide('p', from, L.start); const foes = L.enemyStart, seat = foes.units || []; // on Recruit the enemy starts with a third fewer fighters
+    this.setupSide('e', M.eBase, this.diff ? foes : { ...foes, units: seat.filter((u, i) => UNITS[u].worker || i % 3) }); placeSites(this, rng((cfg.seed ?? 7) * 31 + 5));
     if (L.enemyLvl) this.level.e = L.enemyLvl; this.level.p = L.startLvl || 1;
     this.quest = L.stages ? new Quest(this, from) : null;
     this.surv = L.survival ? new Survival(this, L.survival, rng((cfg.luck ?? 1) * 97 + 3)) : null;

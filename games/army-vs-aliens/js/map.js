@@ -52,6 +52,9 @@ export class Map {
     for (const B of [this.pBase, this.eBase]) { const d = B === this.pBase ? 1 : -1; put('oil', B.x + 7 * d, B.y - 2 * d); put('gold', B.x + 2 * d, B.y - 7 * d); }
     for (let k = 0; k < Math.round(N / 28); k++) { put('oil', N * (0.3 + r() * 0.4), N * (0.3 + r() * 0.4)); put('gold', N * (0.3 + r() * 0.4), N * (0.3 + r() * 0.4)); }
     this.rocks = []; for (let k = 0; k < N * 0.6; k++) { const x = (r() * N) | 0, y = (r() * N) | 0; if (this.t[y * N + x] <= T.DIRT && !this.block[y * N + x] && !this.trees.some(t => t.x === x && t.y === y) && this.distBase(x, y) > 5) this.rocks.push({ x, y, v: (r() * 3) | 0 }); }
+    // long battles on the big maps need more than one well and one outcrop within reach of each base
+    if (N >= 100) for (const B of [this.pBase, this.eBase]) for (const kind of ['oil', 'gold']) { const near = () => this.spots.filter(s => s.kind === kind && Math.hypot(s.x - B.x, s.y - B.y) < 22).length; for (let k = 0; k < 24 && near() < 2; k++) { const a = r() * 6.283, d = 12 + r() * 5, x = B.x + Math.cos(a) * d, y = B.y + Math.sin(a) * d; if (x > 6 && y > 6 && x < N - 7 && y < N - 7) put(kind, x, y); } }
+    this.rocks = this.rocks.filter(k => !this.spots.some(s => k.x >= s.x - 1 && k.x <= s.x + 2 && k.y >= s.y - 1 && k.y <= s.y + 2));
     // fog of war per side: 0 never seen, 1 seen before, 2 in sight now
     this.fog = { p: new Uint8Array(N * N), e: new Uint8Array(N * N) }; this.vis = { p: new Uint16Array(N * N), e: new Uint16Array(N * N) };
   }

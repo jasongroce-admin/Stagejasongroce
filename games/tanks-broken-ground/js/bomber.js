@@ -58,7 +58,7 @@ export class Bomber extends Troops{
   // Where bomb i lands if the row is dropped now.
   hit(i,b=this.bs){const s=b.S+LEAD+i*GAP;return[b.x+b.dx*s+b.px*b.lat,b.z+b.dz*s+b.pz*b.lat];}
   release(){const b=this.bs;if(!b||b.row||b.t<.5)return;this.charge=0;b.row=[];for(let i=0;i<N;i++){const[x,z]=this.hit(i);b.row.push({x,z,y:this.ter.at(x,z),at:b.S+i*GAP,own:this.units.some(u=>!u.foe&&!u.dead&&Math.hypot(u.x-x,u.z-z)<9)});}this.ui.bombsaway();this.sfx.click();}
-  fire(){if(this.bs)return this.release();if(this.mk)return this.send();if(performance.now()-(this.markOff||0)<450)return;return super.fire();}
+  fire(){if(this.bs||this.mk)this.pending=false;if(this.bs)return this.release();if(this.mk)return this.send();if(performance.now()-(this.markOff||0)<450)return;return super.fire();}
   look(dx,dy){const b=this.bs,m=this.mk;if(m){const k=(this.ctl.touch?Math.min(innerWidth,innerHeight,620)/2.3:1.15/.0021)*(m.mpp||.2);return this.slide(dx*k,-dy*k*(this.ctl.touch?1.25:1));}if(!b)return super.look(dx,dy);if(!b.row&&this.state==='play')b.want=clamp(b.want+dx*34,-48,48);}
   // Your crew stays put and buttoned up while you are in the air.
   control(p,dt){if(!this.bs)return super.control(p,dt);const c=this.ctl,a=c.thr,s=c.str;c.thr=c.str=0;super.control(p,dt);c.thr=a;c.str=s;c.lock=null;}

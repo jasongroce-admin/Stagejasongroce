@@ -4,7 +4,7 @@ export default {
   enemy: 3, // how strong the computer plays, 0 to 3
   enemyLvl: 3, // the step its base has reached
   army: 200, // how big an army the computer builds up to
-  wave: 4, // how many waves ahead its first attack counts as
+  wave: 3, // how many waves ahead its first attack counts as
   start: { res: { a: 700, b: 800, c: 500 }, units: { engineer: 8, rifleman: 15, gunner: 6, rocket: 6, sniper: 2, medic: 3, transport: 1, tank: 3, officer: 1 }, bldg: ['hq', 'barracks', 'depot', 'tent', 'tent', 'tent', 'tent', 'tent', 'tent', 'tent', 'tent'] },
   enemyStart: { bldg: ['ark', 'genelab', 'genelab', 'works', 'splicer', 'mast', 'mast', 'mast', 'burrow', 'burrow', 'habitat', 'habitat', 'habitat', 'habitat', 'habitat', 'habitat', 'habitat'], units: { mole: 5, grey: 15, slothcat: 15, toad: 6, reptile: 5, eel: 4, jelly: 2, chameleon: 2, nordic: 1, octopus: 2, tortoise: 3, quillback: 1, hound: 6 } },
   story: [
