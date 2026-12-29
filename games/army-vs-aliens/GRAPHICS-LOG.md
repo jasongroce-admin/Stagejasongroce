@@ -4,7 +4,7 @@ What changed, where, and how to undo it. Newest first.
 
 ## 2026-12-29: scanned ground and paint (Quixel Megascans)
 
-The version before this is commit `4d00ac3`.
+The version before this is commit `c5ef6d4`.
 
 - **`tex/`** (new): seven free Megascans surfaces from Fab, cut down to 512 pixels and packed into eight small WebP pictures (about 300 KB together): grass and rubble, mud with tank tracks, construction rubble, burnt forest floor and rock cliff for the ground, and a rusty metal sheet and scratched paint for the vehicles. Only these packed, shrunk versions are in the game, never the original downloads, because the Fab Standard License does not allow handing out the asset files on their own.
 - **`tbg/scans.js`** (new): loads the pictures after the battle has started, fades them in, and keeps each battle's own colours by using only the detail of each scan.
@@ -12,6 +12,15 @@ The version before this is commit `4d00ac3`.
 - **`tbg/vehicles.js`**: smooth painted metal (vehicles, steel buildings) gets fine scratches and scanned rust around chips and grime. Rough materials like brick, canvas and rock are left alone.
 - **`js/engine.js`**: if a graphics card ever refuses the new shaders, the game rebuilds them without the scans, so a battle always draws.
 - To see the game without the scans, add `?scans=0` to the address. To take them out for good, remove `loadScans()` from `tbg/terrain.js` and the `scanned(...)` wrappers.
+
+## 2026-12-29: unit voices and building sounds
+
+The version before this is commit `4d00ac3`.
+
+- **`js/voices.js`** (new): who speaks, when, and which line. **`sounds/`** (new): one small mp3 for each unit and one for each side's buildings, `clips.js` with where each clip sits, and `SOURCES.md` with where every sound came from.
+- Units answer when selected, ordered to move, work or attack, and when they come out of a building. A group answers with its hero, or else with the kind there is most of. Seven Army jobs have both a man's and a woman's voice (files ending in `-w`); each unit keeps the one it has. Buildings play a soft two-note tone when selected, slightly different for each one.
+- A unit's sounds load the first time that unit is needed. If a file is missing, the old short beep plays.
+- To go back to beeps, make `say()` and `building()` in `js/voices.js` return false at once.
 
 ## 2026-12-29: battles that can be won
 

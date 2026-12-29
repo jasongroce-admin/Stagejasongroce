@@ -23,6 +23,7 @@ async function start(film = true) { const L = st.L; show('loading'); const bar =
   const r = new Renderer($('view'), g, $('ov')); await r.build(bar); show('hud'); r.resize(innerWidth, innerHeight);
   const hall = g.bldgs('p').find(b => b.d.hall); const at = hall ? { x: hall.x + hall.d.size / 2, y: hall.y + hall.d.size / 2 + 2 } : g.quest?.from || g.map.pBase; r.center(at.x, at.y);
   const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.held });
+  ui.snd.resume(); ui.warmUp(); // the voices load while the battle opens
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
   onresize = () => r.resize(innerWidth, innerHeight); if (film && L.story.length) opening(L); requestAnimationFrame(loop); }
 // The opening cut scene: one story line per shot, over the real battlefield. Any key, click or the button skips it.
