@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import {NOISE,BUMP,rand,clamp,seeded,smooth,noise2} from './core.js';
 import {GFX} from './gfx.js';
+import {SHADE} from './slim.js';
 export const L={BRICKWIN:0,PLASTERWIN:1,METAL:2,WOOD:3,CONTAINER:4,CONCRETE:5,STEEL:6,ROOF:7,BRICK:8,PLASTER:9,PANELWIN:10,HAZARD:11,STONEWIN:12,STONE:13,TIMBERWIN:14,THATCH:15,SLATE:16,LOGWIN:17};
 const HP=[26,24,14,13,20,42,60,12,26,24,24,55,30,32,20,8,12,18],REACH=[3,4,5,5,6,5,8,5,3,4,5,8,3,3,4,5,5,5];
 // How a block breaks: 0 toothed masonry, 1 splintered planks and tiles, 2 jagged concrete with bent bars
@@ -63,6 +64,7 @@ const CHIPV=`{int bk=int(aInfo.y+.5)>>6;vec3 p0=position,cl=floor(aCell);float h
   else if(aK.y<2.5){vec3 w=floor((cl+p0)*3.+.5),j=fract(sin(vec3(dot(w,vec3(127.1,311.7,74.7)),dot(w,vec3(269.5,183.3,246.1)),dot(w,vec3(113.5,271.9,124.6))))*4375.85);
     if(BK(0)&&p0.x>.49)transformed.x-=j.x*.42;if(BK(1)&&p0.x<-.49)transformed.x+=j.y*.42;if(BK(2)&&p0.y>.49)transformed.y-=j.y*.4;if(BK(3)&&p0.y<-.49)transformed.y+=j.z*.4;if(BK(4)&&p0.z>.49)transformed.z-=j.z*.42;if(BK(5)&&p0.z<-.49)transformed.z+=j.x*.42;}
   else{if(p0.x>.49&&aK.z>.5)transformed.x+=BK(0)?.02+h2*.3:-.3;if(p0.x<-.49&&aK.z>.5)transformed.x-=BK(1)?.02+h3*.3:-.3;if(p0.z>.49&&aK.z<.5)transformed.z+=BK(4)?.02+hk*.3:-.3;if(p0.z<-.49&&aK.z<.5)transformed.z-=BK(5)?.02+h2*.3:-.3;}}`;
+let plainDepth;const shadeMat=new THREE.MeshBasicMaterial();
 function chipDepth(){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});m.onBeforeCompile=s=>{s.vertexShader='attribute vec3 aCell,aK;attribute vec4 aInfo;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+CHIPV);};return m;}
 function blockMaterial(T,chip){const m=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});m.defines={...m.defines,...(chip?{CHIP:1}:{})};
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,{uT:{value:T},uN:{value:NOISE},uNight:nightU,uSnowy:snowU,uWar:warU,uMud:mudU},CUT);
@@ -145,9 +147,16 @@ function brokenGeometry(kind){const G=[],add=(x0,x1,y0,y1,z0,z1,id,k,c,seg=1)=>{
   else if(kind===1)for(let i=0;i<4;i++)for(let j=0;j<2;j++)add(i*.25-.5,i*.25-.25,-.5,.5,j*.5-.5,j*.5,i*2+j,1,0);
   else{add(-.5,.5,-.5,.5,-.5,.5,0,2,0,3);add(-.5,.5,.18,.23,-.25,-.2,1,3,1);add(-.5,.5,-.2,-.15,.2,.25,2,3,1);add(-.12,-.07,-.05,0,-.5,.5,3,3,0);}
   const g=new THREE.BufferGeometry();for(const[k,s]of[['position',3],['normal',3],['uv',2],['aK',3]]){const a=new Float32Array(G.reduce((t,q)=>t+q.attributes[k].array.length,0));let o=0;for(const q of G){a.set(q.attributes[k].array,o);o+=q.attributes[k].array.length;}g.setAttribute(k,new THREE.BufferAttribute(a,s));}return g;}
+// The shadow of a broken block: a plain box, drawn in on the sides where the block is broken.
+function boxDepth(){const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});m.onBeforeCompile=s=>{s.vertexShader='attribute vec4 aInfo;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  {float bm=floor(aInfo.y/64.),a=mod(bm,64.)>62.5?.2:.42;vec3 q=position;
+  #define BB(f) (mod(floor(bm/exp2(f)),2.)>.5)
+  if(q.x>0.&&BB(0.))transformed.x-=a;if(q.x<0.&&BB(1.))transformed.x+=a;if(q.y>0.&&BB(2.))transformed.y-=a;if(q.y<0.&&BB(3.))transformed.y+=a;if(q.z>0.&&BB(4.))transformed.z-=a;if(q.z<0.&&BB(5.))transformed.z+=a;}`);};return m;}
 class Pool{
   constructor(scene,geo,mat,n,depth){geo=geo.clone();this.n=n;this.cell=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);this.info=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);geo.setAttribute('aCell',this.cell);geo.setAttribute('aInfo',this.info);
-    const m=this.mesh=new THREE.InstancedMesh(geo,mat,n);if(depth)m.customDepthMaterial=depth;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);m.count=0;scene.add(m);this.reset();}
+    const m=this.mesh=new THREE.InstancedMesh(geo,mat,n);if(depth)m.customDepthMaterial=depth;m.castShadow=m.receiveShadow=true;m.frustumCulled=false;m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);m.count=0;scene.add(m);
+    if(depth&&GFX.plain){const b=new THREE.BoxGeometry(1,1,1),d=this.dark=new THREE.InstancedMesh(b,shadeMat,1);b.setAttribute('aInfo',this.info);d.instanceMatrix=m.instanceMatrix;d.customDepthMaterial=plainDepth??=boxDepth();d.frustumCulled=false;d.castShadow=true;m.castShadow=false;d.layers.set(SHADE);Object.defineProperty(d,'count',{get:()=>m.count,set(){}});scene.add(d);}
+    this.reset();}
   reset(){this.free=[];this.top=0;this.mesh.count=0;this.pages=new Set();}
   mark(i){this.pages.add(i>>7);}
   get room(){return this.n-this.top+this.free.length;}

@@ -33,7 +33,7 @@ uniform vec2 uOff;uniform sampler2D uN;uniform vec3 uZen,uHor,uGnd,uSunC,uSun,uC
       c=mix(c,cc,cov*fade*.92);
       if(d.y<0.)c=mix(uHor,uGnd,smoothstep(0.,-.25,d.y));
       gl_FragColor=vec4(c,1.);}`});
-    this.dome=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),this.mat);this.dome.frustumCulled=false;this.dome.renderOrder=-10;scene.add(this.dome);
+    this.dome=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),this.mat);this.dome.frustumCulled=false;this.dome.renderOrder=GFX.thrift?6:-10;scene.add(this.dome);
     this.envScene=new THREE.Scene();this.envDome=new THREE.Mesh(this.dome.geometry,this.mat);this.envDome.scale.setScalar(50);this.envDome.frustumCulled=false;this.envScene.add(this.envDome);
     this.sun=new THREE.DirectionalLight(0xffffff,3);this.sun.castShadow=true;const s=this.sun.shadow;s.mapSize.set(2048,2048);s.bias=-.0006;s.normalBias=.09;s.camera.near=10;s.camera.far=330;scene.add(this.sun,this.sun.target);
     this.dir=new THREE.Vector3();
