@@ -137,7 +137,7 @@ export class Chase extends Game{
   aimed(w){if(this.flat)return super.aimed(w);const p=this.player,r=this.ctl.disp*Math.random(),a=rand(PI*2),y=p.gy+Math.cos(a)*r/Math.max(.3,Math.cos(p.ge)),e=p.ge+Math.sin(a)*r;return{ax:Math.cos(y)*Math.cos(e),ay:Math.sin(e),az:Math.sin(y)*Math.cos(e),v:this.speedOf(w)};}
   shoot(o,w,...a){const s=super.shoot(o,w,...a);if(s&&this.firing){s.gk=FLAT;if(w.id==='cl')s.split=Math.max(.08,(this.ctl.gun.d-9)/this.speedOf(w));}return s;}
   // The shell leaves along the barrel, wherever that points right now. A press just before the reload ends still counts.
-  fire(){if(this.flat)return super.fire();if(this.state!=='play'||!this.player||this.player.dead)return;if(this.reload>0){this.pending=this.reload<.35;return;}const n=this.shotsFired;this.firing=true;super.fire();this.firing=false;if(this.shotsFired>n){this.ctl.disp+=.02;}}
+  fire(){if(this.flat)return super.fire();if(this.state!=='play'||!this.player||this.player.dead)return;if(this.reload>0){this.pending=this.reload<.35;return;}this.pending=false;const n=this.shotsFired;this.firing=true;super.fire();this.firing=false;if(this.shotsFired>n){this.ctl.disp+=.02;}}
   // Will the loaded shell go through what the gun is on? 2 yes, 1 maybe, 0 no, null when it does not apply.
   through(){const u=this.ctl.lock||this.ctl.over;if(!u||!u.foe)return null;const k=odds(this,u,WEAPONS[this.w]);return k===null?null:k>1.07?2:k>.93?1:0;}
   strikeAt(){return this.flat?super.strikeAt():this.ctl.lock||this.sol?.A;}
