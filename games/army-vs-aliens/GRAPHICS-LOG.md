@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-29: battles that can be won
+
+The version before this is commit `149dd37`. Every battle was played to the end by a simulated player.
+
+- **`js/map.js`**: maps of 100 tiles and more get a second oil well and gold outcrop near each base.
+- **`js/game.js`**: on Recruit the enemy starts with a third fewer fighters.
+- **`levels/`**: battles 5 and 6 of both sides start with smaller attacks (`wave`), battle 5 has more lumber, the Army gets a second tank there, and the aliens start battle 2 with more troops and a Storm Mast.
+
 ## 2026-12-28: survival mode
 
 The version before this is commit `a390cd1`.
