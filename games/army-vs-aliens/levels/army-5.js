@@ -4,12 +4,12 @@ export default {
   enemy: 2, // how strong the computer plays, 0 to 3
   enemyLvl: 3, // the step its base has reached
   army: 150, // how big an army the computer builds up to
-  wave: 3, // how many waves ahead its first attack counts as
-  start: { res: { a: 700, b: 900, c: 500 }, units: { rifleman: 12, gunner: 4, rocket: 4, medic: 2, jeep: 1, officer: 1 }, bldg: [] },
+  wave: 1, // how many waves ahead its first attack counts as
+  start: { res: { a: 700, b: 1300, c: 500 }, units: { rifleman: 12, gunner: 4, rocket: 4, medic: 2, jeep: 1, officer: 1 }, bldg: [] },
   // played in stages, see js/quest.js
   stages: [
     { t: 'take', name: 'the burned crossroads', say: 'Clear the crossroads. Everything you build will stand on it.', guard: { units: { grey: 5, slothcat: 5, toad: 1, reptile: 1 }, bldg: ['burrow', 'habitat'] }, counter: { slothcat: 5, hound: 3 } },
-    { t: 'camp', say: 'Engineers and a battle tank are on their way. Collect the crates.', help: { engineer: 6, tank: 1 }, crates: 15 },
+    { t: 'camp', say: 'Engineers and two battle tanks are on their way. Collect the crates.', help: { engineer: 6, tank: 2 }, crates: 15 },
     { t: 'army', n: 40, lvl: 2, say: 'Dig in, build up and get ready for their attacks.' },
     { t: 'smash', type: 'works', say: 'The Beast Works raises their biggest creatures. Break it first.' },
     { t: 'finish', say: 'Their beasts are done. Bring the whole colony down.' },
