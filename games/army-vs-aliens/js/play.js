@@ -39,7 +39,7 @@ function loop(now) { if (!battle) return; const b = battle; const real = Math.mi
   mouse.allowScroll(!b.paused && !b.ended); b.ui.still = b.paused; b.ui.update(real); mouse.refresh(); b.r.draw(b.paused ? 0 : dt, b.ui);
   if (b.g.over && !b.ended) { b.ended = true; setTimeout(() => end(b.g.over), 1200); }
   if (!window.AVASHOT) requestAnimationFrame(loop); }
-function pause(on, e) { if (!battle) return; if (on) mouse.release(); else mouse.hold(e); battle.paused = on; $('pause').classList.toggle('on', on); $('paceRow').hidden = mouse.free() || !mouse.wanted(); $('sndBtn').textContent = 'Sound: ' + (battle.ui.snd.on ? 'on' : 'off'); }
+function pause(on, e) { if (!battle) return; if (on) mouse.release(); else mouse.hold(e); battle.paused = on; $('pause').classList.toggle('on', on); holdText(); $('perf').innerHTML = battle.r.report(); $('sndBtn').textContent = 'Sound: ' + (battle.ui.snd.on ? 'on' : 'off'); }
 function endRun(res) { const g = battle.g, n = g.surv.beaten, { got, record: best } = survived(st.side, n); mouse.release(); mouse.allowScroll(false); leave(); show('end'); $('endTitle').textContent = res === 'win' ? 'You held the valley' : `You beat ${n} ${n === 1 ? 'wave' : 'waves'}`;
   $('endText').textContent = `${res === 'win' ? `All ${WAVES} waves are beaten. ` : `Your ${BUILDINGS[SIDES[st.side].hall].name} fell in wave ${g.surv.wave || 1}. `}${best ? 'That is your best yet. ' : ''}${got ? `You earned ${got} ${got === 1 ? 'medal' : 'medals'}. Spend them on upgrades for your next try.` : 'Beat a wave to earn medals.'} ${g.stats.p.killed} enemies destroyed in ${clock(g.time)}.`; $('endMap').textContent = 'Upgrades'; $('endNext').style.display = 'none'; $('endRetry').style.display = ''; }
 function end(res) { if (st.surv) return endRun(res); const g = battle.g, L = st.L, before = record(st.side, st.level)?.time, win = res === 'win', last = st.level === LEVELS[st.side].length - 1, army = st.side === 'army'; mouse.release(); mouse.allowScroll(false); leave(); finished(st.side, st.level, win, g.time, g.stats.p.lost);
@@ -53,7 +53,8 @@ $('resume').onclick = e => pause(false, e);
 // Esc takes the mouse out of the game and does what Esc always does here. Leaving the window pauses the battle.
 mouse.onLost(focused => { if (!battle || battle.paused || battle.ended || battle.r.film) return; if (focused) battle.ui.key({ key: 'Escape' }, true); else pause(true); });
 $('hud').addEventListener('mousedown', e => { if (e.isTrusted && battle && !battle.paused && !battle.ended) mouse.hold(e); }, true);
-const holdText = () => { $('holdBtn').textContent = 'Keep mouse in game: ' + (mouse.wanted() ? 'on' : 'off'); }; holdText(); $('holdBtn').onclick = () => { mouse.setWanted(!mouse.wanted()); holdText(); };
+const MOUSE = { fast: ['locked', 'Mouse: fast'], locked: ['loose', 'Mouse: locked in the game'], loose: ['fast', 'Mouse: free'] }, holdText = () => { $('holdBtn').textContent = MOUSE[mouse.mode()][1]; $('paceRow').hidden = mouse.free() || !mouse.wanted(); }; holdText(); $('holdBtn').onclick = () => { mouse.setMode(MOUSE[mouse.mode()][0]); holdText(); };
+let told = false; mouse.onSlip(() => { if (told || !battle || battle.paused || battle.ended || battle.r.film) return; told = true; battle.ui.toast('Your mouse is on the other screen. To keep it in the game, press Esc and set Mouse to locked'); });
  $('menuBtn').onclick = () => pause(true);
 $('sndBtn').onclick = () => { const s = battle.ui.snd; s.on = !s.on; localStorage.setItem('ava.sound', s.on ? '1' : '0'); $('sndBtn').textContent = 'Sound: ' + (s.on ? 'on' : 'off'); };
 $('speed').onclick = () => { if (!battle) return; battle.speed = battle.speed === 1 ? 2 : 1; $('speed').textContent = battle.speed + 'x'; };

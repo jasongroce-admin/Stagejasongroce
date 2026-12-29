@@ -8,7 +8,7 @@ const SHAPES = {
   scroll: ['<path d="M23 12 12 3v5H2v8h10v5z"/>', 23, 12],
 };
 const W = () => innerWidth, H = () => innerHeight, can = !!document.body.requestPointerLock && !matchMedia('(pointer:coarse)').matches;
-let want = localStorage.getItem('ava.hold') !== '0', at = { x: 0, y: 0 }, over = null, lit = null, press = null, lost = () => {}, letting = false, shift = 0;
+let want = localStorage.getItem('ava.hold') !== '0', strict = localStorage.getItem('ava.lock') === '1', at = { x: 0, y: 0 }, over = null, lit = null, press = null, lost = () => {}, letting = false, shift = 0;
 let pace = +localStorage.getItem('ava.pace') || 1; // how far the drawn pointer goes for each step of the mouse
 export const speed = () => pace;
 export function setSpeed(v) { pace = Math.max(0.5, Math.min(3, Math.round(v * 4) / 4)); localStorage.setItem('ava.pace', pace); return pace; }
@@ -16,10 +16,16 @@ const el = document.createElement('div'); el.id = 'cursor'; document.body.append
 
 export const held = () => document.pointerLockElement === document.body;
 export const wanted = () => can && want;
-// The drawn pointer can only move when the picture does, so it is the second choice. In full screen on a computer with one monitor the
-// real pointer cannot leave the game anyway. There it is left alone, and it moves at full speed however busy the battle is.
-export const free = () => can && want && !!document.fullscreenElement && screen.isExtended === false;
-/** True while the mouse cannot leave the game, either way. */
+// The drawn pointer can only move when the picture does, so it is the second choice. In full screen the computer's own pointer is left
+// alone, and it moves at full speed however busy the battle is. With a second screen it can slip over there: the view then keeps
+// scrolling that way until it is back. A player who would rather have the mouse locked in can say so in the pause menu.
+export const free = () => can && want && !strict && !!document.fullscreenElement;
+export const mode = () => !wanted() ? 'loose' : strict ? 'locked' : 'fast';
+export function setMode(m) { strict = m === 'locked'; localStorage.setItem('ava.lock', strict ? '1' : '0'); setWanted(m !== 'loose'); }
+let slipped = () => {}; /** f() runs when the real pointer goes to another screen. */
+export function onSlip(f) { slipped = f; }
+document.addEventListener('mouseleave', e => { if (!e.isTrusted || !free()) return; const x = e.clientX, y = e.clientY, d = [x, W() - 1 - x, y, H() - 1 - y], i = d.indexOf(Math.min(...d)); at.x = i === 0 ? 0 : i === 1 ? W() - 1 : Math.max(60, Math.min(W() - 61, x)); at.y = i === 2 ? 0 : i === 3 ? H() - 1 : Math.max(60, Math.min(H() - 61, y)); slipped(); });
+/** True while the game itself looks after the edges, either way. */
 export const kept = () => held() || free();
 export function setWanted(v) { want = v; localStorage.setItem('ava.hold', v ? '1' : '0'); if (!v) release(); }
 /** Take the mouse. The browser only allows it just after a click or a key, and not within about a second of Esc. */
@@ -50,7 +56,7 @@ const act = {
     const t = p.t === over || p.t.contains(over) ? p.t : over.contains(p.t) || !p.t.isConnected && Math.hypot(p.x - at.x, p.y - at.y) < 6 ? over : null; if (t) send(t, 'click', e); },
   wheel(e) { send(under(), 'wheel', e, WheelEvent, { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode }); },
 };
-for (const k of ['mousemove', 'mousedown', 'mouseup', 'wheel', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup', 'pointermove', 'mouseover', 'mouseout']) addEventListener(k, e => { if (!e.isTrusted) return; if (!held()) { if (k === 'mousemove') { at.x = e.clientX; at.y = e.clientY; } return; } e.stopImmediatePropagation(); if (e.cancelable && k !== 'pointerdown') e.preventDefault(); act[k]?.(e); }, { capture: true, passive: false });
+for (const k of ['mousemove', 'mousedown', 'mouseup', 'wheel', 'click', 'dblclick', 'auxclick', 'contextmenu', 'pointerdown', 'pointerup', 'pointermove', 'mouseover', 'mouseout']) addEventListener(k, e => { if (!e.isTrusted) return; if (!held()) { if (k === 'mousemove') { at.x = Math.max(0, Math.min(W() - 1, e.clientX)); at.y = Math.max(0, Math.min(H() - 1, e.clientY)); } return; } e.stopImmediatePropagation(); if (e.cancelable && k !== 'pointerdown') e.preventDefault(); act[k]?.(e); }, { capture: true, passive: false });
 document.addEventListener('pointerlockchange', () => { const on = held(); el.classList.toggle('on', on); if (on) { letting = false; over = null; draw(); return; }
   lit?.classList.remove('hov'); lit = over = press = null; const mine = letting || performance.now() < shift; letting = false; if (!mine) lost(document.hasFocus()); });
 addEventListener('resize', () => { at.x = Math.min(at.x, W() - 1); at.y = Math.min(at.y, H() - 1); if (held()) draw(); });
