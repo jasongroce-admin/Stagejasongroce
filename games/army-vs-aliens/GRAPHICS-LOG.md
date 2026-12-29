@@ -4,7 +4,7 @@ What changed, where, and how to undo it. Newest first.
 
 ## 2026-12-29: scanned ground and paint (Quixel Megascans)
 
-The version before this is commit `c5ef6d4`.
+The version before this is commit `9d0499b`.
 
 - **`tex/`** (new): seven free Megascans surfaces from Fab, cut down to 512 pixels and packed into eight small WebP pictures (about 300 KB together): grass and rubble, mud with tank tracks, construction rubble, burnt forest floor and rock cliff for the ground, and a rusty metal sheet and scratched paint for the vehicles. Only these packed, shrunk versions are in the game, never the original downloads, because the Fab Standard License does not allow handing out the asset files on their own.
 - **`tbg/scans.js`** (new): loads the pictures after the battle has started, fades them in, and keeps each battle's own colours by using only the detail of each scan.
@@ -12,6 +12,14 @@ The version before this is commit `c5ef6d4`.
 - **`tbg/vehicles.js`**: smooth painted metal (vehicles, steel buildings) gets fine scratches and scanned rust around chips and grime. Rough materials like brick, canvas and rock are left alone.
 - **`js/engine.js`**: if a graphics card ever refuses the new shaders, the game rebuilds them without the scans, so a battle always draws.
 - To see the game without the scans, add `?scans=0` to the address. To take them out for good, remove `loadScans()` from `tbg/terrain.js` and the `scanned(...)` wrappers.
+
+## 2026-12-29: a quick mouse
+
+The version before this is commit `c5ef6d4`. The game drew its own pointer, which could only move as often as the 3D picture did.
+
+- **`js/grab.js`**: Begin opens the battle in full screen. With one monitor the computer's own pointer is used there (`free()`). In a window, or with two monitors, the mouse is still held and the pointer drawn, now with a speed setting (`ava.pace`).
+- **`js/play.js`**: the camera and the rules use real time, so scrolling no longer slows down below 20 pictures a second.
+- **`js/render.js`** (`govern`): the automatic level aims for about 50 pictures a second instead of 33, gets there sooner, has one lighter step, and remembers the level (`ava.found`).
 
 ## 2026-12-29: unit voices and building sounds
 
