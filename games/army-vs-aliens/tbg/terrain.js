@@ -4,6 +4,7 @@ import {softlit} from './light.js';
 import {NOISE,BUMP,clamp,smooth,lerp,seeded,noise2,ridge} from './core.js';
 import {detailTexture,Field,Blades,Pebbles,Tracks} from './ground.js';
 import {Props} from './props.js';
+import {SCAN,MEAN,loadScans,scanned} from './scans.js';
 // The field is made as big as the battle needs: globalThis.FIELD is the map's edge in tiles of 3 metres, set before this file loads.
 const EDGE=(globalThis.FIELD||96)*1.5,LOW=matchMedia('(pointer:coarse)').matches,X0=50-Math.max(230,EDGE+62),X1=100-X0,DX=LOW?1.22:1.04,NX=Math.round((X1-X0)/DX)+1,SPAN=Math.max(130,EDGE+26),XM=(X0+X1)/2,HW=(X1-X0)/2+4,PW=Math.ceil(X1-X0)+20,PD=Math.ceil(SPAN*2)+10;
 const ZS=[];for(let z=-SPAN;z<=SPAN+.01;z+=LOW?1.32:1.16)ZS.push(z);
@@ -11,7 +12,7 @@ const NZ=ZS.length,Z0=ZS[0],Z1=ZS[NZ-1],ZT=new Int16Array(Math.ceil((Z1-Z0)*5)+2
 {let j=0;for(let i=0;i<ZT.length;i++){while(j<NZ-2&&ZS[j+1]<=Z0+i/5)j++;ZT[i]=j;}}
 export class Terrain{
   constructor(scene){
-    this.scene=scene;this.h=new Float32Array(NX*NZ);this.h0=new Float32Array(NX*NZ);this.dirty=false;
+    loadScans();this.scene=scene;this.h=new Float32Array(NX*NZ);this.h0=new Float32Array(NX*NZ);this.dirty=false;
     this.pile=new Float32Array(PW*PD);
     const g=this.geo=new THREE.BufferGeometry(),n=NX*NZ;
     this.pos=new Float32Array(n*3);this.nor=new Float32Array(n*3);this.dug=new Float32Array(n*3);this.r0=1e9;this.r1=-1;
@@ -20,16 +21,29 @@ export class Terrain{
     this.way=new Float32Array(n*3);g.setAttribute('aRoad',new THREE.BufferAttribute(this.way,3));this.field=new Field(NX,NZ,X0,Z0,DX,ZS[1]-ZS[0]);this.tracks=new Tracks(scene,this,LOW);this.trenches=[];
     
     const col=()=>({value:new THREE.Color()});
-    this.u={uN:{value:NOISE},uG1:col(),uG2:col(),uD1:col(),uD2:col(),uR1:col(),uR2:col(),uSnow:{value:1e4},uStr:{value:0},uSl:{value:new THREE.Vector2(.18,.4)},uPatch:{value:.62},uWet:{value:0},uGlow:{value:0},uBare:{value:.85},uK:{value:detailTexture(LOW)},tM:this.field.u.tM,uG:this.field.u.uG,uGN:this.field.u.uGN};
-    this.mat=new THREE.MeshStandardMaterial({roughness:1,metalness:0});
+    this.u={uN:{value:NOISE},uG1:col(),uG2:col(),uD1:col(),uD2:col(),uR1:col(),uR2:col(),uSnow:{value:1e4},uStr:{value:0},uSl:{value:new THREE.Vector2(.18,.4)},uPatch:{value:.62},uWet:{value:0},uGlow:{value:0},uBare:{value:.85},uK:{value:detailTexture(LOW)},uSA:SCAN.tex,uSk:SCAN.k,uM0:{value:new THREE.Vector3(...MEAN[0])},uM1:{value:new THREE.Vector3(...MEAN[1])},uM2:{value:new THREE.Vector3(...MEAN[2])},uM3:{value:new THREE.Vector3(...MEAN[3])},uM4:{value:new THREE.Vector3(...MEAN[4])},tM:this.field.u.tM,uG:this.field.u.uG,uGN:this.field.u.uGN};
+    this.mat=scanned(new THREE.MeshStandardMaterial({roughness:1,metalness:0}));
     this.mat.onBeforeCompile=s=>{Object.assign(s.uniforms,this.u);
       s.vertexShader='attribute vec3 aDug,aRoad;varying vec3 vDug,vRd;varying vec3 vWp,vWn;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvDug=aDug;vRd=aRoad;vWp=position;vWn=normal;');
-      s.fragmentShader=`varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;${BUMP}\n`+s.fragmentShader
+      s.fragmentShader=`varying vec3 vDug,vRd;uniform sampler2D uK;uniform highp sampler2D tM;uniform vec4 uG;uniform vec2 uGN;uniform float uBare;varying vec3 vWp,vWn;uniform sampler2D uN;uniform vec3 uG1,uG2,uD1,uD2,uR1,uR2;uniform float uSnow,uStr,uPatch,uWet,uGlow;uniform vec2 uSl;vec3 gB3;float gRough;uniform highp sampler2DArray uSA;uniform float uSk;uniform vec3 uM0,uM1,uM2,uM3,uM4;
+// A scan's own detail: its colour over its average, part grey, kept within reason so one stone never glows.
+vec3 scanD(vec3 s,vec3 m){vec3 r=s/m;return clamp(mix(vec3(dot(r,vec3(.3333))),r,.6),.2,2.4);}
+${BUMP}\n`+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec3 gn=normalize(vWn);vec2 p=vWp.xz;
         vec4 a=texture2D(uN,p*.011),b=texture2D(uN,p*.067+.3),c=texture2D(uN,p*.31);
         // Close-up heights at two sizes, turned against each other so the pattern never shows
         vec2 kp=p*.31;vec4 h4=texture2D(uK,kp),m4=texture2D(uK,mat2(.8,.6,-.6,.8)*p*.083+.37);
+        // Scanned ground: grass and rubble, tank-tracked mud, construction rubble and burnt earth. Their heights take over most of the painted ones.
+
+#ifdef SCANS
+        vec4 S0=texture(uSA,vec3(p*.41,0.)),S1=texture(uSA,vec3(mat2(.6,-.8,.8,.6)*p*.36+.13,1.)),S2=texture(uSA,vec3(p*.39+.47,2.)),S3=texture(uSA,vec3(mat2(.8,.6,-.6,.8)*p*.37+.29,3.));
+        h4=mix(h4,vec4(S0.a,S2.a,S1.a,S3.a),uSk*.7);
+#define SD(x,y,k) *=mix(vec3(1.),scanD(x,y),uSk*k)
+#else
+#define SD(x,y,k) *=1.
+#endif
+
         vec2 fp=((p-uG.xy)*uG.zw+.5)/uGN,fe=min(fp,1.-fp);vec4 gm=texture2D(tM,fp);float inF=smoothstep(0.,.05,min(fe.x,fe.y));
         float ax=abs(gn.x)/(abs(gn.x)+abs(gn.z)+.001);
         vec4 s1=mix(texture2D(uN,vWp.xy*vec2(.05,.08)),texture2D(uN,vWp.zy*vec2(.05,.08)),smoothstep(.35,.65,ax));
@@ -37,12 +51,18 @@ export class Terrain{
         float steep=1.-gn.y;
         // Meadow: long and short grass broken up at every size, worn thin in places, with clover and small flowers
         float gd=a.r*.4+b.r*.28+c.r*.2+(h4.r-.5)*.3+(m4.r-.5)*.22;vec3 g=mix(uG1,uG2,smoothstep(.3,.64,gd))*(.36+.86*h4.r+.5*m4.r)*(.78+.44*c.g);
-        g=mix(g,g*vec3(.72,.86,.66),smoothstep(.5,.62,b.a*.55+c.a*.45));g=mix(g,(uG2+uD2)*.42*(.5+h4.r),smoothstep(.6,.76,b.b*.6+c.b*.4)*.5);
+        g=mix(g,g*vec3(.72,.86,.66),smoothstep(.5,.62,b.a*.55+c.a*.45));g=mix(g,(uG2+uD2)*.42*(.5+h4.r),smoothstep(.6,.76,b.b*.6+c.b*.4)*.5);g SD(S0.rgb,uM0,.85);
         {vec2 fc=p*1.9,fi=floor(fc),fq=fract(fc)-.5;float fh=fract(sin(dot(fi,vec2(41.3,289.1)))*4375.5),fk=smoothstep(.6,.72,a.g*.5+b.a*.5)*step(.72,fh);g=mix(g,fh>.9?vec3(.75,.62,.16):vec3(.72,.72,.66),fk*smoothstep(.17,.09,length(fq+(vec2(fract(fh*17.),fract(fh*31.))-.5)*.6))*.8);}
         float cr=smoothstep(.45,.7,a.b*.6+b.g*.4);
-        vec3 d=mix(uD1,uD2,b.g*.6+c.r*.4)*(.4+.75*mix(h4.g,h4.a,cr)+.5*m4.g);d=mix(d,uR2*.85*h4.g,smoothstep(.72,.95,h4.g)*(1.-cr)*.6);
+        vec3 d=mix(uD1,uD2,b.g*.6+c.r*.4)*(.4+.75*mix(h4.g,h4.a,cr)+.5*m4.g);d=mix(d,uR2*.85*h4.g,smoothstep(.72,.95,h4.g)*(1.-cr)*.6);d SD(S2.rgb,uM2,.8);
         float bands=.5+.5*sin(vWp.y*1.15+s1.r*1.8+sin(vWp.y*.37)*2.);
         vec3 r=mix(uR1,uR2,mix(s1.r*.6+s2.g*.4,bands,uStr))*(.45+.55*s2.b+.45*s1.g);
+        // Scanned rock cliff, laid on the slopes from the side.
+        
+#ifdef SCANS
+        {vec4 S4=texture(uSA,vec3((ax>.5?vWp.zy:vWp.xy)*vec2(.16,.19)+.3,4.));r*=mix(vec3(1.),scanD(S4.rgb,uM4),uSk*.9);}
+#endif
+
         float rk=smoothstep(uSl.x,uSl.y,steep+(b.r-.5)*.22+(s2.r-.5)*.1);
         float bare=mix(smoothstep(uPatch,uPatch+.12,a.g*.5+b.r*.5+(c.b-.5)*.12+(h4.g-h4.r)*.12),1.-smoothstep(.18,.55,gm.r+(h4.r-h4.g)*.5),inF*uBare);
         vec3 col=mix(g,d,bare);vec4 kw=mix(vec4(1.,0.,0.,0.),vec4(0.,1.-cr,0.,cr),bare);float kh=mix(.075,.05,bare);
@@ -50,11 +70,15 @@ export class Terrain{
         float sn=smoothstep(uSnow,uSnow+16.,vWp.y+(b.r-.5)*26.)*smoothstep(.62,.35,steep+(s2.r-.5)*.3);col=mix(col,vec3(.8,.86,.93)*(.74+.2*c.g+.14*m4.g),sn*(1.-.45*smoothstep(.62,.85,h4.r)*(1.-bare)));kh*=1.-sn*.6;
         // Dirt roads: packed earth with two worn ruts, stones at the edges and a scrubby strip in the middle
         float rw=vRd.y*(1.-smoothstep(.6,1.4,vDug.x)),rk2=smoothstep(.28,.62,rw+(h4.b-.5)*.45),ru=abs(vRd.x)-1.35,rut=exp(-ru*ru*7.)*vRd.z*(.55+.6*b.g),mid=exp(-vRd.x*vRd.x*2.2)*vRd.z*smoothstep(.35,.6,b.r)*(1.-vDug.z);
-        if(rk2>.01){vec3 rc=mix(uD1,uD2,.5+.35*c.r)*(.62+.35*h4.g+.3*m4.g);rc=mix(rc,uR2*.8*(.4+h4.b),smoothstep(.75,.35,rw)*.55);rc*=1.-.42*rut;rc=mix(rc,g*.85,mid*.55);col=mix(col,rc,rk2);kw=mix(kw,vec4(0.,.6,.4,0.),rk2);kh=mix(kh,.045*(1.-rut*.6),rk2);}
+        if(rk2>.01){vec3 rc=mix(uD1,uD2,.5+.35*c.r)*(.62+.35*h4.g+.3*m4.g);rc SD(S1.rgb,uM1,.8);rc=mix(rc,uR2*.8*(.4+h4.b),smoothstep(.75,.35,rw)*.55);rc*=1.-.42*rut;rc=mix(rc,g*.85,mid*.55);col=mix(col,rc,rk2);kw=mix(kw,vec4(0.,.6,.4,0.),rk2);kh=mix(kh,.045*(1.-rut*.6),rk2);}
         // Paved streets: small setts, worn and patched with dirt
         float pv=smoothstep(.35,.62,vDug.z+(b.b-.5)*.35)*smoothstep(.5,.25,vDug.x);if(pv>.01){vec2 sp=p*1.7;sp.x+=.5*mod(floor(sp.y),2.);vec2 sf=abs(fract(sp)-.5),si=floor(sp);float sh=fract(sin(dot(si,vec2(12.98,78.2)))*437.5),fw=clamp(length(fwidth(sp)),0.,1.),jt=smoothstep(.36+fw*.4,.48+fw*.4,max(sf.x,sf.y))*(1.-fw);vec3 st=vec3(.17,.165,.158)*(.72+.5*sh*(1.-fw*.7)+.35*b.g)*(1.-.5*jt);st=mix(st,d*.75,smoothstep(.55,.8,a.b*.5+c.g*.5)*.6);col=mix(col,st,pv);}
         float dk=smoothstep(.34,.75,vDug.x+(h4.b-.5)*.3);vec3 clay=mix(uD2,uR2,.25)*(.5+.35*s2.b+.3*bands),deep=mix(mix(uD1,uD2,.25)*(.34+.62*h4.b+.25*m4.g),clay,smoothstep(1.2,3.2,vDug.x+(s2.r-.5)*1.4));kw=mix(kw,vec4(0.,.35,.65,0.),dk);kh=mix(kh,.085,dk);
-        col=mix(col,deep,dk);float sc=clamp(vDug.y*(.7+.6*b.g),0.,1.);col=mix(col,vec3(.018,.015,.013)*(.6+c.b),sc*.88);
+        deep SD(S3.rgb,uM3,.6);col=mix(col,deep,dk);float sc=clamp(vDug.y*(.7+.6*b.g),0.,1.);vec3 ash=vec3(.018,.015,.013)*(.6+c.b);
+#ifdef SCANS
+        ash=mix(ash,S3.rgb*.6,uSk);
+#endif
+        col=mix(col,ash,sc*.88);
         // Standing water in the ruts and hollows of a wet field
         float pud=uWet*smoothstep(.6,.67,a.b*.45+b.r*.4+rut*.12+c.g*.12-h4.g*.05)*smoothstep(.05,.015,steep)*(1.-sn);
         col*=1.-.62*pud;kh*=1.-pud;
