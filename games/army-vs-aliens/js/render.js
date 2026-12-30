@@ -1,6 +1,7 @@
 // Draws the battle: the valley, both armies, buildings, shots and explosions, seen from a raised camera behind the troops.
 // The simulation in game.js knows nothing about this file. It is only read here, never changed, except that a home
 // that falls down opens its ground again.
+import { useScans } from '../tbg/scans.js';
 import * as THREE from 'three';
 import { fbm, smooth, seeded, clamp } from '../tbg/core.js';
 import * as B from '../tbg/structures.js';
@@ -120,7 +121,7 @@ export class Renderer {
   report() { const c = this.chip(), n = Math.round(1000 / (this.ms || 16.7)); return `${n} pictures a second at detail ${this.q.lean ? 0 : this.q.level + 1} of 4, on ${c.name}.${c.own && n < 50 ? ' This is the small graphics chip in the processor. If the computer also has an NVIDIA or AMD card, open Windows Settings, System, Display, Graphics, choose your browser and pick High performance.' : ''}`; }
   setGfx(v) { localStorage.setItem('ava.gfx', v); this.q.level = this.pref(); this.q.cap = 0; this.q.lean = false; this.apply(); }
   scale() { const d = Math.min(devicePixelRatio || 1, 2), w = this.W * this.H, lim = this.q.lean ? 0.5e6 : [0.75e6, 1.3e6, 2.2e6, 4.2e6][this.q.level]; return Math.min(d, Math.sqrt(lim / w)) * (this.q.level ? 1 : 0.95); }
-  apply() { const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072][q]; E.post.quality = [0, 1, 2, 2][q]; E.sky.lite = q < 2; { const n = this.q.lean ? 0 : q ? 4 : 2, t = E.post.rt; if (t.samples !== n) { t.dispose(); t.samples = n; } } E.flora.thick = [0.25, 0.5, 0.8, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
+  apply() { useScans(this.q.level > 0 && !this.q.lean); const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072][q]; E.post.quality = [0, 1, 2, 2][q]; E.sky.lite = q < 2; { const n = this.q.lean ? 0 : q ? 4 : 2, t = E.post.rt; if (t.samples !== n) { t.dispose(); t.samples = n; } } E.flora.thick = [0.25, 0.5, 0.8, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
   // It aims for about 50 pictures a second or more, because a slow picture also makes the mouse feel heavy. What it finds is kept for the next battle.
   govern(ms) { const q = this.q; if (this.fixed || document.hidden || ms > 3000) return; q.t += ms; q.n++; if (q.t < 1000) return; const a = q.t / q.n; q.t = q.n = 0; if (!q.warm) { q.warm = 1; return; } // the first second is spent on setting up
     const to = (l, lean) => { q.level = l; q.lean = lean; q.slow = q.good = 0; localStorage.setItem('ava.found', l); this.apply(); };

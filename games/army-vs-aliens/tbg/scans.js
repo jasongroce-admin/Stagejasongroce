@@ -14,8 +14,10 @@ function flat() { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128,
 export const SCAN = { tex: { value: blank(L) }, k: { value: 0 }, metal: { value: flat() }, km: { value: 0 } };
 // Every material that draws scans is marked SCANS. If a graphics card ever refuses one of those shaders, the mark comes off
 // and the material is built again without the scans, so the battle still draws.
-const MATS = new Set(); let broken = false;
-export const scanned = m => { if (!OFF && !broken) { (m.defines ||= {}).SCANS = ''; MATS.add(m); } return m; };
+const MATS = new Set(); let broken = false, want = true;
+export const scanned = m => { if (!OFF && !broken) { MATS.add(m); if (want) (m.defines ||= {}).SCANS = ''; } return m; };
+// On the lightest graphics level the scans stay off: they add about a tenth to the work of drawing the ground.
+export function useScans(on) { on = !!on; if (on === want) return; want = on; if (OFF || broken) return; for (const m of MATS) { if (on) (m.defines ||= {}).SCANS = ''; else if (m.defines) delete m.defines.SCANS; m.needsUpdate = true; } }
 const drop = m => { if (m?.defines && 'SCANS' in m.defines) { delete m.defines.SCANS; m.needsUpdate = true; } };
 export function guardScans(R, scene) { R.debug.onShaderError = (gl, prog, vs, fs) => { for (const sh of [vs, fs]) { const log = gl.getShaderInfoLog(sh); if (log && log.trim()) console.error('shader error', log); }
   if (!broken) console.warn('drawing without the scanned textures'); broken = true; MATS.forEach(drop); scene?.traverse(o => [].concat(o.material || []).forEach(drop)); }; }
