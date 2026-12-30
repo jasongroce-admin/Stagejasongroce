@@ -163,3 +163,11 @@ Other changes:
 
 - **Opening cut scenes**: `intro`, `filmAim` and `endFilm` in `js/render.js`, `opening` in `js/main.js`, `#film` in `index.html` and `style.css`. Off switch: change `film = true` to `film = false` in `start` in `js/main.js`.
 - **Battle sounds**: recipes in `js/sounds.js`, built with ZzFX 1.4.0 (`vendor/zzfx.js`, MIT, unmodified). Off switch: remove the `this.bank()` call in `js/ui.js`; the old simple sounds then play.
+
+## 2026-12-30: lifelike rifleman, engineer and officer
+
+The version before this is commit `46006e0` on stage. To put the old soldiers back for everyone, change `'new'` to `'old'` in `js/look.js`.
+
+- **Soldiers** (`js/men.js`, `men/`): a real body with bones, recorded running, a proper kneel, a log carried on the shoulder, a wrench job on one knee, and a fall. About 1.2 MB in all. The other troops still use the drawn figures in `js/troops.js`.
+- **Switch** (`js/look.js`, Soldiers: New or Old on the start page and in the pause menu): works in the middle of a battle.
+- **Slow computers** (`govern` in `js/render.js`): when even the lightest picture is slow, the drawn soldiers come back by themselves, unless the player picked New.

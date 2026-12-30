@@ -6,6 +6,7 @@ import { goalText } from './quest.js';
 import { open, started, finished, record, clock, choices, survival, survived } from './progress.js';
 import { WAVES } from './perks.js';
 import * as mouse from './grab.js';
+import { look } from './look.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
 const ask = new URLSearchParams(location.search), st = { side: ask.get('side') || 'army', level: (+ask.get('battle') || 1) - 1, L: null, surv: ask.get('battle') === 'survival' };
@@ -60,7 +61,7 @@ $('sndBtn').onclick = () => { const s = battle.ui.snd; s.on = !s.on; localStorag
 $('speed').onclick = () => { if (!battle) return; battle.speed = battle.speed === 1 ? 2 : 1; $('speed').textContent = battle.speed + 'x'; };
 $('fullBtn').onclick = e => { localStorage.setItem('ava.full', document.fullscreenElement ? '0' : '1'); mouse.fullscreen(e); };
 const paceText = () => { $('pace').textContent = `${Math.round(mouse.speed() * 100)}%`; }; paceText(); for (const [id, d] of [['paceDown', -0.25], ['paceUp', 0.25]]) $(id).onclick = () => { mouse.setSpeed(mouse.speed() + d); paceText(); };
-choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v));
+choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v)); choices('men', look(), v => battle?.r.setMen(v));
 // browsers keep the last page in memory for the Back button. Let go of the graphics memory anyway, and begin again if the player does come back.
 addEventListener('pagehide', () => { const gl = $('view').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 
