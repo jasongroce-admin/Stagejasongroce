@@ -1,62 +1,44 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Prototype browser games still in development.">
     <title>Preview Games | Jason Groce</title>
-    <link rel="stylesheet" href="../../assets/css/site.css?v=20260509" />
+    <link rel="stylesheet" href="../../assets/css/directory.css?v=20261004-action1">
+    <link rel="stylesheet" href="../../assets/css/site-chrome.css?v=20261003">
   </head>
-  <body>
-    <main class="content games-shell">
-      <header class="site-header">
-        <a class="brand-lockup" href="../../index.html">
-          <strong>Jason Groce</strong>
-          <span>Preview Games</span>
-        </a>
-        <nav class="site-menu" aria-label="Primary">
-          <a class="menu-link" href="../../index.html">Home</a>
-          <a class="menu-link active" href="../index.html">Games</a>
-          <a class="menu-link" href="../../utilities/index.html">Utilities</a>
+  <body class="directory-page directory-focused">
+    <div class="directory-shell">
+      <a class="directory-skip-link" href="#main">Skip to content</a>
+      <header class="jg-site-header">
+        <a class="jg-site-brand" href="../../index.html" aria-label="Jason Groce home"><span class="jg-site-mark" aria-hidden="true">jg.</span><span>Jason Groce<small>makes things.</small></span></a>
+        <nav class="jg-site-links" aria-label="Primary navigation">
+          <a href="../../index.html">Home</a>
+          <a href="../../index.html#about">About me</a>
+          <a href="../index.html">Games</a>
+          <a href="../../utilities/index.html">Apps &amp; tools</a>
+          <a href="mailto:jason@jasongroce.com">Email me</a>
         </nav>
       </header>
-
-      <section class="panel stack">
-        <span class="kicker">Preview Games</span>
-        <h1>Early-access games and creative concepts.</h1>
-        <p class="subtitle">Playable previews, training builds, and experimental browser games.</p>
+      <main id="main" class="directory-content" tabindex="-1">
+      <section class="directory-intro" aria-labelledby="page-title">
+        <a class="directory-back" href="../index.html">← All games</a><span class="directory-kicker">Game prototypes</span>
+        <h1 id="page-title">Try something taking shape.</h1>
+        <p class="directory-copy">These are developing games. Each link opens the named prototype, and rough edges are part of the preview.</p>
       </section>
-
-      <section class="panel">
-        <div class="projects-grid">
-          <a class="card" href="../tibertrons-space-buggy/index.html">
-            <span class="asset-strip"><img src="../tanks-and-more-tank/images/scifi_vehicle_hovercar_compact_459x145.webp" alt="Moon buggy concept vehicle" /></span>
-            <span class="badge new">New</span>
-            <span class="badge progress">Preview</span>
-            <h3>Tibertron's Space Buggy</h3>
-            <p>Moon buggy resource campaign with branching mission arcs and extraction goals.</p>
-          </a>
-          <a class="card" href="../game-01/index.html">
-            <span class="asset-strip"><img src="../../Images%20for%20Page/JR2_pipe_256x256.webp" alt="JR's #2 Rescue pipe art" /></span>
-            <span class="badge archive">Classic Build</span>
-            <h3>JR's #2 Rescue</h3>
-            <p>Pipe-repair rescue game with puzzle-style levels.</p>
-          </a>
-          <a class="card" href="../patrol/index.html">
-            <span class="asset-strip"><img src="../../Images%20for%20Page/police_patrol_vehicle_512x256.webp" alt="Patrol police car" /></span>
-            <span class="badge progress">Training Build</span>
-            <h3>Patrol</h3>
-            <p>Kennard patrol training map with dispatch calls and traffic stops.</p>
-          </a>
+      <section class="directory-section" aria-labelledby="preview-games-title">
+        <div class="directory-section-head"><div><h2 id="preview-games-title">In progress</h2></div></div>
+        <div class="directory-card-grid">
+          <a class="directory-card" href="https://jasongroce.com/games/hometown-volunteers/index.html"><span class="directory-card-art"><img src="https://jasongroce.com/games/hometown-volunteers/img/town.jpg" alt="A fire engine and a patrol car outside the Kennard fire station" loading="lazy"></span><span class="directory-card-body"><span class="directory-card-meta">Build in progress</span><h3>Hometown Volunteers</h3><p>3D volunteer game on the streets of Kennard, Indiana. Fire, police and EMS share one town. Best on a computer.</p><span class="directory-card-action">Play the early build <span aria-hidden="true">→</span></span></span></a>
+          <a class="directory-card" href="https://jasongroce.com/games/MonstersUnlimited/index.html"><span class="directory-card-art"><img src="https://jasongroce.com/games/MonstersUnlimited/MUimages/Monsters/grokkon.webp" alt="Monsters Unlimited monster art" loading="lazy"></span><span class="directory-card-body"><span class="directory-card-meta">Preview · Prototype</span><h3>Monsters Unlimited</h3><p>Mobile-first giant monster city-smashing prototype with builder.</p><span class="directory-card-action">Try the monster prototype <span aria-hidden="true">→</span></span></span></a>
+          <a class="directory-card" href="../tanks-v3-crater-basin/index.html"><span class="directory-card-art"><img src="../tanks-and-more-tank/images/tanks-and-more-tanks-2-cover.jpg" alt="Crater Basin — Tanks V3 game cover" loading="lazy"></span><span class="directory-card-body"><span class="directory-card-meta">In development · 3D prototype</span><h3>Crater Basin — Tanks V3</h3><p>3D space-tank sandbox with driving, aiming, pickups, and AI battles.</p><span class="directory-card-action">Try the V3 sandbox <span aria-hidden="true">→</span></span></span></a>
+          <a class="directory-card" href="../tibertrons-space-buggy/index.html"><span class="directory-card-art"><img src="../tibertrons-space-buggy/images/tibertrons-space-buggy-concept.webp" alt="Concept art for Tibertron&#x27;s Space Buggy" loading="lazy"></span><span class="directory-card-body"><span class="directory-card-meta">Preview · Concept art</span><h3>Tibertron&#x27;s Space Buggy</h3><p>Named after Tiberius: a futuristic buggy sent across alien planets to recover resources.</p><span class="directory-card-action">Try the Space Buggy preview <span aria-hidden="true">→</span></span></span></a>
+          <a class="directory-card" href="../tibertrons-space-buggy-v2/index.html"><span class="directory-card-art"><img src="../tibertrons-space-buggy-v2/images/tibertron-space-buggy-v2-cover.png" alt="Tibertron Space Buggy V2 rover on an alien planet" loading="lazy"></span><span class="directory-card-body"><span class="directory-card-meta">Build in progress</span><h3>Tibertron Space Buggy V2</h3><p>Modern rover mission prototype with hills, craters, destructible rocks, enemies, and resource extraction.</p><span class="directory-card-action">Try the V2 rover prototype <span aria-hidden="true">→</span></span></span></a>
         </div>
       </section>
-
-      <section class="panel">
-        <div class="list-grid">
-          <a class="list-link" href="../patrol/builder.html">Open Patrol Mission Builder <span>Map and mission editing</span></a>
-          <a class="list-link" href="../archive/index.html">Additional Builds <span>Classic projects</span></a>
-          <a class="list-link" href="../index.html">Back to Games <span>Main directory</span></a>
-        </div>
-      </section>
-    </main>
+      </main>
+      <footer class="directory-footer"><span>© Jason Groce · Curiosity included.</span><a href="mailto:jason@jasongroce.com">jason@jasongroce.com</a></footer>
+    </div>
   </body>
 </html>

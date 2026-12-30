@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071a25">
+  <meta name="description" content="Fly Skyward Vector, an original dual-weapon arcade shooter inspired by Xevious. Battle through six sectors with air-to-air fire, precision ground bombs, and original graphics.">
+  <meta property="og:title" content="Skyward Vector — Dual-Strike Arcade">
+  <meta property="og:description" content="Two weapons. Six sectors. One way forward. Play the original browser arcade shooter.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://jasongroce.com/games/skyward-vector/assets/cover.png">
+  <title>Skyward Vector | Jason Groce</title>
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+</head>
+<body>
+  <header class="site-header">
+    <a class="site-name" href="../../index.html">JASON GROCE<span class="site-name-dot">✳</span></a>
+    <nav aria-label="Page"><a href="../">← All games</a><span class="nav-divider"></span><span class="current-page">SKYWARD VECTOR</span></nav>
+    <div class="header-tools">
+      <button id="soundButton" class="icon-button" type="button" aria-pressed="false" title="Turn sound on"><span aria-hidden="true">◖</span><span id="soundLabel">SOUND OFF</span></button>
+      <button id="fullscreenButton" class="icon-button" type="button" title="Toggle fullscreen"><span aria-hidden="true">⛶</span><span class="fullscreen-label">FULLSCREEN</span></button>
+    </div>
+  </header>
+
+  <main class="flight-deck" id="flightDeck">
+    <aside class="mission-panel" aria-label="Flight briefing">
+      <div class="eyebrow"><i></i> DUAL-STRIKE ARCADE</div>
+      <h1>SKYWARD<br><span>VECTOR</span><svg viewBox="0 0 60 60" aria-hidden="true"><path d="M30 2 55 53 30 42 5 53Z"/><path d="m30 15 8 29-8-5-8 5Z"/></svg></h1>
+      <p class="game-description">An original Xevious-inspired shooter.<br>Two weapons. One way forward.</p>
+      <div class="rule"></div>
+      <div class="panel-label">FLIGHT INSTRUMENTS <span>01 / 03</span></div>
+      <div class="score-block"><span>SCORE</span><strong id="scoreValue">000000</strong></div>
+      <div class="record-row"><span>PERSONAL BEST</span><strong id="bestValue">000000</strong></div>
+      <div class="flight-status">
+        <div><span>FLEET</span><strong id="livesValue" aria-label="3 lives">▰ ▰ ▰</strong></div>
+        <div><span>WEAPON</span><strong id="weaponValue">MK I</strong></div>
+      </div>
+      <div id="shieldIndicator" class="shield-indicator"><i></i><span>FLIGHT SYSTEMS READY</span></div>
+      <div class="rule"></div>
+      <div class="panel-label">KNOW YOUR TARGET <span>02 / 03</span></div>
+      <div class="weapon-card air-card"><span class="weapon-symbol" aria-hidden="true">⌁</span><div><strong>AIR-TO-AIR</strong><p>Fire straight ahead at aircraft.</p></div><kbd>Z</kbd></div>
+      <div class="weapon-card ground-card"><span class="weapon-symbol" aria-hidden="true">⊕</span><div><strong>AIR-TO-GROUND</strong><p>Right-click or X at the gold reticle.</p></div><kbd>X</kbd></div>
+      <div class="mission-foot"><span class="tiny-cross" aria-hidden="true">+</span><p>Keep moving. Watch the ground.<br>Bring your fleet home.</p></div>
+    </aside>
+
+    <section class="arcade-station" aria-label="Skyward Vector game">
+      <div class="screen-telemetry"><div><i></i><span id="screenStatus">STANDBY</span></div><span id="sectorCounter">SECTOR 01 / 06</span></div>
+      <div class="screen-frame" id="screenFrame">
+        <canvas id="gameCanvas" width="480" height="720" tabindex="0" aria-label="Skyward Vector playfield. Click once to capture the mouse, then move the mouse to steer without holding a button. Left-click or hold left to fire. Right-click or hold right to bomb. Escape releases the mouse and pauses. Keyboard: arrows or WASD move, Z or Space fires, X bombs."></canvas>
+        <div class="screen-vignette" aria-hidden="true"></div>
+        <div class="mobile-hud" id="mobileHud" hidden><div><span>SCORE</span><strong id="mobileScore">000000</strong></div><div><span>FLEET</span><strong id="mobileLives">▰ × 4</strong></div><div><span>WEAPON</span><strong id="mobileWeapon">MK I</strong></div></div>
+        <div class="boss-strip" id="bossStrip" hidden><div class="boss-caption"><span id="bossName">HOSTILE SIGNATURE</span><span>HULL</span></div><div class="boss-track"><i id="bossFill"></i></div></div>
+        <div class="sector-toast" id="sectorToast" aria-live="polite"></div>
+        <div class="overlay" id="gameOverlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+          <div class="overlay-card" id="overlayContent"></div>
+        </div>
+        <button class="mobile-pause" id="mobilePause" type="button" aria-label="Pause game" hidden>Ⅱ</button>
+      </div>
+      <div class="screen-bottom"><span class="screen-coordinate" id="inputHint">CLICK FIELD TO CAPTURE MOUSE · ESC RELEASE</span><button id="pauseButton" type="button" disabled>Ⅱ <span>PAUSE</span> <kbd>P</kbd></button></div>
+      <div class="touch-controls" aria-label="Touch controls">
+        <div class="drag-hint"><span aria-hidden="true">✥</span><span>DRAG TO FLY<br><small>Anywhere on the field</small></span></div>
+        <button id="touchFire" class="touch-fire" type="button"><span>⌁</span> FIRE <small>AIR</small></button>
+        <button id="touchBomb" class="touch-bomb" type="button"><span>⊕</span> BOMB <small>GROUND</small></button>
+      </div>
+    </section>
+
+    <aside class="campaign-panel" aria-label="Campaign and controls">
+      <div class="panel-label">THE CAMPAIGN <span>03 / 03</span></div>
+      <div class="sector-heading"><span id="sectorLabel">SECTOR 01</span><h2 id="sectorName">Verdant Approach</h2><p id="sectorTagline">Awaiting flight clearance.</p></div>
+      <div class="progress-caption"><span>SECTOR PROGRESS</span><strong id="progressValue">00%</strong></div>
+      <div class="progress-track"><i id="progressFill"></i></div>
+      <ol id="sectorList" class="sector-list" aria-label="Campaign sectors"></ol>
+      <div class="rule"></div>
+      <div class="controls-heading">PILOT CONTROLS <span>MOUSE + KEYS</span></div>
+      <div class="control-row"><span>Capture mouse</span><kbd>CLICK FIELD</kbd></div>
+      <div class="control-row"><span>Move</span><div><kbd>MOUSE</kbd><span class="or">/</span><kbd>WASD</kbd></div></div>
+      <div class="control-row"><span>Fire at aircraft</span><div><kbd>LEFT MOUSE</kbd><span class="or">/</span><kbd>Z</kbd></div></div>
+      <div class="control-row"><span>Bomb ground</span><div><kbd>RIGHT MOUSE</kbd><span class="or">/</span><kbd>X</kbd></div></div>
+      <div class="control-row"><span>Pause / release</span><div><kbd>P</kbd><span class="or">/</span><kbd>ESC</kbd></div></div>
+      <label class="autofire-control"><span><strong>AUTO FIRE</strong><small>Air weapon only</small></span><input id="autoFire" type="checkbox"><span class="switch" aria-hidden="true"></span></label>
+      <p class="save-note">Unlimited fire and bombs.<br><span aria-hidden="true">◇</span> Progress saves on this device.</p>
+    </aside>
+  </main>
+  <footer class="page-footer"><span>ORIGINAL ART · ORIGINAL CAMPAIGN</span><span>BUILT FOR THE LOVE OF THE ARCADE <i>✳</i></span><a href="https://jasongroce.com/">JASONGROCE.COM ↗</a></footer>
+  <noscript><p class="noscript">Enable JavaScript to play Skyward Vector.</p></noscript>
+  <script type="module" src="./ui.js?v=20261018-mouse4"></script>
+</body>
+</html>

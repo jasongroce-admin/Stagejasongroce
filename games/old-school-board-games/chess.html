@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Chess Deluxe</title>
-    <link rel="stylesheet" href="../../assets/css/site.css?v=20260416">
+    <link rel="stylesheet" href="../../assets/css/site.css?v=20261003">
     <style>
       :root {
         --cell-size: min(10.7vw, 72px);
@@ -229,26 +229,27 @@
         .info-column { position: sticky; top: 1rem; }
       }
     </style>
-  </head>
+  <link rel="stylesheet" href="../../assets/css/site-chrome.css?v=20261003">
+</head>
   <body>
     <main class="content site-shell">
-      <header class="site-header">
-        <a class="brand-lockup" href="../../index.html">
-          <strong>Jason Groce</strong>
-          <span>Games, Tools & Projects</span>
-        </a>
-        <nav class="site-menu" aria-label="Primary">
+      <header class="site-header jg-site-header">
+        <a class="jg-site-brand" href="../../index.html" aria-label="Jason Groce home"><span class="jg-site-mark" aria-hidden="true">jg.</span><span>Jason Groce<small>makes things.</small></span></a>
+        <nav class="site-menu jg-site-links" aria-label="Primary">
           <a class="menu-link" href="../../index.html">Home</a>
-          <a class="menu-link" href="../../utilities/index.html">Utilities</a>
+    <a class="menu-link" href="../../index.html#about">About me</a>
+          <a class="menu-link" href="../../utilities/index.html">Apps &amp; tools</a>
           <div class="menu-group">
-            <a class="menu-link active" href="../index.html">Games</a>
+            <a class="menu-link active" href="../index.html" aria-current="location">Games</a>
             <div class="submenu" aria-label="Games submenu">
               <a href="../old-school-board-games/index.html">Board</a>
               <a href="../work-in-progress/index.html">Web</a>
               <a href="../work-in-progress/index.html">Preview Games</a>
             </div>
           </div>
-        </nav>
+
+    <a class="menu-link" href="mailto:jason@jasongroce.com">Say hello <span aria-hidden="true">↗</span></a>
+  </nav>
       </header>
       <section class="panel">
         <div class="game-shell">

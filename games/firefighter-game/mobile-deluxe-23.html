@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>Kennard Fire Defender Deluxe (v2)</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<link rel="stylesheet" href="../../assets/css/site.css?v=20260416">
+<link rel="stylesheet" href="../../assets/css/site.css?v=20261003">
 <style>
 html, body { width: 100%; height: 100%; }
 :root {
@@ -1848,6 +1848,7 @@ button:hover { filter: brightness(1.2); }
   }
 }
 </style>
+<link rel="stylesheet" href="../../assets/css/site-chrome.css?v=20261003">
 </head>
 <body>
 
@@ -1856,20 +1857,23 @@ button:hover { filter: brightness(1.2); }
 </div>
 
 <div id="landscapeMessage">Please rotate your device to <strong>Landscape</strong> mode<br>for the best experience</div>
-<header class="site-header">
-  <a class="brand-lockup" href="../../index.html"><strong>Jason Groce</strong><span>Games, Tools & Projects</span></a>
-  <nav class="site-menu" aria-label="Primary">
+<header class="site-header jg-site-header">
+  <a class="jg-site-brand" href="../../index.html" aria-label="Jason Groce home"><span class="jg-site-mark" aria-hidden="true">jg.</span><span>Jason Groce<small>makes things.</small></span></a>
+  <nav class="site-menu jg-site-links" aria-label="Primary">
     <a class="menu-link" href="../../index.html">Home</a>
-    <a class="menu-link" href="../../utilities/index.html">Utilities</a>
+    <a class="menu-link" href="../../index.html#about">About me</a>
+    <a class="menu-link" href="../../utilities/index.html">Apps &amp; tools</a>
     <a class="menu-link" href="#" id="openBuilderMenuBtn">Builder</a>
     <div class="menu-group">
-      <a class="menu-link active" href="../index.html">Games</a>
+      <a class="menu-link active" href="../index.html" aria-current="location">Games</a>
       <div class="submenu" aria-label="Games submenu">
         <a href="../old-school-board-games/index.html">Board</a>
         <a href="../work-in-progress/index.html">Web</a>
         <a href="../work-in-progress/index.html">Preview Games</a>
       </div>
     </div>
+
+    <a class="menu-link" href="mailto:jason@jasongroce.com">Say hello <span aria-hidden="true">â†—</span></a>
   </nav>
 </header>
 
@@ -2854,7 +2858,7 @@ button:hover { filter: brightness(1.2); }
     <p>This game was created to bring fun and entertainment to our community while sharing important fire-safety reminders between levels. It was also made with the intent of raising funds for new tools, equipment upgrades, and ultimately building a modern fire station that will better serve our growing community for the next 100 years. The Kennard Volunteer Fire Department was founded in 1924, and after a powerful tornado devastated much of our town in 1974, destroying the school and requiring the town hall and fire station to be rebuilt, we have continued to grow. Over the decades our needs have grown too, and today’s significantly larger and longer fire trucks no longer fit inside our current station.</p>
     <div id="missionStoryDonate">
       <p style="margin-top:0;"><strong>If you would like to support the Kennard Volunteer Fire Department:</strong></p>
-      <p>Email: <strong>vfd@kennardin.com</strong></p>
+      <p>Email: <strong>vfd@kennardin.gov</strong></p>
       <p style="margin-bottom:0;">Checks payable to: <strong>Town of Kennard</strong><br>Mail to: <strong>100 N Main St, P.O. Box 167, Kennard, IN 47351</strong><br>Please include: <strong>“For Volunteer Fire Department”</strong> in the memo.</p>
     </div>
     <p style="margin-bottom:0;">Thank you for playing and helping keep our volunteers strong.<br>Enjoy the game! - Jason Groce - Kennard, Indiana</p>
@@ -2899,7 +2903,7 @@ button:hover { filter: brightness(1.2); }
     <p>The Kennard Volunteer Fire Department was founded in 1924. In 1974, a powerful tornado devastated much of our town, destroyed the school, and required major rebuilding of the town hall and fire station. Our community kept moving forward, and today our needs have grown again. Modern fire apparatus are larger and longer, and our current station no longer fits the equipment we rely on to protect the town.</p>
     <div id="finalThanksDonate">
       <p style="margin-top:0;"><strong>If you would like to support the Kennard Volunteer Fire Department:</strong></p>
-      <p>Email: <strong>vfd@kennardin.com</strong></p>
+      <p>Email: <strong>vfd@kennardin.gov</strong></p>
       <p style="margin-bottom:0;">Checks payable to: <strong>Town of Kennard</strong><br>Mail to: <strong>100 N Main St, P.O. Box 167, Kennard, IN 47351</strong><br>Please include: <strong>For Volunteer Fire Department</strong> in the memo.</p>
     </div>
     <p style="margin-bottom:0;">Thank you for playing and helping keep our volunteers strong.<br>I hope you enjoyed the game.<br>Jason Groce - Kennard, Indiana</p>
@@ -7683,7 +7687,7 @@ async function builderSaveOfflineFolder(mode = 'withLevel') {
 
   let cssText = '';
   try {
-    const cssUrl = new URL('../../assets/css/site.css?v=20260416', location.href).href;
+    const cssUrl = new URL('../../assets/css/site.css?v=20261003', location.href).href;
     cssText = await fetch(cssUrl).then((r) => r.text());
   } catch (err) {
     cssText = 'body{margin:0;font-family:Arial,sans-serif;}';
