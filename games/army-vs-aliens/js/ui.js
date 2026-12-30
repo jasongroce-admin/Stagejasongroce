@@ -65,11 +65,22 @@ export class UI {
   onScreen(e) { const r = this.r, p = r.toScreen(cx(e), cy(e), 1); return p.z < 1 && p.x > -30 && p.x < r.W + 30 && p.y > -30 && p.y < r.H + 30; }
   zoom(d) { const r = this.r; r.cam.dist *= d > 0 ? 0.86 : 1.16; r.clampCam(); }
   // ---------- picking: what is under the mouse, judged on screen ----------
-  pick(px, py) { const g = this.g, r = this.r, w = r.toWorld(px, py); let best = null, bd = 1e9; const k = 62 / (r.sd || r.cam.dist);
+  // A unit is as tall as it looks: anywhere from the feet to the head counts, with some room around it. For a left click the player's
+  // own units come first (own), because that is what a player almost always wants to pick.
+  pick(px, py, own) { const g = this.g, w = this.r.toWorld(px, py); let best = null, bd = 1;
     for (const e of g.ents) { if (e.gone && !e.stump || e.dead || e.inside0) continue; if (e.side === 'e' && e.cls === 'unit' && (!g.map.seen('p', e.x, e.y) || hidden(e))) continue; if (e.cls !== 'unit' && !g.map.explored('p', e.x + 0.5, e.y + 0.5) && e.side !== 'p') continue;
-      if (e.cls === 'unit') { const s = r.toScreen(e.x, e.y, e.air ? high(e) : e.type === 'giant' ? 4.5 : e.big ? 1.5 : 1.2); const d = Math.hypot(px - s.x, py - s.y), rr = (e.type === 'giant' ? 60 : e.big || e.air ? 42 : 20) * k + 6; if (d < rr && d < bd) { bd = d; best = e; } }
-      else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x - 0.2 && w.x < e.x + s + 0.2 && w.y >= e.y - 0.4 && w.y < e.y + s + 0.2) { const d = 40 + (e.cls === 'node' ? 10 : 0); if (d < bd) { bd = d; best = e; } } } }
+      if (e.cls === 'unit') { const [a, b, rr] = this.body(e), X = b.x - a.x, Y = b.y - a.y, t = Math.max(0, Math.min(1, ((px - a.x) * X + (py - a.y) * Y) / (X * X + Y * Y || 1))), d = Math.hypot(px - a.x - X * t, py - a.y - Y * t) / rr * (own && e.side === 'p' ? 0.6 : 1); if (d < bd && Math.hypot(px - a.x - X * t, py - a.y - Y * t) < rr) { bd = d; best = e; } }
+      else { const s = e.cls === 'bldg' ? e.d.size : e.size; if (w.x >= e.x - 0.2 && w.x < e.x + s + 0.2 && w.y >= e.y - 0.4 && w.y < e.y + s + 0.2) { const d = e.cls === 'node' ? 0.95 : 0.8; if (d < bd) { bd = d; best = e; } } } }
     return best; }
+  /** Feet and head of a unit on the screen, and how close to that line counts as on it. */
+  body(e, x = e.x, y = e.y) { const r = this.r, k = 62 / (r.sd || r.cam.dist), big = e.type === 'giant' ? 2 : e.big || e.air ? 1 : 0, up = e.air ? high(e) : 0; return [r.toScreen(x, y, up ? up - 0.6 : 0.2), r.toScreen(x, y, up ? up + 0.8 : [1.8, 2.6, 8][big]), [14, 32, 42][big] * k + 9]; }
+  // ---------- the selection box ----------
+  // Troops keep walking while a box is drawn. Where each one has been since the button went down is noted, so a unit that the box was
+  // drawn over is picked even when it has just walked out of it.
+  track(d) { for (const u of this.g.units('p')) { if (u.inside0) continue; const t = d.trail.get(u), l = t?.[t.length - 1]; if (!t) d.trail.set(u, [{ x: u.x, y: u.y }]); else if (Math.hypot(u.x - l.x, u.y - l.y) > 0.3) t.push({ x: u.x, y: u.y }); } }
+  boxed(d) { const M = 7, x0 = Math.min(d.x, d.x1) - M, x1 = Math.max(d.x, d.x1) + M, y0 = Math.min(d.y, d.y1) - M, y1 = Math.max(d.y, d.y1) + M;
+    const at = (u, x, y) => { const [a, b] = this.body(u, x, y); return Math.max(a.x, b.x) >= x0 && Math.min(a.x, b.x) <= x1 && Math.max(a.y, b.y) >= y0 && Math.min(a.y, b.y) <= y1 && a.z < 1; };
+    const us = this.g.units('p').filter(u => !u.inside0 && (at(u, u.x, u.y) || d.trail.get(u)?.some(p => at(u, p.x, p.y)))); return us.some(u => !u.d.worker) ? us.filter(u => !u.d.worker) : us; }
   down(e) { const p = this.P(e); this.snd.resume(); const g = this.g;
     if (e.button === 1) { this.pan = { x: e.clientX, y: e.clientY, cx: this.r.cam.x, cy: this.r.cam.y }; e.preventDefault(); return; }
     if (this.place) { if (e.button === 2) { this.place = null; return; } if (e.button === 0) { this.tryPlace(p, e.shiftKey); return; } }
@@ -85,7 +96,7 @@ export class UI {
       if (!e.shiftKey || this.mode !== 'amove') this.mode = null; return; }
     if (this.mode === 'route' && e.button === 2) { const w = this.r.toWorld(p.x, p.y); this.route.push({ x: w.x, y: w.y }); this.sendRoute(); return; }
     if (this.mode && e.button === 2) { this.mode = null; return; }
-    if (e.button === 0) this.drag = { x: p.x, y: p.y, x1: p.x, y1: p.y, shift: e.shiftKey };
+    if (e.button === 0) { this.drag = { x: p.x, y: p.y, x1: p.x, y1: p.y, shift: e.shiftKey, hit: this.pick(p.x, p.y, true), t: performance.now(), trail: new Map() }; this.track(this.drag); }
     if (e.button === 2) this.rightClick(p, e.shiftKey); }
   rightClick(p, shift) { const g = this.g, us = this.mine(); const w = this.r.toWorld(p.x, p.y);
     const bs = g.sel.filter(b => b.cls === 'bldg' && b.side === 'p' && b.d.trains); if (!us.length && bs.length) { const t = this.pick(p.x, p.y); for (const b of bs) b.rally = t && t.cls === 'node' ? { x: cx(t), y: cy(t), node: t } : { x: w.x, y: w.y }; this.r.marks.push({ x: w.x, y: w.y, k: 'move', t: 0 }); this.toast('Rally point set'); return; }
@@ -103,21 +114,20 @@ export class UI {
   opener() { return this.mine().filter(u => u.d.portal).sort((a, b) => (a.pcd || 0) - (b.pcd || 0))[0]; }
   sendRoute() { const us = this.mine().filter(u => u.d.scout); for (const u of us) this.g.scout(u, this.route.map(p => ({ ...p })), !!this.loop); if (us.length) { this.toast(this.loop ? 'Flying the route again and again, landing to rest each time' : 'Flying the route, then coming home', 'good'); this.voice('move'); } this.route = []; this.mode = null; this.dirty = 1; }
   up(e) { if (e.button === 1) { this.pan = null; return; } if (e.button !== 0 || !this.drag) return; const d = this.drag; this.drag = null; const g = this.g;
-    const now = performance.now(), dbl = now - (this.lastClick || 0) < 300; this.lastClick = now;
-    if (Math.abs(d.x1 - d.x) < 4 && Math.abs(d.y1 - d.y) < 4) { const t = this.pick(d.x, d.y);
+    this.r.boxed = null; const now = performance.now(), far = Math.hypot(d.x1 - d.x, d.y1 - d.y), click = far < 9 || far < 22 && now - d.t < 220, us = click ? [] : this.boxed(d);
+    // a click picks what was under the mouse when the button went down. A hand that slips a little still clicks, and so does a small box around nothing
+    if (click || !us.length && far < 45) { const t = d.hit && !d.hit.gone && !d.hit.dead ? d.hit : this.pick(d.x1, d.y1, true), dbl = t && now - (this.lastClick || 0) < 350 && (this.lastHit === t || this.lastHit?.type === t.type); this.lastClick = now; this.lastHit = t;
       if (!t) { if (!d.shift) g.sel = []; this.dirty = 1; return; }
-      if (dbl && t.cls === 'unit' && t.side === 'p') { g.sel = g.units('p').filter(u => u.type === t.type && this.onScreen(u)); }
+      if (dbl && t.cls === 'unit' && t.side === 'p') { g.sel = g.units('p').filter(u => u.type === t.type && !u.inside0 && this.onScreen(u)); }
       else if (d.shift && t.side === 'p' && t.cls === 'unit') { g.sel = g.sel.includes(t) ? g.sel.filter(s => s !== t) : [...g.sel.filter(s => s.cls === 'unit'), t]; }
       else g.sel = [t];
       this.greet(); this.dirty = 1; this.menu = 'main'; return; }
-    const x0 = Math.min(d.x, d.x1), x1 = Math.max(d.x, d.x1), y0 = Math.min(d.y, d.y1), y1 = Math.max(d.y, d.y1);
-    let us = g.units('p').filter(u => { if (u.inside0) return false; const p = this.r.toScreen(u.x, u.y, u.air ? high(u) : 1.2); return p.x >= x0 - 6 && p.x <= x1 + 6 && p.y >= y0 - 6 && p.y <= y1 + 6; });
-    if (us.some(u => !u.d.worker)) us = us.filter(u => !u.d.worker || us.every(x => x.d.worker));
     if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.greet(); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
   move(e) { const p = this.P(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = true; this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
     if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.21; this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) * k; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) * k * 1.25; this.r.clampCam(); }
+    if (this.drag && e.isTrusted && !(e.buttons & 1)) this.up({ button: 0 }); // the button was let go outside the window
     if (this.drag) { this.drag.x1 = p.x; this.drag.y1 = p.y; }
-    const t = this.pick(p.x, p.y); this.r.hover = t; const cv = this.r.cv; let cur = 'default';
+    const t = this.pick(p.x, p.y, !this.mine().length); this.r.hover = t; const cv = this.r.cv; let cur = 'default';
     if (this.place) cur = 'crosshair'; else if (this.mode) cur = 'crosshair'; else if (t && t.side === 'e' && this.mine().length) cur = 'crosshair'; else if (t && t.cls === 'node' && this.mine().some(u => u.d.worker)) cur = 'pointer'; cv.style.cursor = cur; }
   // ---------- camera ----------
   update(dt) { const r = this.r, sp = dt * (4 + r.cam.dist * 0.27); let mx = 0, my = 0;
@@ -128,6 +138,7 @@ export class UI {
     else if (this.mouse.in && !this.still && !this.drag && !this.pan && document.hasFocus()) { const W = innerWidth, H = innerHeight, x = this.mouse.cx ?? -1, y = this.mouse.cy ?? -1, B = 26;
       const k = v => Math.min(1, (B - v) / B) * 0.7 + 0.3; if (x >= 0 && x < B) mx -= k(x); if (x > W - B) mx += k(W - x); if (y >= 0 && y < B) my -= k(y); if (y > H - B) my += k(H - y); }
     if (box && (edge || this.drag.far)) { const d = this.drag; if (!d.far) d.far = r.toWorld(d.x, d.y); const p = r.toScreen(d.far.x, d.far.y); d.x = p.x; d.y = p.y; } // the first corner stays on the ground it was drawn from
+    if (this.drag) { this.track(this.drag); this.r.boxed = Math.hypot(this.drag.x1 - this.drag.x, this.drag.y1 - this.drag.y) >= 9 ? this.boxed(this.drag) : null; } // the units a box would pick light up while it is drawn
     if (mx || my) { r.cam.x += mx * sp; r.cam.y += my * sp; r.clampCam(); }
     this.alertT -= dt; this.panelT -= dt; if (this.panelT <= 0 || this.dirty) { this.panel(); this.panelT = 0.25; this.dirty = 0; }
     this.mmT -= dt; if (this.mmT <= 0) { this.mmT = 0.2; r.minimap($('mini')); } this.top(); this.hints(dt); this.toastTick(dt); }
@@ -168,7 +179,7 @@ export class UI {
   // ---------- overlay drawn inside the canvas: drag box and building ghost ----------
   overlay3d(x) { const d = this.drag; this.r.reach = this.mode === 'portal' ? this.opener() : null;
     if (this.mode === 'route') { const L = [...this.route.map(p => this.r.toScreen(p.x, p.y, 0.4)), { x: this.mouse.x, y: this.mouse.y }]; x.strokeStyle = 'rgba(120,200,255,.9)'; x.lineWidth = 1.5; x.setLineDash([7, 6]); x.beginPath(); L.forEach((p, i) => i ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.stroke(); x.setLineDash([]); L.slice(0, -1).forEach((p, i) => this.r.stop(x, p, i + 1)); }
-    if (d && (Math.abs(d.x1 - d.x) > 3 || Math.abs(d.y1 - d.y) > 3)) { x.strokeStyle = '#7dff8c'; x.lineWidth = 1.5; x.fillStyle = 'rgba(110,255,130,0.10)'; const a = Math.min(d.x, d.x1), b = Math.min(d.y, d.y1), w = Math.abs(d.x1 - d.x), h = Math.abs(d.y1 - d.y); x.fillRect(a, b, w, h); x.strokeRect(a + 0.5, b + 0.5, w, h); }
+    if (d && Math.hypot(d.x1 - d.x, d.y1 - d.y) >= 9) { x.strokeStyle = '#7dff8c'; x.lineWidth = 1.5; x.fillStyle = 'rgba(110,255,130,0.10)'; const a = Math.min(d.x, d.x1), b = Math.min(d.y, d.y1), w = Math.abs(d.x1 - d.x), h = Math.abs(d.y1 - d.y); x.fillRect(a, b, w, h); x.strokeRect(a + 0.5, b + 0.5, w, h); }
     if (this.place) { const dd = BUILDINGS[this.place], w = this.r.toWorld(this.mouse.x, this.mouse.y), tx = Math.floor(w.x - dd.size / 2 + 0.5), ty = Math.floor(w.y - dd.size / 2 + 0.5); this.r.setGhost(this.place, 'p', dd.size, tx, ty);
       const no = this.g.siteProblem(this.place, 'p', tx, ty), fits = this.g.map.canPlace(tx, ty, dd.size), z = no && fits ? 0 : 1; // the outline shows the path that stays open
       if (!dd.wall) { const q = dd.size > 2 ? 2 : 1, c = [[-q, -q], [dd.size + q, -q], [dd.size + q, dd.size + q], [-q, dd.size + q]].map(([a, b]) => this.r.toScreen(tx + a, ty + b, 0.1)); x.strokeStyle = no ? 'rgba(255,90,60,.9)' : 'rgba(140,255,150,.75)'; x.lineWidth = 1.5; x.setLineDash([7, 6]); x.beginPath(); c.forEach((p, k) => k ? x.lineTo(p.x, p.y) : x.moveTo(p.x, p.y)); x.closePath(); x.stroke(); x.setLineDash([]); }
