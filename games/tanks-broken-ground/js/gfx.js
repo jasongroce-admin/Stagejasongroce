@@ -6,7 +6,8 @@ export const GFX={fire:1,fringe:1,clouds:1,cloudShade:1,soft:1,ao:1,mist:1,mirro
    // thrift: skip light and sky that cannot be seen
    // cones: pines cast their shadow from a plain shape
    // leaves and needles: outlines first, so only the front ones are lit
-  herd:1,far:1,fields:1,lean:1,men:1,steel:1,gables:1,copse:1,sheets:1,tufts:1,still:1,shutters:1};
+  herd:1,far:1,fields:1,lean:1,men:1,steel:1,gables:1,copse:1,sheets:1,tufts:1,still:1,shutters:1,
+  sway:1}; // sway: leaves, grass, flags and antennas swing on springs, and blasts shove them
 for(const k of(new URLSearchParams(location.search).get('off')||'').split(','))if(k==='all')for(const q in GFX)GFX[q]=0;else if(k in GFX)GFX[k]=0;
 const COARSE=matchMedia('(pointer:coarse)').matches;
 // Where the sun is as the camera sees it, and how strong its light and the sky's light are. Shared by everything that glows.

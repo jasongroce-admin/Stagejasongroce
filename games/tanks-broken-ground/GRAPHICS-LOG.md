@@ -24,6 +24,14 @@ Every change from the graphics round of 28 December 2026, built from a list of t
 | `grade` | 12 colour grade | Cool shadows, warm light, a gentle contrast curve, greens and yellows held back. | `sky.js` |
 | `fringe` | not on the list | Less rainbow colour at the edges of the picture. | `sky.js` |
 
+## Cloth, leaves and antennas on springs, 30 December 2026
+
+| Switch | What changed | Where |
+|---|---|---|
+| `sway` | Whip antennas lag when a vehicle speeds up, brakes or fires. The checkpoint flags hang from a chain of linked springs. On High, one gust travels through the trees and grass, and a blast shoves them away before they swing back. On Smooth only the flags and antennas move this way. Still for anyone whose device asks for less motion. | `js/softbody.js`, `js/sway.js`, `js/whips.js`, `js/battle.js`, `js/terrain.js`, `js/ground.js`, `js/vehicles.js` |
+
+All antennas are drawn in one go. The springs come from the Lightweight Soft-Body Animation skill.
+
 ## Sixth round, 28 December 2026: gun blast, soldiers, wrecks
 
 No switches in this round, because the changes are part of how the battle plays. To take it back, use the copy of the round before.

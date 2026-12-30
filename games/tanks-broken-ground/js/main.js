@@ -17,6 +17,7 @@ import {MAPS} from './maps.js';
 import {wrap} from './chase.js';
 import {shadeOnly} from './slim.js';
 import {GFX,LIGHT} from './gfx.js';
+import {setSway} from './sway.js';
 import {WEAPONS,LEVELS} from './weapons.js';
 import {drawFrame,setup} from './cockpit.js';
 const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -251,7 +252,7 @@ function loop(t){requestAnimationFrame(loop);const raw=(t-last)/1000||.016,real=
 // single hitch does not count. A level that proved too much is never tried again on this computer, because switching
 // back and forth is a stutter of its own. Choosing Auto again in the Controls menu starts afresh.
 const G={n:0,sum:0,slow:0,rest:0,bad:0,base:.0205,ease:0,fine:0};
-function setGrade(g){grade=clamp(g,0,3);const Q=GRADES[grade];post.quality=low?Math.min(1,Q.q):Q.q;if(post.rt.samples!==Q.aa){post.rt.samples=Q.aa;post.rt.dispose();}fx.cap=Math.round(fx.N*Q.fx);flora.want=GFX.still?Q.grass:Q.grass||.42;if(game.state!=='play')flora.thick=flora.want;ter.shade(grade<2);size();G.n=G.sum=G.slow=G.bad=0;G.rest=1.2;}
+function setGrade(g){grade=clamp(g,0,3);const Q=GRADES[grade];post.quality=low?Math.min(1,Q.q):Q.q;if(post.rt.samples!==Q.aa){post.rt.samples=Q.aa;post.rt.dispose();}fx.cap=Math.round(fx.N*Q.fx);flora.want=GFX.still?Q.grass:Q.grass||.42;if(game.state!=='play')flora.thick=flora.want;ter.shade(grade<2);setSway(!!GFX.sway,grade<3);size();G.n=G.sum=G.slow=G.bad=0;G.rest=1.2;}
 function gauge(t,real){if(document.hidden||game.state!=='play'||real>.25){G.n=G.sum=G.slow=0;return;}
   const lim=Math.max(.0215,G.base*1.3);
   // While frames run late, thin the smoke at once. That costs nothing to change.

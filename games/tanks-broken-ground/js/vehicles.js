@@ -76,10 +76,12 @@ const trackM=GFX.steel?paint(0x55504a,0x6a5a48,.45,0x6b5a45,.5):paint(0x3b3733,0
 const skin=new THREE.MeshStandardMaterial({color:0xb98465,roughness:.7});
 // One track link: shoe, two raised bars that bite the ground, a guide horn inside, and the pins at its ends.
 const linkG=M([box(.24,.05,.54),box(.05,.06,.5,-.05,-.045,0),box(.05,.06,.5,.06,-.045,0),box(.08,.14,.07,0,.09,.05),box(.08,.14,.07,0,.09,-.05),cylZ(.032,.56,-.14,.005,0,6),box(.1,.04,.12,.13,0,.2),box(.1,.04,.12,.13,0,-.2)]);
-const O=new THREE.Object3D();
+const O=new THREE.Object3D();let WHIP;
 class Base{
   constructor(){this.g=new THREE.Group();this.meshes=[];this.spin=0;}
-  add(parent,mat,geos){const G=M(geos),m=new THREE.Mesh(G,mat);// Turrets start at their own zero, so tell the paint how high they sit.
+  // Whip antennas stay loose from the rest, so they can swing (js/whips.js).
+  whip(parent,mat,at){const m=new THREE.Mesh(WHIP??=M([cylY(.03,.015,2,0,0,0,6)]),mat);m.position.set(...at);m.castShadow=m.receiveShadow=true;parent.add(m);(this.whips??=[]).push(m);}
+  add(parent,mat,geos){if(GFX.sway){for(const g of geos)if(g.whip)this.whip(parent,mat,g.whip);geos=geos.filter(g=>!g.whip);if(!geos.length)return;}const G=M(geos),m=new THREE.Mesh(G,mat);// Turrets start at their own zero, so tell the paint how high they sit.
     if(parent!==this.g){const n=G.attributes.position.count;G.setAttribute('aL',new THREE.BufferAttribute(new Float32Array(n).fill(2),1));}m.castShadow=m.receiveShadow=true;parent.add(m);this.meshes.push(m);return m;}
   gun(x,y,z=0){const t=new THREE.Group();t.position.set(x,y,z);this.g.add(t);const b=new THREE.Group();t.add(b);this.turret=t;this.barrel=b;return t;}
   // Belt path given as points (x,y) round the running gear.
@@ -90,7 +92,7 @@ class Base{
     put(M(body),this.wmat||steel);if(!drive)put(M([strip(new THREE.LatheGeometry([[q-.01,-w/2],[r-.02,-w/2],[r,-w/2+.03],[r,w/2-.03],[r-.02,w/2],[q-.01,w/2]].map(a=>new THREE.Vector2(...a)),26).rotateX(Math.PI/2))]),rubber);this.roll(0);}
   roll(d){this.spin+=d;if(this.trk){const n=this.links,T=this.tab;let k=0;for(const z of this.zs)for(let i=0;i<n;i++){let u=((i/n-this.spin/this.len)%1+1)%1*400;const a=T[Math.floor(u)],b=T[(Math.floor(u)+3)%400];O.position.set(a.x,a.y,z);O.rotation.set(0,0,Math.atan2(b.y-a.y,b.x-a.x));O.scale.set(this.len/n/.3*.94,this.lh||1,this.lw||1);O.updateMatrix();this.trk.setMatrixAt(k++,O.matrix);}this.trk.instanceMatrix.needsUpdate=true;}
     for(const w of this.wh||[]){let k=0;for(const z of w.zs)for(const p of w.list){O.position.set(p[0],p[1],z);O.rotation.set(0,0,-this.spin/w.r);O.scale.setScalar(1);O.updateMatrix();w.im.setMatrixAt(k++,O.matrix);}w.im.instanceMatrix.needsUpdate=true;}}
-  burn(){if(this.crew)this.crew.visible=false;for(const m of this.meshes)if(m.userData.man)m.visible=false;else m.material=burnt;if(this.trk)this.trk.material=many(burnt);for(const w of this.wh||[])w.im.material=many(burnt);}
+  burn(){this.charred=true;for(const w of this.whips||[])w.material=burnt;if(this.crew)this.crew.visible=false;for(const m of this.meshes)if(m.userData.man)m.visible=false;else m.material=burnt;if(this.trk)this.trk.material=many(burnt);for(const w of this.wh||[])w.im.material=many(burnt);}
   dispose(){this.g.parent?.remove(this.g);this.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}
   // A second vehicle of the same kind shares every bit of metal with the first and only keeps its own positions.
   copy(){const v=new Base(),m=new Map(),a=[],b=[];v.g=this.g.clone(true);this.g.traverse(o=>a.push(o));v.g.traverse(o=>b.push(o));a.forEach((o,i)=>m.set(o,b[i]));const f=x=>x&&x.isObject3D?m.get(x)||x:x;
@@ -106,7 +108,7 @@ const WHITE=new THREE.MeshStandardMaterial({color:0xe6e4da,roughness:.8,side:2})
 const badge=(v,t,kind,x,y,z,r=.3)=>{for(const s of[-1,1]){if(kind==='cross'){v.add(t,WHITE,[box(r*2,r*.62,.02,x,y,s*z),box(r*.62,r*2,.02,x,y,s*z)]);v.add(t,BLACK,[box(r*1.8,r*.36,.03,x,y,s*z),box(r*.36,r*1.8,.03,x,y,s*z)]);}else v.add(t,kind==='red'?RED:WHITE,[star(r,x,y,s*(z+.015),s<0?Math.PI:0)]);}};
 const lathe=(pts,sx=1,sz=1)=>strip(new THREE.LatheGeometry(pts.map(a=>new THREE.Vector2(...a)).reverse(),26).scale(sx,1,sz));
 const brake=(L,r=.17)=>[cylX(r,r,.16,L-.34),cylX(r,r,.16,L),cylX(r*.6,r*.6,.5,L-.36)];
-const hatch=(x,y,z)=>[cylY(.4,.38,.24,x,y,z),cylY(.3,.3,.06,x,y+.24,z)],aerial=(x,y,z)=>cylY(.03,.015,2,x,y,z,6);
+const hatch=(x,y,z)=>[cylY(.4,.38,.24,x,y,z),cylY(.3,.3,.06,x,y+.24,z)],aerial=(x,y,z)=>{const g=cylY(.03,.015,2,x,y,z,6);g.whip=[x,y,z];return g;};
 const gunner=(x,y,z)=>[cylX(.045,.03,1.15,x,y+.2,z,8),box(.5,.18,.16,x,y+.2,z),cylY(.04,.04,.22,x,y,z,6)];
 const LOW=(pts,k)=>pts.map(([x,y])=>[x,y*k]);
 // ---- the small things that make a tank look used ----
@@ -148,4 +150,4 @@ export function silo(){const g=new THREE.Group(),m=new THREE.Mesh(M([cylY(2.4,2.
 export const nebel=once('nb',nebel0),flak=once('fk',flak0),attacker=once('at',attacker0),goliath=once('gl',goliath0),maus=once('ms',maus0);
 const shellG=M([cylX(.16,.16,.6,-.4),cylX(.16,.02,.42,.2)]),missG=M([cylX(.12,.12,1.1,-.6),cylX(.12,.01,.35,.5),box(.3,.02,.6,-.5),box(.3,.6,.02,-.5)]),shellM=new THREE.MeshStandardMaterial({color:0x7a6a3c,metalness:.6,roughness:.4,emissive:0xff5a10,emissiveIntensity:.35}),missM=new THREE.MeshStandardMaterial({color:0xd8d5cb,roughness:.5});
 export const shellMesh=(kind)=>{const m=new THREE.Mesh(kind==='miss'?missG:shellG,kind==='miss'?missM:shellM);m.castShadow=true;return m;};
-export {burnt,strip,box,cylX,cylY,cylZ,side,top,ball,tube,Base,once,steel,rubber,glass,grille,canvas,wood,brass,trackM,skin,badge,lathe,brake,hatch,aerial,gunner,bolts,row,roll,straps,can,links,lamp,guard,slats,cable,hook,M as weld};
+export {steel as bare,burnt,strip,box,cylX,cylY,cylZ,side,top,ball,tube,Base,once,steel,rubber,glass,grille,canvas,wood,brass,trackM,skin,badge,lathe,brake,hatch,aerial,gunner,bolts,row,roll,straps,can,links,lamp,guard,slats,cable,hook,M as weld};

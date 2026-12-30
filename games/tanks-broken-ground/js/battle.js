@@ -7,6 +7,9 @@ import {Chase,wrap} from './chase.js';
 import {E} from './game.js';
 import * as V from './vehicles.js';
 import {G} from './weapons.js';
+import {GFX} from './gfx.js';
+import {SWAY,softU,swaying} from './sway.js';
+import {Whips} from './whips.js';
 const PI=Math.PI;
 // Checkpoints on the road to each goal: x, z (behind-tank view), name. On maps without a set goal the last one finishes the mission.
 // They come from the `route` list of each battle in maps.js.
@@ -27,11 +30,15 @@ export function plane(friend){const g=new THREE.Group(),P=friend?V.paint(0x5e6a4
   // markings: pale roundels on friends, a red tail band on raiders
   const mk=new THREE.MeshStandardMaterial({color:friend?0xe8eadf:0xb8261a,roughness:.6});if(friend)for(const s of[-1,1])add(new THREE.CylinderGeometry(.55,.55,.04,16).translate(-.7,.03,s*4.3),mk);else add(new THREE.BoxGeometry(.5,1.92,.17).translate(-6.4,1,0),mk);
   g.scale.setScalar(1.35);g.userData.fx=true;return g;}
+// The cloth hangs on the chain of springs in js/sway.js: tied at the pole, free at the far end.
+const wave=s=>{Object.assign(s.uniforms,softU);s.vertexShader=SWAY+s.vertexShader.replace('#include <beginnormal_vertex>',`#include <beginnormal_vertex>
+  if(uSoft>.5){float u=position.x/2.4,k=(flagAt(u+.08).z-flagAt(u-.08).z)/.16/2.4;objectNormal=normalize(vec3(-k,0.,1.));}`).replace('#include <begin_vertex>',`#include <begin_vertex>
+  if(uSoft>.5){float u=position.x/2.4;vec3 c=flagAt(u),h=puffAt((modelMatrix*vec4(0.,0.,0.,1.)).xz)*mat3(modelMatrix);transformed.z+=c.z+h.z*u*.5;transformed.y+=c.y*.7;transformed.x-=c.z*c.z*u*.35;}`);};
 // A pole and a flag that waves. Nothing bright and nothing wide, so it never hides what is behind it.
 export function beacon(){const g=new THREE.Group();g.userData.fx=true;
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,7.5,8).translate(0,3.75,0),dark);pole.castShadow=true;g.add(pole);
   const fg=new THREE.PlaneGeometry(2.4,1.4,12,1).translate(1.2,6.6,0),fm=new THREE.MeshStandardMaterial({color:0xd8dccb,roughness:.8,side:THREE.DoubleSide,emissive:new THREE.Color(GREEN),emissiveIntensity:.2});
-  const flag=new THREE.Mesh(fg,fm);flag.castShadow=true;g.add(flag);g.flag=flag;g.base=fg.attributes.position.array.slice();return g;}
+  const flag=new THREE.Mesh(fg,fm);flag.castShadow=true;if(GFX.sway){fm.onBeforeCompile=wave;fm.customProgramCacheKey=()=>'cpflag';flag.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});flag.customDepthMaterial.onBeforeCompile=wave;}g.add(flag);g.flag=flag;g.base=fg.attributes.position.array.slice();return g;}
 export class Battle extends Chase{
   reset(){super.reset();this.raids=[];this.cps=[];this.cpI=0;this.allyN=0;}
   load(m){super.load(m);this.raids=[];this.cps=[];}
@@ -200,5 +207,6 @@ export class Battle extends Chase{
       if(this.endless&&this.waveI>(this.lastHelp||0)+3&&this.allies.length<1){this.lastHelp=this.waveI;const a=this.ally(p.x-14,this.flat?0:p.z+6);this.ui.toast(a.name+' joins you');this.sfx.reinforce();}}
     if(this.state!=='menu')this.raids=this.raids.filter(r=>this.raidStep(r,dt));
     // flags
-    for(const[i,c]of(this.cps||[]).entries()){const b=c.b;b.flag.material.emissive.set(c.done?'#000':GREEN);b.flag.material.color.set(c.done?0x3b4034:0xd8dccb);const A=b.flag.geometry.attributes.position,o=b.base;for(let k=0;k<A.count;k++){const x=o[k*3]/2.4;A.array[k*3+2]=Math.sin(x*4-this.time*6+i)*.22*x;}A.needsUpdate=true;}}
+    for(const[i,c]of(this.cps||[]).entries()){const b=c.b;b.flag.material.emissive.set(c.done?'#000':GREEN);b.flag.material.color.set(c.done?0x3b4034:0xd8dccb);if(swaying()){if(!b.flat){b.flat=true;b.flag.geometry.attributes.position.copyArray(b.base).needsUpdate=true;}continue;}b.flat=false;const A=b.flag.geometry.attributes.position,o=b.base;for(let k=0;k<A.count;k++){const x=o[k*3]/2.4;A.array[k*3+2]=Math.sin(x*4-this.time*6+i)*.22*x;}A.needsUpdate=true;}
+    if(GFX.sway)(this.whips??=new Whips(this.scene,V.bare)).update(dt,this.units);}
 }

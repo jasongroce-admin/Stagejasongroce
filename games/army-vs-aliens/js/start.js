@@ -3,7 +3,7 @@ import { SIDES, BUILDINGS } from './data.js';
 import { LEVELS } from '../levels/index.js';
 import { won, open, record, last, forget, clock, choices, survival, buy } from './progress.js';
 import { PERKS, WAVES } from './perks.js';
-import { look } from './look.js';
+import { look, sway } from './look.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
 const play = (side, i) => { location.href = `play.html?side=${side}&battle=${i + 1}`; };
@@ -24,5 +24,5 @@ $('btnPlay').onclick = () => { location.hash = 'sides'; }; $('pickArmy').onclick
 $('campBack').onclick = () => { location.hash = 'sides'; }; $('sidesBack').onclick = () => { location.hash = ''; };
 $('levels').onclick = e => { const b = e.target.closest('.lvl'); if (b) play(side, +b.dataset.i); };
 $('wipe').onclick = () => { if (!sure) { sure = true; $('wipe').textContent = 'Click again to forget every win'; return; } forget(side); campaign(side); };
-choices('diff', localStorage.getItem('ava.diff') ?? '1'); choices('gfx', localStorage.getItem('ava.gfx') || 'auto'); choices('men', look());
+choices('diff', localStorage.getItem('ava.diff') ?? '1'); choices('gfx', localStorage.getItem('ava.gfx') || 'auto'); choices('men', look()); choices('sway', sway());
 addEventListener('hashchange', route); addEventListener('pageshow', route); route();

@@ -6,6 +6,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { strip } from '../tbg/vehicles.js';
 import { kindOf, bake, weld, SHADE } from '../tbg/slim.js';
 import { HIDEMAT, SHADED } from './hide.js';
+import { SWAY, softU } from '../tbg/sway.js';
 
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, V4 = THREE.Vector4, IBA = THREE.InstancedBufferAttribute;
 const fill = (n, v) => { const k = v.length, a = new Float32Array(n * k); for (let i = 0; i < n; i++) a.set(v, i * k); return new THREE.BufferAttribute(a, k); };
@@ -14,9 +15,15 @@ const fill = (n, v) => { const k = v.length, a = new Float32Array(n * k); for (l
 const HEAD = 'attribute vec4 aI;varying float vTint;\n';
 // wheels turn on their own axle and track links step to the next link's place
 const ROLL_HEAD = 'attribute vec4 aW;attribute vec3 aP1;\n', ROLL_N = `#include <beginnormal_vertex>
- if(aW.w>.5&&aW.w<1.5){float q=-aI.y/aW.z,c=cos(q),s=sin(q);objectNormal.xy=mat2(c,s,-s,c)*objectNormal.xy;}`,
+ if(aW.w>.5&&aW.w<1.5){float q=-aI.y/aW.z,c=cos(q),s=sin(q);objectNormal.xy=mat2(c,s,-s,c)*objectNormal.xy;}
+ if(aW.w<-.5&&aW.w>-1.5&&uSoft>.5){float k=clothSide()*aW.z*(flagAt(aW.x+.08).z-flagAt(aW.x-.08).z)/.24;objectNormal=normalize(objectNormal-cross(vec3(0.,1.,0.),aP1)*k*dot(objectNormal,aP1));}`,
   ROLL_P = `vec3 transformed=position;vTint=aI.x;
- if(aW.w>1.5)transformed=mix(position,aP1,fract(aI.y/aW.z));else if(aW.w>.5){float q=-aI.y/aW.z,c=cos(q),s=sin(q);transformed.xy=mat2(c,s,-s,c)*(position.xy-aW.xy)+aW.xy;}`;
+ if(aW.w>1.5)transformed=mix(position,aP1,fract(aI.y/aW.z));else if(aW.w>.5){float q=-aI.y/aW.z,c=cos(q),s=sin(q);transformed.xy=mat2(c,s,-s,c)*(position.xy-aW.xy)+aW.xy;}
+ if(aW.w<-.5&&uSoft>.5){vec3 at=instanceMatrix[3].xyz;mat3 im=mat3(instanceMatrix);vec3 hit=puffAt(at.xz)*im/max(length(im[0]),.001);
+  if(aW.w>-1.5){vec3 c=flagAt(aW.x);transformed+=aP1*(c.z*clothSide()*aW.z+dot(hit,aP1)*aW.x*.5);transformed.y+=c.y*aW.z*.6;}
+  else transformed.y+=aW.x*aW.z*(gust(at.xz+position.xz*4.).x-.18+length(hit)*.35);}`;
+// flags do not all wave to the same side at once
+const SIDE='float clothSide(){float s=fract(instanceMatrix[3].x*.37+instanceMatrix[3].z*.21);return s>.5?.7+.5*s:-.9-.4*s;}\n';
 // poses stored in a picture: one pixel per corner per frame
 const VAT_HEAD = 'attribute vec4 aF;uniform highp sampler2D tV,tVn;uniform float uVN;vec4 vat(sampler2D t,float f){int i=gl_VertexID+int(f+.5)*int(uVN);return texelFetch(t,ivec2(i%2048,i/2048),0);}\n',
   VAT_N = 'vec3 objectNormal=normalize(mix(vat(tVn,aF.x).xyz,vat(tVn,aF.y).xyz,aF.z));', VAT_P = 'vec3 transformed=mix(vat(tV,aF.x).xyz,vat(tV,aF.y).xyz,aF.z);', VAT = { id: 'vat', head: VAT_HEAD, n: VAT_N, p: VAT_P }; // soldiers with bones bring their own (js/men.js)
@@ -27,10 +34,10 @@ function tuned(m, mode, vat, code = VAT) {
   let set = twins.get(m); if (!set) twins.set(m, set = {}); if (!vat && set[mode]) return set[mode];
   const q = m.clone(); q.userData = { ...m.userData }; q.defines = { ...m.defines }; const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   q.onBeforeCompile = (s, r) => { base.call(m, s, r); let v = s.vertexShader;
-    if (mode === 'roll') v = ROLL_HEAD + v.replace('#include <beginnormal_vertex>', ROLL_N).replace('#include <begin_vertex>', ROLL_P);
+    if (mode === 'roll') v = SWAY + ROLL_HEAD + SIDE + v.replace('#include <beginnormal_vertex>', ROLL_N).replace('#include <begin_vertex>', ROLL_P);
     else if (mode === 'vat') { Object.assign(s.uniforms, vat); v = code.head + v.replace('#include <beginnormal_vertex>', code.n).replace('#include <begin_vertex>', code.p + 'vTint=aI.x;'); }
     else v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=aI.x;');
-    s.vertexShader = HEAD + v;
+    if (mode === 'roll') Object.assign(s.uniforms, softU); s.vertexShader = HEAD + v;
     s.fragmentShader = 'varying float vTint;\n' + s.fragmentShader.replace('#include <lights_physical_fragment>', 'diffuseColor.rgb*=vTint;totalEmissiveRadiance*=vTint*vTint;\n#include <lights_physical_fragment>').replace('#include <opaque_fragment>', m.isMeshBasicMaterial ? 'outgoingLight*=vTint*vTint;\n#include <opaque_fragment>' : '#include <opaque_fragment>'); };
   q.customProgramCacheKey = () => key + mode + m.type; if (!vat) set[mode] = q; return q;
 }
@@ -59,6 +66,9 @@ export function* levels(model) { const s = model.scale; for (const p of model.pa
 const only = g => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position); return q; };
 const IDW = [0, 0, 1, 0];
 
+// Flags, nets and the wind sock: how free each corner is, and for a flag the way its cloth faces.
+function cloth(g, f) { const n = g.attributes.position.count, p = g.attributes.position, W = g.attributes.aW, Q = g.attributes.aP1; if (f.U.length !== n) return; let a = 0, b = 0; for (let i = 0; i < n; i++) { if (f.U[i] < f.U[a]) a = i; if (f.U[i] > f.U[b]) b = i; }
+  const t = new V3(p.getX(b) - p.getX(a), 0, p.getZ(b) - p.getZ(a)).normalize(), N = t.clone().cross(new V3(0, 1, 0)); for (let i = 0; i < n; i++) { W.setXYZW(i, f.U[i], 0, f.amp, f.kind === 'net' ? -2 : -1); Q.setXYZ(i, N.x, 0, N.z); } }
 // A machine or building: rigid sections (hull, turret, barrel) fused by material.
 export function rigid(v, scale = 1) { const root = v.g || v, nodes = [root], rest = [new M4()]; root.updateMatrixWorld(true); const inv = new M4().copy(root.matrixWorld).invert();
   if (v.turret) { nodes.push(v.turret, v.barrel); rest.push(new M4().multiplyMatrices(inv, v.turret.matrixWorld), new M4().copy(v.turret.matrixWorld).invert().multiply(v.barrel.matrixWorld)); }
@@ -68,7 +78,7 @@ export function rigid(v, scale = 1) { const root = v.g || v, nodes = [root], res
     const put = (mat, W, next) => { const g = bake(new THREE.Mesh(o.geometry, o.material), km).applyMatrix4(mat), n = g.attributes.position.count; g.setAttribute('aW', fill(n, W)); if (next) { const h = new THREE.BufferGeometry(); h.setAttribute('position', strip(o.geometry).attributes.position.clone()); h.applyMatrix4(next); g.setAttribute('aP1', h.attributes.position); } else g.setAttribute('aP1', fill(n, [0, 0, 0])); S.L.push(g); };
     if (o === v.trk) { const n = v.links; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const z = Math.floor(i / n), j = z * n + (i + 1) % n; o.getMatrixAt(j, q); put(new M4().multiplyMatrices(to, m), [0, 0, v.len / n, 2], new M4().multiplyMatrices(to, q)); } }
     else if (wheels.has(o)) { const w = wheels.get(o), P = new V3(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const t = new M4().multiplyMatrices(to, m); P.setFromMatrixPosition(t); put(t, [P.x, P.y, w.r, 1]); } }
-    else put(to, IDW); });
+    else { put(to, IDW); const f = o.material.userData.soft; if (f) cloth(S.L.at(-1), f); } });
   const parts = [...sets.values()].map(({ k, m, L }) => ({ node: k, mat: m, g: weld(L) })); return { kind: 'rigid', scale: scale * (v.g ? v.g.scale.x : 1), rest, parts, mode: 'roll', muzzle: v.muzzle !== undefined ? v.muzzle : null }; }
 
 // A creature or soldier: `frames` are the same shape in different poses.

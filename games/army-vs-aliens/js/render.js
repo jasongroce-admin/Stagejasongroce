@@ -12,7 +12,8 @@ import { SIDES, UNITS, BUILDINGS, TEAM, PORTAL } from './data.js';
 import { engine, photo, forget } from './engine.js';
 import { Pool, levels, rigid } from './batch.js';
 import { recruit, step, KIND } from './men.js';
-import { look } from './look.js';
+import { look, sway } from './look.js';
+import { setSway, puff } from '../tbg/sway.js';
 import { model, figure, isMan, ALIEN, MAN, variant, remodel, retire } from './models.js';
 import { deck } from './base.js';
 import { lookOf } from './looks.js';
@@ -124,9 +125,10 @@ export class Renderer {
   // Swap every foot soldier between the new and the old look, also in the middle of a battle.
   async setMen(v) { localStorage.setItem('ava.men', v); await recruit(); this.swapMen(); }
   swapMen() { for (const k in KIND) { for (const s of ['p', 'e']) { this.pools.get(s + k)?.free(); this.pools.delete(s + k); } if (UNITS[k].side === this.g.fac.p) { forget('p:' + k); this.snap(k); } } for (const u of this.g.live) if (KIND[u.type] && u.v) Object.assign(u.v, { f: 0, from: 0, mix: 1, clip: '' }); }
+  setSway(v) { localStorage.setItem('ava.sway', v); this.apply(); }
   setGfx(v) { localStorage.setItem('ava.gfx', v); this.q.level = this.pref(); this.q.cap = 0; this.q.lean = false; this.apply(); }
   scale() { const d = Math.min(devicePixelRatio || 1, 2), w = this.W * this.H, lim = this.q.lean ? 0.5e6 : [0.75e6, 1.3e6, 2.2e6, 4.2e6][this.q.level]; return Math.min(d, Math.sqrt(lim / w)) * (this.q.level ? 1 : 0.95); }
-  apply() { useScans(this.q.level > 0 && !this.q.lean); const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072][q]; E.post.quality = [0, 1, 2, 2][q]; E.sky.lite = q < 2; { const n = this.q.lean ? 0 : q ? 4 : 2, t = E.post.rt; if (t.samples !== n) { t.dispose(); t.samples = n; } } E.flora.thick = [0.25, 0.5, 0.8, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
+  apply() { useScans(this.q.level > 0 && !this.q.lean); setSway(sway() === 'on', this.q.level > 0 && !this.q.lean); const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072][q]; E.post.quality = [0, 1, 2, 2][q]; E.sky.lite = q < 2; { const n = this.q.lean ? 0 : q ? 4 : 2, t = E.post.rt; if (t.samples !== n) { t.dispose(); t.samples = n; } } E.flora.thick = [0.25, 0.5, 0.8, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
   // It aims for about 50 pictures a second or more, because a slow picture also makes the mouse feel heavy. What it finds is kept for the next battle.
   govern(ms) { const q = this.q; if (this.fixed || document.hidden || ms > 3000) return; q.t += ms; q.n++; if (q.t < 1000) return; const a = q.t / q.n; q.t = q.n = 0; if (!q.warm) { q.warm = 1; return; } // the first second is spent on setting up
     const to = (l, lean) => { q.level = l; q.lean = lean; q.slow = q.good = 0; localStorage.setItem('ava.found', l); this.apply(); if (lean && look() === 'new' && !localStorage.getItem('ava.men')) { localStorage.setItem('ava.slow', 1); this.swapMen(); } }; // still slow on the lightest picture: back to the old soldiers
@@ -242,7 +244,7 @@ export class Renderer {
   bang(X, y, Z, R, dig) { const { fx, ter, flora, world } = this.E, on = this.decks.some(d => X > d.x0 - 2 && X < d.x1 + 2 && Z > d.z0 - 2 && Z < d.z1 + 2), wet = this.bank(X, Z) < 0; if (wet && !on) { fx.splash(X, -1.6, Z, R); return; } fx.explosion(X, y + 0.5, Z, R, { dirt: 1 }); this.shake = Math.max(this.shake, Math.min(0.9, R * 0.13 * clamp(70 / this.sd, 0.5, 1.4)));
     const tx = Math.floor((X - this.ox0) / TS), tz = Math.floor((Z - this.oz0) / TS); let built = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.M.in(tx + i, tz + j) && [1, 3, 4].includes(this.M.block[(tz + j) * this.M.n + tx + i])) built = 1; if (!on && !built && dig > 0.2) ter.crater(X, ter.at(X, Z), Z, Math.min(R * 0.62, 5), Math.min(1.8, 0.35 + dig * 0.5), 0.9); else if (!on) ter.scorch(X, Z, R * 1.1, 0.5);
     // the wood is also the players' lumber, so only trees that no one is cutting can be knocked flat for show
-    if (R > 6) { world.blast(X, y + 1, Z, R * 0.9, 900, 1); world.undermine(X, R, Z); } else world.blast(X, y + 1.2, Z, R * 0.75, 260, 0.7); flora.props.blast(X, y, Z, R); }
+    if (R > 6) { world.blast(X, y + 1, Z, R * 0.9, 900, 1); world.undermine(X, R, Z); } else world.blast(X, y + 1.2, Z, R * 0.75, 260, 0.7); flora.props.blast(X, y, Z, R); puff(X, Z, R); }
   gore(X, y, Z, s, c) { const fx = this.E.fx; C.set(c); for (let i = 0; i < 6 * s + 4; i++) fx.add({ x: X, y, z: Z, vx: rand(-3, 3) * s, vy: rand(1.5, 5), vz: rand(-3, 3) * s, life: rand(0.35, 0.8), s0: 0.26 * s, s1: 0.6 * s, c: [C.r * 0.9, C.g * 0.9, C.b * 0.9], a: 0.75, g: 13, drag: 0.7 }); }
   // a building comes down: it sinks and leans into its own dust, then burns as a dark ruin for a while
   ruin(e, X, Z) { const fx = this.E.fx, s = e.d.size, y = e.gy ?? 0; if (e.d.wall) { fx.explosion(X, y + 0.6, Z, 1.6, { dirt: 1 }); return; } const p = this.pool(e.type, e.side); this.ruins.push({ e, X, Z, y, t: 0, k: rand(-0.12, 0.12), j: rand(-0.12, 0.12), H: tall(p.model) }); fx.explosion(X, y + 1.5, Z, 2.2 + s, { dirt: 1 }); this.shake = Math.max(this.shake, 0.35 + s * 0.1); for (let i = 0; i < s * 7; i++) fx.cloud(X + rand(-s, s) * 1.6, y + rand(0.3, 2.5), Z + rand(-s, s) * 1.6, 2.2); this.E.ter.scorch(X, Z, s * 2, 0.8); }

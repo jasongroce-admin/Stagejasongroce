@@ -2,6 +2,10 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## Cloth and leaves on springs, 30 December 2026
+
+Flags, the camouflage net and the wind sock hang from linked springs. One gust travels through the trees and grass, and a blast shoves them away before they swing back. No extra orders to the graphics card: the shapes bend in place. Switch: "Moving cloth and leaves" on the first page and in the Pause menu. Always off on the lightest graphics level, and still for anyone whose device asks for less motion. Code: `tbg/softbody.js`, `tbg/sway.js`, `js/batch.js`, `js/buildings.js`.
+
 ## 2026-12-30: units are easy to select
 
 The version before this is commit `a1666ae`. With walking troops, about a third of clicks and boxes picked the unit in tests; now all do.
