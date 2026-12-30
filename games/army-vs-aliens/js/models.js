@@ -19,6 +19,7 @@ import { troop } from './troops.js';
 import { TEAMC, parts, cloth, TOOLS } from './soldier.js';
 import { Rigs, POSES } from '../tbg/rig.js';
 import { rigid, creature, creatureSteps } from './batch.js';
+import { hired, man } from './men.js';
 
 const green = () => paint(0x4d5638, 0x3a412b, 0.75, 0x5a4a35, 0.72), grey = () => paint(0x4a5058, 0x3c4148, 0.3, 0x43464a, 0.5);
 // Soldiers and creatures stand a little taller than life beside the vehicles, so they read from the strategy camera.
@@ -36,8 +37,8 @@ const SITE = { station: [Y.station, 1], radio: [Y.radio, 1], clinic: [Y.clinic, 
 const team = side => { if (side === 'n') { D.teamPaint('n'); return; } A.setTeam(side); B.teamPaint(side); D.teamPaint(side); C.teamPaint(side); R.teamPaint(side); TEAMC.v = side === 'p' ? 0x2a5cb0 : 0xa82a1e; };
 const done = new Map();
 // A model ready for the battlefield. Kept for the next battle, because the shapes do not change.
-export function model(key, side) { const id = side + ':' + key; if (done.has(id)) return done.get(id); team(side); let m; DET.k = 0.62;
-  if (MEN[key]) m = troop({ ...MEN[key], side }, MAN); else if (RIDE[key]) { const [f, s] = RIDE[key]; m = rigid(f(), s); } else if (BASE[key]) { const [f, s] = BASE[key]; m = rigid(f(BASE_PAINT()), s); m.fine = 0.3; }
+export function model(key, side) { const lively = hired(key), id = side + ':' + key + (lively ? '+' : ''); if (done.has(id)) return done.get(id); team(side); let m; DET.k = 0.62;
+  if (lively) m = man(key, TEAMC.v, MAN); else if (MEN[key]) m = troop({ ...MEN[key], side }, MAN); else if (RIDE[key]) { const [f, s] = RIDE[key]; m = rigid(f(), s); } else if (BASE[key]) { const [f, s] = BASE[key]; m = rigid(f(BASE_PAINT()), s); m.fine = 0.3; }
   else if (SITE[key]) { const [f, s] = SITE[key]; m = rigid(f(), s); m.fine = 0.2; }
   else if (key === 'skiff') m = rigid(C.skiff(M.SUIT[side]), SKIFF);
   else if (BEAST[key]) { const [f, s] = BEAST[key]; DET.k = 0.5; m = creature(f, M.SUIT[side], s); } else if (CAMP[key]) { const [f, s] = CAMP[key]; DET.k = 0.7; m = rigid(f(M.SUIT[side]), s); m.fine = 0.3; }

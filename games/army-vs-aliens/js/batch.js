@@ -19,22 +19,22 @@ const ROLL_HEAD = 'attribute vec4 aW;attribute vec3 aP1;\n', ROLL_N = `#include 
  if(aW.w>1.5)transformed=mix(position,aP1,fract(aI.y/aW.z));else if(aW.w>.5){float q=-aI.y/aW.z,c=cos(q),s=sin(q);transformed.xy=mat2(c,s,-s,c)*(position.xy-aW.xy)+aW.xy;}`;
 // poses stored in a picture: one pixel per corner per frame
 const VAT_HEAD = 'attribute vec4 aF;uniform highp sampler2D tV,tVn;uniform float uVN;vec4 vat(sampler2D t,float f){int i=gl_VertexID+int(f+.5)*int(uVN);return texelFetch(t,ivec2(i%2048,i/2048),0);}\n',
-  VAT_N = 'vec3 objectNormal=normalize(mix(vat(tVn,aF.x).xyz,vat(tVn,aF.y).xyz,aF.z));', VAT_P = 'vec3 transformed=mix(vat(tV,aF.x).xyz,vat(tV,aF.y).xyz,aF.z);';
+  VAT_N = 'vec3 objectNormal=normalize(mix(vat(tVn,aF.x).xyz,vat(tVn,aF.y).xyz,aF.z));', VAT_P = 'vec3 transformed=mix(vat(tV,aF.x).xyz,vat(tV,aF.y).xyz,aF.z);', VAT = { id: 'vat', head: VAT_HEAD, n: VAT_N, p: VAT_P }; // soldiers with bones bring their own (js/men.js)
 
 const twins = new WeakMap();
 // A copy of a material for repeated shapes, with a brightness per copy (wrecks go dark) and the moving parts above.
-function tuned(m, mode, vat) {
+function tuned(m, mode, vat, code = VAT) {
   let set = twins.get(m); if (!set) twins.set(m, set = {}); if (!vat && set[mode]) return set[mode];
   const q = m.clone(); q.userData = { ...m.userData }; q.defines = { ...m.defines }; const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   q.onBeforeCompile = (s, r) => { base.call(m, s, r); let v = s.vertexShader;
     if (mode === 'roll') v = ROLL_HEAD + v.replace('#include <beginnormal_vertex>', ROLL_N).replace('#include <begin_vertex>', ROLL_P);
-    else if (mode === 'vat') { Object.assign(s.uniforms, vat); v = VAT_HEAD + v.replace('#include <beginnormal_vertex>', VAT_N).replace('#include <begin_vertex>', VAT_P + 'vTint=aI.x;'); }
+    else if (mode === 'vat') { Object.assign(s.uniforms, vat); v = code.head + v.replace('#include <beginnormal_vertex>', code.n).replace('#include <begin_vertex>', code.p + 'vTint=aI.x;'); }
     else v = v.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTint=aI.x;');
     s.vertexShader = HEAD + v;
     s.fragmentShader = 'varying float vTint;\n' + s.fragmentShader.replace('#include <lights_physical_fragment>', 'diffuseColor.rgb*=vTint;totalEmissiveRadiance*=vTint*vTint;\n#include <lights_physical_fragment>').replace('#include <opaque_fragment>', m.isMeshBasicMaterial ? 'outgoingLight*=vTint*vTint;\n#include <opaque_fragment>' : '#include <opaque_fragment>'); };
   q.customProgramCacheKey = () => key + mode + m.type; if (!vat) set[mode] = q; return q;
 }
-function depthMat(vat) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, vat); s.vertexShader = VAT_HEAD + s.vertexShader.replace('#include <begin_vertex>', VAT_P); }; m.customProgramCacheKey = () => 'vatdepth'; return m; }
+function depthMat(vat, code = VAT) { const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); m.onBeforeCompile = s => { Object.assign(s.uniforms, vat); s.vertexShader = code.head + s.vertexShader.replace('#include <begin_vertex>', code.dark || code.p); }; m.customProgramCacheKey = () => code.id + 'depth'; return m; }
 
 // ---------- shapes ----------
 // Leave out loose bits smaller than `min` metres: bolts and handles that no one can see from further off.
@@ -92,8 +92,8 @@ export class Pool {
   constructor(scene, model, cap = 16) { for (const _ of levels(model)); this.model = model; this.scene = scene; this.n = 0; this.cap = cap; this.meshes = []; const K = model.rest.length; this.mat = Array.from({ length: K }, () => new IBA(new Float32Array(cap * 16), 16)); this.aI = new IBA(new Float32Array(cap * 4), 4); this.aF = model.vat ? new IBA(new Float32Array(cap * 4), 4) : null;
     const add = (g, m, node, layer) => { const o = new THREE.InstancedMesh(g, m, 1); o.instanceMatrix = this.mat[node]; o.frustumCulled = false; o.node = node; o.matrixAutoUpdate = false; if (layer) { o.castShadow = true; o.layers.set(SHADE); } else o.receiveShadow = true; this.scene.add(o); this.meshes.push(o); return o; };
     const attr = g => { g.setAttribute('aI', this.aI); if (this.aF) g.setAttribute('aF', this.aF); return g; };
-    if (model.vat) { const p = model.parts[0], o = add(attr(p.g.clone()), tuned(p.mat, 'vat', model.vat), 0); o.lod = [o.geometry, attr(p.mid.clone()), attr(p.low.clone())];
-      const d = add(attr(p.shade.clone()), SHADOW, 0, 1); d.customDepthMaterial = depthMat(model.vat); }
+    if (model.vat) { const p = model.parts[0], o = add(attr(p.g.clone()), tuned(p.mat, 'vat', model.vat, model.code), 0); o.lod = [o.geometry, attr(p.mid.clone()), attr(p.low.clone())];
+      const d = add(attr(p.shade.clone()), SHADOW, 0, 1); d.customDepthMaterial = depthMat(model.vat, model.code); }
     else { const dark = Array.from({ length: K }, () => []); for (const p of model.parts) { const o = add(attr(p.g.clone()), tuned(p.mat, 'roll'), p.node); o.lod = [o.geometry, attr(p.far.clone()), attr(p.low.clone())]; if (!p.mat.isMeshBasicMaterial) dark[p.node].push(only(p.low)); }
       model.dark ||= dark.map(l => l.length ? thin(mergeGeometries(l), 0.45) : null); model.dark.forEach((g, k) => { if (g && g.attributes.position.count) add(g.clone(), SHADOW, k, 1); }); } }
   grow() { this.cap *= 2; const up = a => { const b = new IBA(new Float32Array(this.cap * a.itemSize), a.itemSize); b.array.set(a.array); return b; }; this.mat = this.mat.map(up); this.aI = up(this.aI); if (this.aF) this.aF = up(this.aF);

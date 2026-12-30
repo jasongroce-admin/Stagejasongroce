@@ -1,0 +1,67 @@
+// Lifelike soldiers: one body with bones, posed on the graphics card from recorded movement.
+// men/*.men holds the body at four levels of detail and every move, 30 poses a second. men/README.md says where they come from.
+import * as THREE from 'three';
+import { look } from './look.js';
+
+export const KIND = { rifleman: 'rifle', engineer: 'engineer', officer: 'officer' };
+const GOT = {}; let FOLD = null, NZ = null, asked = null;
+
+async function read(k) {
+  const at = f => new URL('../men/' + f, import.meta.url), pic = f => new THREE.TextureLoader().loadAsync(at(f).href), res = await fetch(at(k + '.men')); if (!res.ok) throw new Error(k + ' ' + res.status);
+  const [buf, face, fold] = await Promise.all([new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), pic(k + '.webp'), FOLD || pic('fold.webp')]);
+  const len = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))), get = (T, c) => new T(buf, 4 + len + h.chunks[c][0], h.chunks[c][1]), B = h.bones, F = h.frames;
+  face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 8; FOLD = fold; fold.wrapS = fold.wrapT = THREE.RepeatWrapping; fold.anisotropy = 4;
+  // every bone in every frame: its turn, where its joint is, and its size (0 hides the log and the wrench)
+  const d = get(Int16Array, 'fr').slice(), sc = get(Uint8Array, 'sc'), tx = new Float32Array(B * 2 * F * 4), q = new THREE.Quaternion(), v = new THREE.Vector3(); for (let i = B * 7; i < d.length; i++) d[i] += d[i - B * 7];
+  for (let i = 0; i < F * B; i++) { q.set(d[i * 7], d[i * 7 + 1], d[i * 7 + 2], d[i * 7 + 3]).normalize(); v.fromArray(h.rest[i % B]).applyQuaternion(q); tx.set([q.x, q.y, q.z, q.w, d[i * 7 + 4] / 8000 + v.x, d[i * 7 + 5] / 8000 + v.y, d[i * 7 + 6] / 8000 + v.z, sc[i]], i * 8); }
+  const tB = new THREE.DataTexture(tx, B * 2, F, THREE.RGBAFormat, THREE.FloatType); tB.needsUpdate = true;
+  const attr = (a, n, norm) => new THREE.BufferAttribute(a, n, norm), at4 = { position: attr(Float32Array.from(get(Int16Array, 'pos'), x => x / 16000), 3), normal: attr(get(Int8Array, 'nor'), 4, true), aT: attr(get(Uint16Array, 'uv'), 2, true), aB: attr(get(Uint8Array, 'si'), 4), aS: attr(get(Uint8Array, 'sw'), 4, true), aK: attr(Float32Array.from({ length: h.verts }, (_, i) => { const k = get(Uint8Array, 'col')[i * 4 + 3]; return k > 200 ? 0 : k; }), 1) };
+  GOT[k] = { h, at: at4, col: get(Uint8Array, 'col'), ix: [0, 1, 2, 3].map(i => attr(get(Uint16Array, 'ix' + i), 1)), face, vat: { tB: { value: tB }, uJ: { value: h.rest.map(j => new THREE.Vector3(...j)) } } };
+}
+/** Fetches the soldiers. Without them (an old browser, a lost connection) the drawn soldiers simply stay. */
+export const recruit = () => look() === 'new' ? asked ||= Promise.all(Object.values(KIND).map(read)).catch(e => { console.warn('soldiers:', e); asked = null; for (const k in GOT) delete GOT[k]; }) : Promise.resolve();
+export const hired = key => look() === 'new' && !!GOT[KIND[key]];
+
+// ---------- shader pieces ----------
+const HEAD = n => `attribute vec4 aF,aB,aS;uniform highp sampler2D tB;uniform vec3 uJ[${n}];
+vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
+void skinIt(inout vec3 p,inout vec3 n){vec3 P=vec3(0.),N=vec3(0.);for(int j=0;j<4;j++){float w=aS[j];if(w<.002)continue;int b=int(aB[j]+.5);ivec2 a=ivec2(b*2,int(aF.x+.5)),c=ivec2(b*2,int(aF.y+.5));vec4 q0=texelFetch(tB,a,0),q1=texelFetch(tB,c,0),t=mix(texelFetch(tB,a+ivec2(1,0),0),texelFetch(tB,c+ivec2(1,0),0),aF.z);if(dot(q0,q1)<0.)q1=-q1;q0=normalize(mix(q0,q1,aF.z));P+=w*(qr(q0,(p-uJ[b])*t.w)+t.xyz);N+=w*qr(q0,n);}
+p=vec3(P.z,P.y,-P.x);n=normalize(vec3(N.z,N.y,-N.x));}\n`;
+const CODE = n => ({ id: 'men' + n, head: HEAD(n), n: 'vec3 objectNormal=normal,pS=position;skinIt(pS,objectNormal);', p: 'vec3 transformed=pS;', dark: 'vec3 transformed=position,nS=vec3(0.,1.,0.);skinIt(transformed,nS);' });
+// cloudy noise for the camouflage, the weave and the wear
+function noise() { const n = 256, d = new Uint8Array(n * n * 4); let s = 77; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, f = Array.from({ length: 4 }, () => [8, 16, 32, 64].map(k => Float32Array.from({ length: k * k }, r)));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++) { let v = 0, a = 0.5; for (const g of f[c]) { const k = Math.sqrt(g.length), X = x / n * k, Y = y / n * k, i = X | 0, j = Y | 0, u = X - i, w = Y - j, su = u * u * (3 - 2 * u), sw = w * w * (3 - 2 * w), G = (p, q) => g[(q % k) * k + p % k]; v += a * ((G(i, j) * (1 - su) + G(i + 1, j) * su) * (1 - sw) + (G(i, j + 1) * (1 - su) + G(i + 1, j + 1) * su) * sw); a *= 0.5; } d[(y * n + x) * 4 + c] = v / 0.9375 * 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
+// aK says what a corner is made of: 1 camouflage cloth, 2 webbing, 3 skin and eyes, 4 camouflage cover, 0 plain
+const CAMO = [0x6b6a48, 0x3f4a2d, 0x2d2920, 0x8d8460].map(c => new THREE.Color(c));
+function cloth(M) { NZ ||= noise(); const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNz: { value: NZ }, uC: { value: CAMO }, uFace: { value: M.face }, uFold: { value: FOLD } });
+    s.vertexShader = 'attribute float aK;attribute vec2 aT;varying float vK;varying vec3 vO,vOn;varying vec2 vT;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvO=position;vOn=normal;vK=aK;vT=aT;');
+    s.fragmentShader = `varying vec3 vO,vOn;varying float vK;varying vec2 vT;uniform sampler2D uNz,uFace,uFold;uniform vec3 uC[4];float cB;
+vec4 tri(float k,vec2 o){vec3 w=pow(abs(normalize(vOn)),vec3(4.));w/=w.x+w.y+w.z;return texture2D(uNz,vO.zy*k+o)*w.x+texture2D(uNz,vO.xz*k+o)*w.y+texture2D(uNz,vO.xy*k+o)*w.z;}
+vec3 bumpN(vec3 p,vec3 n,float h){vec3 px=dFdx(p),py=dFdy(p),r1=cross(py,n),r2=cross(n,px);float d=dot(px,r1);return normalize(abs(d)*n-sign(d)*(dFdx(h)*r1+dFdy(h)*r2));}\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{vec4 f=tri(1.5,vec2(0.)),b=tri(1.1,vec2(.37)),e=tri(7.,vec2(.1));
+if(vK>.5&&vK<1.5||vK>3.5){float j=(e.r-.5)*.20;vec3 c=uC[0];c=mix(c,uC[3],smoothstep(.55,.58,f.g+j));c=mix(c,uC[1],smoothstep(.525,.55,b.r+j));c=mix(c,uC[2],smoothstep(.60,.63,f.b*.55+b.a*.45+j));diffuseColor.rgb=c*(.78+.34*e.g)*(.85+.25*f.r);cB=e.a*.0012+f.b*.003;}
+else if(vK>2.5){vec4 fc=texture2D(uFace,vT);if(fc.a<.42)discard;diffuseColor.rgb*=fc.rgb;cB=0.;}
+else if(vK<.5){diffuseColor.rgb*=.8+.35*e.g;cB=e.a*.0004;}else{diffuseColor.rgb*=.68+.32*f.r+.34*e.g;cB=e.a*.0016+f.b*.003;}}`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vK>3.5?.9:vK>2.5?(vT.y<.25&&vT.x<.25?.10:.46):vK<.5?.55:.92;')
+      .replace('#include <normal_fragment_maps>', `if(vK>.5&&vK<1.5){vec3 g=texture2D(uFold,vT).xyz*2.-1.,Q1=dFdx(-vViewPosition),Q2=dFdy(-vViewPosition);vec2 s1=dFdx(vT),s2=dFdy(vT);vec3 a1=cross(Q2,normal),a2=cross(normal,Q1),T=a1*s1.x+a2*s2.x,B=a1*s1.y+a2*s2.y;float d=max(dot(T,T),dot(B,B));if(d>0.&&length(fwidth(vT))<.2)normal=normalize(normal*g.z+(T*g.x+B*g.y)*inversesqrt(d)*1.5);}
+normal=bumpN(-vViewPosition,normal,cB);`); };
+  m.customProgramCacheKey = () => 'men'; return m; }
+
+const BAND = new THREE.Color(0x2a5cb0);
+/** One kind of soldier in one side's arm band, shaped like the models batch.js makes. */
+export function man(key, band, scale) { const M = GOT[KIND[key]], h = M.h, n = h.verts, c = new Float32Array(n * 3), to = new THREE.Color(band), was = [BAND.r, BAND.g, BAND.b].map(x => Math.sqrt(x) * 255);
+  for (let i = 0; i < n; i++) { const o = i * 4, team = was.every((x, a) => Math.abs(M.col[o + a] - x) < 3); for (let a = 0; a < 3; a++) c[i * 3 + a] = team ? [to.r, to.g, to.b][a] : (M.col[o + a] / 255) ** 2; }
+  const color = new THREE.BufferAttribute(c, 3), [g, mid, low, shade] = M.ix.map(ix => { const q = new THREE.BufferGeometry(); for (const k in M.at) q.setAttribute(k, M.at[k]); q.setAttribute('color', color); q.setIndex(ix); return q; });
+  M.mat ||= cloth(M); return { kind: 'posed', scale, rest: [new THREE.Matrix4()], mode: 'vat', vat: M.vat, code: M.code ||= CODE(h.bones), parts: [{ node: 0, mat: M.mat, g, mid, low, shade }], verts: n, frames: h.frames, men: h.clips }; }
+
+/** Which two poses to show, and how far between them. v is what the view remembers about this soldier. */
+export function step(u, v, m, dt, moved, time, fight, kneels) { const C = m.men, loop = (k, t) => { const c = C[k], n = c.n, x = ((t % n) + n) % n, i = Math.floor(x) % n; return [k, [c.at + i, c.at + (i + 1) % n, x - Math.floor(x)]]; };
+  const once = (k, t, end) => { const c = C[k], x = Math.min(t, end), i = Math.floor(x), j = Math.min(i + 1, end); return [k, [c.at + i, c.at + j, x - i]]; };
+  if (u.dead) return once('die', u.deadT * 30, C.die.n - 1);
+  if (u.moving) { const k = u.carry ? 'carry' : 'run', c = C[k]; v.ph += moved / (c.v * c.n / 30 * m.scale) * c.n; return loop(k, v.ph); } // one stride covers the ground it should, so boots do not slide
+  if (u.working || (u.order?.t === 'build' && u.d.worker)) return loop('work', time * 30 + u.id * 7);
+  if (fight || u.shooting > 0) { if (!kneels) { const a = C.fire.at; return ['fire', [a + 10, a + 15, v.kick]]; }
+    v.kn = v.clip === 'kneel' ? v.kn + dt * 45 : 0; const a = C.kneel.at; return v.kn < 38 ? once('kneel', v.kn, 38) : ['kneel', [a + 38, a + 41, v.kick]]; }
+  return loop('idle', time * 30 + u.id * 37); }
