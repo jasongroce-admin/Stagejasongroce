@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { look } from './look.js';
 
-export const KIND = { rifleman: 'rifle', engineer: 'engineer', officer: 'officer' };
+export const KIND = { rifleman: 'rifle', engineer: 'engineer', officer: 'officer', gunner: 'gunner', rocket: 'rocket', sniper: 'sniper', medic: 'medic', hunter: 'hunter' };
 const GOT = {}; let FOLD = null, NZ = null, asked = null;
 
 async function read(k) {
@@ -16,7 +16,7 @@ async function read(k) {
   for (let i = 0; i < F * B; i++) { q.set(d[i * 7], d[i * 7 + 1], d[i * 7 + 2], d[i * 7 + 3]).normalize(); v.fromArray(h.rest[i % B]).applyQuaternion(q); tx.set([q.x, q.y, q.z, q.w, d[i * 7 + 4] / 8000 + v.x, d[i * 7 + 5] / 8000 + v.y, d[i * 7 + 6] / 8000 + v.z, sc[i]], i * 8); }
   const tB = new THREE.DataTexture(tx, B * 2, F, THREE.RGBAFormat, THREE.FloatType); tB.needsUpdate = true;
   const attr = (a, n, norm) => new THREE.BufferAttribute(a, n, norm), at4 = { position: attr(Float32Array.from(get(Int16Array, 'pos'), x => x / 16000), 3), normal: attr(get(Int8Array, 'nor'), 4, true), aT: attr(get(Uint16Array, 'uv'), 2, true), aB: attr(get(Uint8Array, 'si'), 4), aS: attr(get(Uint8Array, 'sw'), 4, true), aK: attr(Float32Array.from({ length: h.verts }, (_, i) => { const k = get(Uint8Array, 'col')[i * 4 + 3]; return k > 200 ? 0 : k; }), 1) };
-  GOT[k] = { h, at: at4, col: get(Uint8Array, 'col'), ix: [0, 1, 2, 3].map(i => attr(get(Uint16Array, 'ix' + i), 1)), face, vat: { tB: { value: tB }, uJ: { value: h.rest.map(j => new THREE.Vector3(...j)) } } };
+  GOT[k] = { key: k, h, at: at4, col: get(Uint8Array, 'col'), ix: [0, 1, 2, 3].map(i => attr(get(Uint16Array, 'ix' + i), 1)), face, vat: { tB: { value: tB }, uJ: { value: h.rest.map(j => new THREE.Vector3(...j)) } } };
 }
 /** Fetches the soldiers. Without them (an old browser, a lost connection) the drawn soldiers simply stay. */
 export const recruit = () => look() === 'new' ? asked ||= Promise.all(Object.values(KIND).map(read)).catch(e => { console.warn('soldiers:', e); asked = null; for (const k in GOT) delete GOT[k]; }) : Promise.resolve();
@@ -33,9 +33,9 @@ function noise() { const n = 256, d = new Uint8Array(n * n * 4); let s = 77; con
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let c = 0; c < 4; c++) { let v = 0, a = 0.5; for (const g of f[c]) { const k = Math.sqrt(g.length), X = x / n * k, Y = y / n * k, i = X | 0, j = Y | 0, u = X - i, w = Y - j, su = u * u * (3 - 2 * u), sw = w * w * (3 - 2 * w), G = (p, q) => g[(q % k) * k + p % k]; v += a * ((G(i, j) * (1 - su) + G(i + 1, j) * su) * (1 - sw) + (G(i, j + 1) * (1 - su) + G(i + 1, j + 1) * su) * sw); a *= 0.5; } d[(y * n + x) * 4 + c] = v / 0.9375 * 255; }
   const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }
 // aK says what a corner is made of: 1 camouflage cloth, 2 webbing, 3 skin and eyes, 4 camouflage cover, 0 plain
-const CAMO = [0x6b6a48, 0x3f4a2d, 0x2d2920, 0x8d8460].map(c => new THREE.Color(c));
+const CAMO = [0x6b6a48, 0x3f4a2d, 0x2d2920, 0x8d8460].map(c => new THREE.Color(c)), SAND = [0x9a8662, 0x7a6546, 0x5a4a36, 0xb3a07c].map(c => new THREE.Color(c)); // the rocket trooper wears desert cloth
 function cloth(M) { NZ ||= noise(); const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNz: { value: NZ }, uC: { value: CAMO }, uFace: { value: M.face }, uFold: { value: FOLD } });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNz: { value: NZ }, uC: { value: M.key === 'rocket' ? SAND : CAMO }, uFace: { value: M.face }, uFold: { value: FOLD } });
     s.vertexShader = 'attribute float aK;attribute vec2 aT;varying float vK;varying vec3 vO,vOn;varying vec2 vT;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvO=position;vOn=normal;vK=aK;vT=aT;');
     s.fragmentShader = `varying vec3 vO,vOn;varying float vK;varying vec2 vT;uniform sampler2D uNz,uFace,uFold;uniform vec3 uC[4];float cB;
 vec4 tri(float k,vec2 o){vec3 w=pow(abs(normalize(vOn)),vec3(4.));w/=w.x+w.y+w.z;return texture2D(uNz,vO.zy*k+o)*w.x+texture2D(uNz,vO.xz*k+o)*w.y+texture2D(uNz,vO.xy*k+o)*w.z;}
@@ -47,21 +47,25 @@ else if(vK<.5){diffuseColor.rgb*=.8+.35*e.g;cB=e.a*.0004;}else{diffuseColor.rgb*
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vK>3.5?.9:vK>2.5?(vT.y<.25&&vT.x<.25?.10:.46):vK<.5?.55:.92;')
       .replace('#include <normal_fragment_maps>', `if(vK>.5&&vK<1.5){vec3 g=texture2D(uFold,vT).xyz*2.-1.,Q1=dFdx(-vViewPosition),Q2=dFdy(-vViewPosition);vec2 s1=dFdx(vT),s2=dFdy(vT);vec3 a1=cross(Q2,normal),a2=cross(normal,Q1),T=a1*s1.x+a2*s2.x,B=a1*s1.y+a2*s2.y;float d=max(dot(T,T),dot(B,B));if(d>0.&&length(fwidth(vT))<.2)normal=normalize(normal*g.z+(T*g.x+B*g.y)*inversesqrt(d)*1.5);}
 normal=bumpN(-vViewPosition,normal,cB);`); };
-  m.customProgramCacheKey = () => 'men'; return m; }
+  m.customProgramCacheKey = () => 'men' + M.h.bones; return m; }
 
 const BAND = new THREE.Color(0x2a5cb0);
 /** One kind of soldier in one side's arm band, shaped like the models batch.js makes. */
-export function man(key, band, scale) { const M = GOT[KIND[key]], h = M.h, n = h.verts, c = new Float32Array(n * 3), to = new THREE.Color(band), was = [BAND.r, BAND.g, BAND.b].map(x => Math.sqrt(x) * 255);
+export function man(key, band, scale, kit = '') { const M = GOT[KIND[key]], h = M.h, n = h.verts, c = new Float32Array(n * 3), to = new THREE.Color(band), was = [BAND.r, BAND.g, BAND.b].map(x => Math.sqrt(x) * 255);
   for (let i = 0; i < n; i++) { const o = i * 4, team = was.every((x, a) => Math.abs(M.col[o + a] - x) < 3); for (let a = 0; a < 3; a++) c[i * 3 + a] = team ? [to.r, to.g, to.b][a] : (M.col[o + a] / 255) ** 2; }
   const color = new THREE.BufferAttribute(c, 3), [g, mid, low, shade] = M.ix.map(ix => { const q = new THREE.BufferGeometry(); for (const k in M.at) q.setAttribute(k, M.at[k]); q.setAttribute('color', color); q.setIndex(ix); return q; });
-  M.mat ||= cloth(M); return { kind: 'posed', scale, rest: [new THREE.Matrix4()], mode: 'vat', vat: M.vat, code: M.code ||= CODE(h.bones), parts: [{ node: 0, mat: M.mat, g, mid, low, shade }], verts: n, frames: h.frames, men: h.clips }; }
+  M.mat ||= cloth(M); return { kind: 'posed', scale, rest: [new THREE.Matrix4()], mode: 'vat', vat: M.vat, code: M.code ||= CODE(h.bones), parts: [{ node: 0, mat: M.mat, g, mid, low, shade }], verts: n, frames: h.frames, men: kit === 'belts' ? { ...h.clips, run: h.clips.grun, idle: h.clips.gidle, fire: h.clips.gfire, slash: h.clips.gslash, die: h.clips.gdie } : h.clips }; }
 
 /** Which two poses to show, and how far between them. v is what the view remembers about this soldier. */
-export function step(u, v, m, dt, moved, time, fight, kneels) { const C = m.men, loop = (k, t) => { const c = C[k], n = c.n, x = ((t % n) + n) % n, i = Math.floor(x) % n; return [k, [c.at + i, c.at + (i + 1) % n, x - Math.floor(x)]]; };
+export function step(u, v, m, dt, moved, time, fight, kneels, close) { const C = m.men, loop = (k, t) => { const c = C[k], n = c.n, x = ((t % n) + n) % n, i = Math.floor(x) % n; return [k, [c.at + i, c.at + (i + 1) % n, x - Math.floor(x)]]; };
   const once = (k, t, end) => { const c = C[k], x = Math.min(t, end), i = Math.floor(x), j = Math.min(i + 1, end); return [k, [c.at + i, c.at + j, x - i]]; };
   if (u.dead) return once('die', u.deadT * 30, C.die.n - 1);
   if (u.moving) { const k = u.carry ? 'carry' : 'run', c = C[k]; v.ph += moved / (c.v * c.n / 30 * m.scale) * c.n; return loop(k, v.ph); } // one stride covers the ground it should, so boots do not slide
+  if (C.heal && v.heal > 0) { if (v.clip !== 'heal') v.hl = 0; v.hl += dt * 30; return v.hl < 24 ? once('heal', v.hl, 24) : ['heal', [C.heal.at + 24 + Math.floor(v.hl - 24) % 48, C.heal.at + 24 + (Math.floor(v.hl - 24) + 1) % 48, v.hl % 1]]; } // down on a knee, bandage going round
   if (u.working || (u.order?.t === 'build' && u.d.worker)) return loop('work', time * 30 + u.id * 7);
-  if (fight || u.shooting > 0) { if (!kneels) { const a = C.fire.at; return ['fire', [a + 10, a + 15, v.kick]]; }
+  if (C.slash && (!C.gfire || C.run !== C.grun || close) && v.shotT < 0.62) return once('slash', 3 + v.shotT * 30, C.slash.n - 1); // the knife: wind up, step in, cut, back on guard
+  if (C.slash && C.run !== C.grun && fight) return ['slash', [C.slash.at, C.slash.at, 0]];
+  if (C.reload && fight && v.shotT > 0.35 && v.shotT < 2.75) return once('reload', (v.shotT - 0.35) * 30, C.reload.n - 1); // a fresh round between shots
+  if ((fight || u.shooting > 0) && C[kneels ? 'kneel' : 'fire']) { if (!kneels) { const a = C.fire.at; return ['fire', [a + 10, a + 15, v.kick]]; }
     v.kn = v.clip === 'kneel' ? v.kn + dt * 45 : 0; const a = C.kneel.at; return v.kn < 38 ? once('kneel', v.kn, 38) : ['kneel', [a + 38, a + 41, v.kick]]; }
   return loop('idle', time * 30 + u.id * 37); }

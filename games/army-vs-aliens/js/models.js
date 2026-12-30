@@ -51,10 +51,10 @@ export function variant(key, tech) { const u = UNITS[key]; if (key === 'hunter')
 // Makes the changed creature a little at a time. The caller frees the model when it is done with it.
 function dresser(side, v, k0 = 0.5) { const flags = Object.fromEntries(v.split('+').map(t => [t, true])), S = M.SUIT[side]; let pick, tall; return f => (...a) => { const k = DET.k; team(side); DET.k = k0; Object.assign(MUT, { on: true, S, claws: 0, hides: 0, muscle: 0, plates: 0, venom: 0, collar: 0, ...flags, pick, tall }); try { return f(...a); } finally { pick = MUT.pick; tall = MUT.tall; MUT.on = false; DET.k = k; } }; }
 export function* remodel(key, side, v) { const dress = dresser(side, v), S = M.SUIT[side];
-  if (MEN[key]) { team(side); const m = troop({ ...MEN[key], gun: 'belt', side }, MAN); m.key = key; m.v = v; return m; }
+  if (MEN[key]) { team(side); const m = hired(key) ? man(key, TEAMC.v, MAN, v) : troop({ ...MEN[key], gun: 'belt', side }, MAN); m.key = key; m.v = v; return m; }
   if (key === 'skiff') { const m = dress(() => rigid(C.skiff(S), SKIFF * 1.04))(); m.key = key; m.v = v; return m; }
   const [f, s] = BEAST[key], m = yield* creatureSteps(dress(f), S, s * (v.includes('muscle') ? 1.09 : 1)); m.key = key; m.v = v; return m; }
-export const retire = m => { if (m?.v && m.vat) { m.vat.tV.value.dispose(); m.vat.tVn.value.dispose(); } };
+export const retire = m => { if (m?.v && m.vat?.tV) { m.vat.tV.value.dispose(); m.vat.tVn.value.dispose(); } };
 export const ALIEN = k => !!(k === 'skiff' || BEAST[k] || CAMP[k]);
 
 // one soldier in one pose, as plain shapes

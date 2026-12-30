@@ -175,6 +175,15 @@ Other changes:
 
 The version before this is commit `46006e0` on stage. To put the old soldiers back for everyone, change `'new'` to `'old'` in `js/look.js`.
 
-- **Soldiers** (`js/men.js`, `men/`): a real body with bones, recorded running, a proper kneel, a log carried on the shoulder, a wrench job on one knee, and a fall. About 1.2 MB in all. The other troops still use the drawn figures in `js/troops.js`.
+- **Soldiers** (`js/men.js`, `men/`): a real body with bones, recorded running, a proper kneel, a log carried on the shoulder, a wrench job on one knee, and a fall. About 1.2 MB in all. The other five foot troops followed in the next entry.
 - **Switch** (`js/look.js`, Soldiers: New or Old on the start page and in the pause menu): works in the middle of a battle.
 - **Slow computers** (`govern` in `js/render.js`): when even the lightest picture is slow, the drawn soldiers come back by themselves, unless the player picked New.
+
+## 2026-12-30: lifelike machine gunner, rocket trooper, sniper, medic and jungle fighter
+
+The version before this is commit `f9a67d8` on stage and `de6d1c39` on live. To put the old soldiers back for everyone, change `'new'` to `'old'` in `js/look.js`; that covers all eight foot troops.
+
+- **Bodies** (`js/men.js`, `men/`): five more bodies with their own gear, about 1.9 MB more.
+- **Moves**: the machine gunner fires lying down behind a bipod, the rocket trooper fires from the shoulder and reloads, the sniper kneels, the medic turns to the patient and kneels by the case, and the jungle fighter slashes with a knife, or fires from the hip after the machine gun upgrade.
+- **Muzzle flashes and portraits** (`js/render.js`): moved to match the new weapons.
+- **Known limit**: boots still slip about 1 cm a frame at a full run, the same as the first three.
