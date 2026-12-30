@@ -3,7 +3,7 @@
 All free to use, in a commercial game too, with no credit required. This list is kept as proof.
 
 - **Spoken lines** (Army, Greys, Vael, Reptilians, Nordics): made for this game with the Kokoro-82M voice model (Apache 2.0, https://huggingface.co/hexgrad/Kokoro-82M). No real person's voice was copied. The alien words are invented.
-- **Building tones**: made in code for this game, no recordings.
+- **Building sounds**: made in code for this game, no recordings.
 - **Creatures and engines**: recordings from Freesound, every one marked Creative Commons 0 (public domain) on its own page when it was downloaded on 2026-12-29, then cut, layered and re-pitched.
 - **Softer voices** (Gold Mole, Screech Bat, Lancebill, Chameleon): remade on 2026-12-30 from the same recordings, lowered and with the sharp top end taken off. The Gold Mole's grunts come from the recordings behind the Armadillo's voice.
 
