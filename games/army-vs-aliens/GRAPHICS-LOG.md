@@ -2,6 +2,13 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-30: units are easy to select
+
+The version before this is commit `a1666ae`. With walking troops, about a third of clicks and boxes picked the unit in tests; now all do.
+
+- **`js/ui.js`**: a click picks what was under the mouse when the button went down (`drag.hit`), anywhere from feet to head (`body()`), and your own units come before others. A hand that slips up to 9 pixels still clicks. A box also picks units that walked out of it while it was drawn (`track()`, `boxed()`).
+- **`js/render.js`**: units light up while a box is drawn over them.
+
 ## 2026-12-29: scanned ground and paint (Quixel Megascans)
 
 The version before this is commit `9e2f39e`.
