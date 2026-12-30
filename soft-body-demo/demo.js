@@ -6,7 +6,6 @@ const $ = id => document.getElementById(id), flat = $('flat'), deep = $('deep'),
 const base = new Map(), NAMES = { flag: 'Flag', cloth1: 'Striped cloth', cloth2: 'Yellow cloth', tree: 'Young tree', lamp: 'Lantern', canopy: 'Canopy', antenna: 'Antenna', field: 'Grass' };
 const set = () => view === 2 ? D.springs : T.soft, cur = () => set()[$('which').value];
 const say = t => { $('say').textContent = t; };
-for (const t of ['error', 'unhandledrejection']) addEventListener(t, e => say('Something broke: ' + (e.message || e.reason?.message || e.reason)));
 function remember(S) { for (const s of Object.values(S)) if (!base.has(s)) base.set(s, { hz: s.hz, zeta: s.zeta, couple: s.couple, gain: 1, push: s.wind.push.slice(), flutter: s.wind.flutter.slice() }); }
 function list() { remember(set()); const o = $('which').value; $('which').replaceChildren(...Object.keys(set()).map(k => new Option(NAMES[k], k))); if (set()[o]) $('which').value = o; show(); }
 function show() { const s = cur(), b = base.get(s); for (const [i, o, v] of [['hz', 'oHz', s.hz], ['zeta', 'oZe', s.zeta], ['couple', 'oCo', s.couple], ['wind', 'oWi', b.gain]]) { $(i).value = v; $(o).textContent = (+v).toFixed(i === 'zeta' ? 2 : 1); } }
