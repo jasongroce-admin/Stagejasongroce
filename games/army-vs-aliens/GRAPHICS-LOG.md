@@ -191,3 +191,8 @@ The version before this is commit `f9a67d8` on stage and `de6d1c39` on live. To 
 - **Moves**: the machine gunner fires lying down behind a bipod, the rocket trooper fires from the shoulder and reloads, the sniper kneels, the medic turns to the patient and kneels by the case, and the jungle fighter slashes with a knife, or fires from the hip after the machine gun upgrade.
 - **Muzzle flashes and portraits** (`js/render.js`): moved to match the new weapons.
 - **Known limit**: boots still slip about 1 cm a frame at a full run, the same as the first three.
+
+## 2026-12-31: the player can turn the view
+
+- **Controls** (`js/ui.js`, `#turn` in `play.html`): hold `[` or `]`, the two arrows above the small map, Shift with the mouse wheel, or Shift with a middle-button drag. `\` or the compass button goes back to the usual view.
+- **Camera** (`turn`, `across` and `aim` in `js/render.js`): `cam.rot` is the angle asked for and `sr` the eased angle on screen. Scrolling, the arrows over hidden troops, shadows and what gets drawn all follow it.

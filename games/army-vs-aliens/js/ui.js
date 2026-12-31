@@ -31,9 +31,11 @@ export class UI {
     const cv = rend.cv; const P = this.P = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
     cv.addEventListener('contextmenu', e => e.preventDefault(), { signal: off.signal });
     cv.addEventListener('mousedown', e => this.down(e), { signal: off.signal }); addEventListener('mouseup', e => this.up(e)); addEventListener('mousemove', e => this.move(e));
-    cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom(e.deltaY < 0 ? 1 : -1, P(e)); }, { passive: false, signal: off.signal });
+    cv.addEventListener('wheel', e => { e.preventDefault(); if (e.shiftKey) { this.spin((e.deltaY || e.deltaX) < 0 ? 0.2 : -0.2); return; } this.zoom(e.deltaY < 0 ? 1 : -1, P(e)); }, { passive: false, signal: off.signal });
     document.addEventListener('mouseleave', () => this.mouse.in = false, { signal: off.signal }); document.addEventListener('mouseenter', () => this.mouse.in = true, { signal: off.signal });
-    this.kd = e => this.key(e, true); this.ku = e => this.key(e, false); addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); addEventListener('blur', () => this.keys = {});
+    this.kd = e => this.key(e, true); this.ku = e => this.key(e, false); addEventListener('keydown', this.kd); addEventListener('keyup', this.ku); addEventListener('blur', () => { this.keys = {}; this.turning = 0; });
+    // turn the view: hold a button by the small map, or [ and ]
+    $('turn').onmousedown = e => { const b = e.target.closest('button'); if (!b || e.button) return; e.preventDefault(); this.startTurn(+b.dataset.turn); }; addEventListener('mouseup', () => this.turning = 0);
     $('cmds').onclick = e => { const b = e.target.closest('button[data-c]'); if (b && !b.classList.contains('off')) this.cmd(b.dataset.c); else if (b) this.toast(b.dataset.why || 'Not ready'); };
     $('cmds').onmouseover = e => { const b = e.target.closest('button[data-c]'); this.tip(b); }; $('cmds').onmouseout = () => this.tip(null);
     $('cards').onclick = e => { const c = e.target.closest('[data-id]'); if (!c) return; const u = this.g.get(+c.dataset.id); if (!u) return; if (e.shiftKey) this.g.sel = this.g.sel.filter(s => s !== u); else if (e.ctrlKey) this.g.sel = this.g.sel.filter(s => s.type === u.type); else { this.g.sel = [u]; this.greet(); } this.dirty = 1; };
@@ -82,7 +84,7 @@ export class UI {
     const at = (u, x, y) => { const [a, b] = this.body(u, x, y); return Math.max(a.x, b.x) >= x0 && Math.min(a.x, b.x) <= x1 && Math.max(a.y, b.y) >= y0 && Math.min(a.y, b.y) <= y1 && a.z < 1; };
     const us = this.g.units('p').filter(u => !u.inside0 && (at(u, u.x, u.y) || d.trail.get(u)?.some(p => at(u, p.x, p.y)))); return us.some(u => !u.d.worker) ? us.filter(u => !u.d.worker) : us; }
   down(e) { const p = this.P(e); this.snd.resume(); const g = this.g;
-    if (e.button === 1) { this.pan = { x: e.clientX, y: e.clientY, cx: this.r.cam.x, cy: this.r.cam.y }; e.preventDefault(); return; }
+    if (e.button === 1) { this.pan = { x: e.clientX, y: e.clientY, cx: this.r.cam.x, cy: this.r.cam.y, turn: e.shiftKey }; e.preventDefault(); return; }
     if (this.place) { if (e.button === 2) { this.place = null; return; } if (e.button === 0) { this.tryPlace(p, e.shiftKey); return; } }
     if (this.mode && e.button === 0) { const w = this.r.toWorld(p.x, p.y), t = this.pick(p.x, p.y);
       if (this.mode === 'amove') { if (t && t.side === 'e') g.order(this.mine(), 'attack', null, t); else g.order(this.mine(), 'amove', w, null, e.shiftKey); this.voice('attack'); }
@@ -124,12 +126,17 @@ export class UI {
       this.greet(); this.dirty = 1; this.menu = 'main'; return; }
     if (us.length) { g.sel = d.shift ? [...new Set([...g.sel.filter(s => s.cls === 'unit'), ...us])] : us; this.greet(); } else if (!d.shift) g.sel = []; this.dirty = 1; this.menu = 'main'; }
   move(e) { const p = this.P(e); this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.in = true; this.mouse.cx = e.clientX; this.mouse.cy = e.clientY;
-    if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.21; this.r.cam.x = this.pan.cx - (e.clientX - this.pan.x) * k; this.r.cam.y = this.pan.cy - (e.clientY - this.pan.y) * k * 1.25; this.r.clampCam(); }
+    if (this.pan?.turn) { this.spin((this.pan.x - e.clientX) * 0.006); this.pan.x = e.clientX; }
+    else if (this.pan) { const k = this.r.cam.dist / this.r.H * 0.21, [x, y] = this.r.across((e.clientX - this.pan.x) * k, (e.clientY - this.pan.y) * k * 1.25); this.r.cam.x = this.pan.cx - x; this.r.cam.y = this.pan.cy - y; this.r.clampCam(); }
     if (this.drag && e.isTrusted && !(e.buttons & 1)) this.up({ button: 0 }); // the button was let go outside the window
     if (this.drag) { this.drag.x1 = p.x; this.drag.y1 = p.y; }
     const t = this.pick(p.x, p.y, !this.mine().length); this.r.hover = t; const cv = this.r.cv; let cur = 'default';
     if (this.place) cur = 'crosshair'; else if (this.mode) cur = 'crosshair'; else if (t && t.side === 'e' && this.mine().length) cur = 'crosshair'; else if (t && t.cls === 'node' && this.mine().some(u => u.d.worker)) cur = 'pointer'; cv.style.cursor = cur; }
   // ---------- camera ----------
+  /** Turn the view by an angle. Plus turns the ground clockwise on the screen. */
+  spin(a) { this.r.turn(a); this.turned = 1; }
+  /** Start turning one way, or go back to the usual view with 0. Even a short tap turns it a little. */
+  startTurn(d) { this.turning = d; if (d) this.spin(d * 0.2); else this.r.northUp(); }
   update(dt) { const r = this.r, sp = dt * (4 + r.cam.dist * 0.27); let mx = 0, my = 0;
     if (this.keys.ArrowLeft) mx -= 1; if (this.keys.ArrowRight) mx += 1; if (this.keys.ArrowUp) my -= 1; if (this.keys.ArrowDown) my += 1;
     // edge scrolling like the classics: push the mouse against any edge or corner. It also works while a selection box is being drawn
@@ -137,12 +144,13 @@ export class UI {
     if (this.opts.held?.()) { const s = this.opts.edges(); if ((s.x || s.y) && !this.pan && (!this.drag || box)) { edge = true; this.push = Math.min(1, (this.push || 0.45) + dt * 2.5); mx += s.x * this.push; my += s.y * this.push; } else this.push = 0; }
     else if (this.mouse.in && !this.still && !this.drag && !this.pan && document.hasFocus()) { const W = innerWidth, H = innerHeight, x = this.mouse.cx ?? -1, y = this.mouse.cy ?? -1, B = 26;
       const k = v => Math.min(1, (B - v) / B) * 0.7 + 0.3; if (x >= 0 && x < B) mx -= k(x); if (x > W - B) mx += k(W - x); if (y >= 0 && y < B) my -= k(y); if (y > H - B) my += k(H - y); }
-    if (box && (edge || this.drag.far)) { const d = this.drag; if (!d.far) d.far = r.toWorld(d.x, d.y); const p = r.toScreen(d.far.x, d.far.y); d.x = p.x; d.y = p.y; } // the first corner stays on the ground it was drawn from
+    if (this.turning) this.spin(this.turning * dt * 1.7); const swing = Math.abs((r.cam.rot || 0) - (r.sr || 0)) > 0.001; $('north').style.transform = `rotate(${r.sr || 0}rad)`;
+    if (box && (edge || swing || this.drag.far)) { const d = this.drag; if (!d.far) d.far = r.toWorld(d.x, d.y); const p = r.toScreen(d.far.x, d.far.y); d.x = p.x; d.y = p.y; } // the first corner stays on the ground it was drawn from
     if (this.drag) { this.track(this.drag); this.r.boxed = Math.hypot(this.drag.x1 - this.drag.x, this.drag.y1 - this.drag.y) >= 9 ? this.boxed(this.drag) : null; } // the units a box would pick light up while it is drawn
-    if (mx || my) { r.cam.x += mx * sp; r.cam.y += my * sp; r.clampCam(); }
+    if (mx || my) { const [x, y] = r.across(mx, my); r.cam.x += x * sp; r.cam.y += y * sp; r.clampCam(); }
     this.alertT -= dt; this.panelT -= dt; if (this.panelT <= 0 || this.dirty) { this.panel(); this.panelT = 0.25; this.dirty = 0; }
     this.mmT -= dt; if (this.mmT <= 0) { this.mmT = 0.2; r.minimap($('mini')); } this.top(); this.hints(dt); this.toastTick(dt); }
-  key(e, down) { if (e.target?.tagName === 'INPUT') return; const k = e.key; this.keys[k] = down; if (!down) return; const g = this.g; if (g.surv?.picking && k >= '1' && k <= '4') { this.pickBonus(+k - 1); return; }
+  key(e, down) { if (e.target?.tagName === 'INPUT') return; const k = e.key; this.keys[k] = down; const way = { BracketLeft: -1, BracketRight: 1, Backslash: 0 }[e.code]; if (way !== undefined && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!down) { if (this.turning === way) this.turning = 0; } else if (!e.repeat) this.startTurn(way); return; } if (!down) return; const g = this.g; if (g.surv?.picking && k >= '1' && k <= '4') { this.pickBonus(+k - 1); return; }
     if (k === 'Escape') { if (this.place || this.mode) { this.place = null; this.mode = null; } else if (this.menu !== 'main') { this.menu = 'main'; this.dirty = 1; } else this.opts.pause(); return; }
     if (k === 'F10' || k === 'Pause') { e.preventDefault(); this.opts.pause(); return; }
     if (/^[0-9]$/.test(k)) { if (e.ctrlKey || e.metaKey) { e.preventDefault(); g.groups[k] = g.sel.filter(s => s.side === 'p'); this.toast(`Group ${k} saved`); } else { const grp = (g.groups[k] || []).filter(u => g.alive(u)); if (grp.length) { const now = performance.now(); if (this.lastG === k && now - this.lastGT < 400) this.r.center(cx(grp[0]), cy(grp[0])); this.lastG = k; this.lastGT = now; g.sel = grp; this.greet(); this.dirty = 1; } } return; }
@@ -242,7 +250,9 @@ export class UI {
       { t: `Select your ${W}, press Build and place a ${B(F.hall)}. Nothing else can go up before it.`, done: () => has(F.hall), at: zone },
     ] : [];
     if (g.surv) S.push({ t: 'The top line shows when the next wave comes and from where. The red circles on the small map mark the spots. Build towers and put your troops on that side.', done: () => g.surv.wave > 0, at: () => g.surv.from[0] });
+    const lost = () => this.lostT ||= g.units('p').some(u => !u.air && !u.inside0 && this.r.behind(u)) ? g.time : 0;
     return [...S,
+      { t: 'Troops hidden behind trees? Turn the view: hold [ or ], or the arrows above the small map. The middle button turns it back.', done: () => this.turned || this.lostT && this.lostT + 40 < g.time, show: () => g.time > 5 && lost() },
       { t: `Drag a box around your ${W}, then right-click a tree to gather ${F.res.b.toLowerCase()}. ${F.res.b} pays for buildings.`, done: () => this.gathered.b > 0, at: at('tree') },
       { t: `Build a ${B(A ? 'farm' : 'vats')}: select ${W}, press Build, then ${B(A ? 'farm' : 'vats')}. ${F.res.a} feeds every new unit.`, done: () => has(A ? 'farm' : 'vats') },
       { t: `Right-click the ${B(A ? 'farm' : 'vats')} with a worker. It carries ${F.res.a.toLowerCase()} back to your ${B(F.hall)}.`, done: () => this.gathered.a > 0, at: atB(A ? 'farm' : 'vats') },

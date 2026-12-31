@@ -20,7 +20,7 @@
   <div id="steps"></div><div id="stage"></div>
   <div id="toasts"></div>
   <div id="panel">
-    <div id="mapbox"><canvas id="mini" width="380" height="380"></canvas></div>
+    <div id="mapbox"><div id="turn"><button data-turn="-1" tabindex="-1" title="Turn the view left ( [ )" aria-label="Turn the view left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13a7 7 0 1 0 3-6M9 2 7 7l5 2"/></svg></button><button data-turn="0" tabindex="-1" title="Back to the usual view ( \ )" aria-label="Back to the usual view"><svg id="north" viewBox="0 0 24 24" aria-hidden="true"><path class="n" d="M12 3l4 9H8z"/><path d="M12 21l-4-9h8z"/></svg></button><button data-turn="1" tabindex="-1" title="Turn the view right ( ] )" aria-label="Turn the view right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13a7 7 0 1 1-3-6M15 2l2 5-5 2"/></svg></button></div><canvas id="mini" width="380" height="380"></canvas></div>
     <div id="sel"><div id="selInfo"></div><div id="queue"></div><div id="cards"></div></div>
     <div id="cmds"></div>
   </div>
@@ -29,7 +29,7 @@
   <div id="film"><p id="filmPlace"></p><p id="filmText"></p><button id="filmSkip">Skip</button></div>
   <div id="pause"><div class="paper"><h2>Paused</h2><button id="resume" class="big">Resume</button><button id="sndBtn">Sound: on</button><div class="diff" id="voxRow"><label for="vox">Unit voices:</label><input type="range" id="vox" min="0" max="100" step="5"><span id="voxText"></span></div><button id="holdBtn"></button><div class="diff" id="paceRow">Mouse speed: <button id="paceDown" aria-label="Slower mouse">−</button><span id="pace">100%</span><button id="paceUp" aria-label="Faster mouse">+</button></div><div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div><div class="diff">Soldiers: <button data-men="new">New</button><button data-men="old">Old</button></div>
   <div class="diff">Moving cloth and leaves: <button data-sway="on">On</button><button data-sway="off">Off</button></div><p id="perf"></p><button id="quit">Leave battle</button>
-    <p class="keys">Drag to select · Right-click to order · A attack-move · S stop · H hold · B build · F/G/Z/C/N formations · Ctrl+number saves a group · Space jumps to the last alert · . finds idle workers · Mouse wheel zooms · Push the mouse against any edge or corner to scroll · Esc pauses</p></div></div>
+    <p class="keys">Drag to select · Right-click to order · A attack-move · S stop · H hold · B build · F/G/Z/C/N formations · Ctrl+number saves a group · Space jumps to the last alert · . finds idle workers · Mouse wheel zooms · [ and ] turn the view, or Shift with the mouse wheel · \ turns it back · Push the mouse against any edge or corner to scroll · Esc pauses</p></div></div>
 </section>
 <script type="module" src="js/play.js"></script>
 </body>
