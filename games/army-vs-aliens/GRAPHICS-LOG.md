@@ -216,3 +216,8 @@ The version before this is commit `6b12ea9` on stage and `df003a4` on live.
 - **Removed**: the code that drew the old creatures and buildings (`mutants`, `visitors`, `arks`, `buildings`, `carriers`, `airwar`, `sites`, `strangler`, `gold`, `hide`, `shapes`, `army`). The drawn soldiers (Soldiers: Old) are still there.
 - **Pictures**: title, cover and side pictures are WebP.
 - **Measured**: with two of every unit on the field, model memory went from 81 MB to 38 MB and draw calls from 351 to 248.
+
+## 2026-12-31: High changes to Low on a slow computer
+
+- **Switch** (`ease` in `js/render.js`): High that stays under 20 pictures a second for a few seconds changes to Low. It happens once; a player who picks High again keeps it (`ava.eased`).
+- **Note** (`#note` in `play.html` and `style.css`, `r.eased` in `js/play.js`): a small message in the top right corner for 7 seconds.

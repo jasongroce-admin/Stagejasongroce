@@ -25,6 +25,7 @@ async function start(film = true) { const L = st.L; show('loading'); const bar =
   const hall = g.bldgs('p').find(b => b.d.hall); const at = hall ? { x: hall.x + hall.d.size / 2, y: hall.y + hall.d.size / 2 + 2 } : g.quest?.from || g.map.pBase; r.center(at.x, at.y);
   const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.kept });
   ui.snd.resume(); ui.warmUp(); // the voices load while the battle opens
+  r.eased = () => { gfxButtons(); const n = $('note'); n.textContent = 'High graphics is slow on this computer, so the game switched to Low. You can change it in the Menu.'; n.classList.remove('on'); let k = 4; const wait = () => k-- ? requestAnimationFrame(wait) : n.classList.add('on'); wait(); }; // the change itself holds the picture up for a moment, so the note comes after it
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
   onresize = () => r.resize(innerWidth, innerHeight); if (film && L.story.length) opening(L); requestAnimationFrame(loop); }
 // The opening cut scene: one story line per shot, over the real battlefield. Any key, click or the button skips it.
@@ -65,7 +66,7 @@ vox.onpointerup = () => vox.blur(); vox.onkeydown = e => { if (e.key === 'Escape
 $('speed').onclick = () => { if (!battle) return; battle.speed = battle.speed === 1 ? 2 : 1; $('speed').textContent = battle.speed + 'x'; };
 $('fullBtn').onclick = e => { localStorage.setItem('ava.full', document.fullscreenElement ? '0' : '1'); mouse.fullscreen(e); };
 const paceText = () => { $('pace').textContent = `${Math.round(mouse.speed() * 100)}%`; }; paceText(); for (const [id, d] of [['paceDown', -0.25], ['paceUp', 0.25]]) $(id).onclick = () => { mouse.setSpeed(mouse.speed() + d); paceText(); };
-choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v)); choices('men', look(), v => battle?.r.setMen(v)); choices('sway', sway(), v => battle?.r.setSway(v));
+const gfxButtons = () => choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v)); gfxButtons(); choices('men', look(), v => battle?.r.setMen(v)); choices('sway', sway(), v => battle?.r.setSway(v));
 // browsers keep the last page in memory for the Back button. Let go of the graphics memory anyway, and begin again if the player does come back.
 addEventListener('pagehide', () => { const gl = $('view').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 

@@ -72,3 +72,4 @@ button.big{font-size:18px;font-weight:600;padding:11px 34px;background:#1f5fa8;b
 
 /* turning the view */
 #mapbox{position:relative}#turn{position:absolute;left:-1px;right:-1px;bottom:calc(100% + 5px);display:flex;gap:4px}#turn button{flex:1;margin:0;padding:3px 0;line-height:0;background:var(--pane)}#turn button:hover,#turn button.hov{background:#334552}#turn svg{width:22px;height:22px;fill:none;stroke:#c9d8e3;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#north path{fill:#c9d8e3;stroke:none}#north .n{fill:#ff6a4a}
+#note{position:absolute;right:10px;top:62px;z-index:12;width:290px;padding:10px 14px;background:#0d1217;border:1px solid var(--line);border-radius:6px;font-size:14px;opacity:0;visibility:hidden;pointer-events:none}#note.on{animation:note 7s both}@keyframes note{0%{opacity:0;visibility:visible}4%,92%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden}}
