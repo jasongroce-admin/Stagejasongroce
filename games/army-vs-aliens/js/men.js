@@ -27,7 +27,8 @@ async function read(k) {
   const tB = new THREE.DataTexture(tx, B * 2, F, THREE.RGBAFormat, THREE.FloatType); tB.needsUpdate = true; const attr = (a, m, norm) => new THREE.BufferAttribute(a, m, norm);
   // aK: what it is made of, open air (dark in the folds), worn edge, in the hands (those lie around the middle of their own bone, not on the body)
   const held = h.rest.map(j => !j[0] && !j[1] && !j[2]);
-  const at4 = { position: attr(mk(Float32Array, 3, (v, c) => P[v * 3 + c] / 1500), 3), normal: attr(new Int8Array(E.nor), 4, true), aT: attr(mk(Uint16Array, 2, (v, c) => uv[c * n + v] * 16 + 8), 2, true), aB: attr(mk(Uint8Array, 4, (v, c) => J[c * n + v]), 4), aS: attr(mk(Uint8Array, 4, (v, c) => Wt[c * n + v] * 12.75), 4, true), aK: attr(mk(Uint8Array, 4, (v, c, i) => [C[n * 3 + v] > 200 ? 0 : C[n * 3 + v], ao[v] * 17, E.worn[i] * 255, held[J[v]] ? 255 : 0][c]), 4) };
+  // The shares of a corner's bones must add up to exactly 255, or the skin is pulled out of shape
+  const at4 = { position: attr(mk(Float32Array, 3, (v, c) => P[v * 3 + c] / 1500), 3), normal: attr(new Int8Array(E.nor), 4, true), aT: attr(mk(Uint16Array, 2, (v, c) => uv[c * n + v] * 16 + 8), 2, true), aB: attr(mk(Uint8Array, 4, (v, c) => J[c * n + v]), 4), aS: attr(mk(Uint8Array, 4, (v, c) => c ? Math.round(Wt[c * n + v] * 12.75) : 255 - Math.round(Wt[n + v] * 12.75) - Math.round(Wt[n * 2 + v] * 12.75) - Math.round(Wt[n * 3 + v] * 12.75)), 4, true), aK: attr(mk(Uint8Array, 4, (v, c, i) => [C[n * 3 + v] > 200 ? 0 : C[n * 3 + v], ao[v] * 17, E.worn[i] * 255, held[J[v]] ? 255 : 0][c]), 4) };
   GOT[k] = { key: k, h, n: N, at: at4, col: mk(Uint8Array, 4, (v, c) => c < 3 ? Math.min(255, C[c * n + v] * 2 + 1) : C[n * 3 + v]), ix: [E.ix, ...lists].map(a => attr(a, 1)), face, vat: { tB: { value: tB }, uJ: { value: h.rest.map(j => new THREE.Vector3(...j)) } } };
 }
 /** Fetches the soldiers. Without them (an old browser, a lost connection) the drawn soldiers simply stay. */
