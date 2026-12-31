@@ -1,7 +1,7 @@
 # Soldiers
 
-`rifle.men`, `engineer.men`, `officer.men`, `gunner.men`, `rocket.men`, `sniper.men`, `medic.men` and `hunter.men` each hold one body (four levels of detail) and its moves (30 poses a second), gzipped.
-The `.webp` files are the faces and the cloth folds. `js/men.js` reads and draws them.
+`squad.vhc` holds all eight bodies (four levels of detail) and their moves, gzipped. The weapons and gear were rebuilt in Blender with worn edges. Only the key poses are stored; `js/men.js` works out the ones between them, 30 a second.
+The `.webp` files are the faces (with dirt, stubble and tired eyes painted on) and the cloth folds. `js/men.js` reads and draws them.
 
 - **Body and face**: MakeHuman, CC0.
 - **Running and carrying**: the data used was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.

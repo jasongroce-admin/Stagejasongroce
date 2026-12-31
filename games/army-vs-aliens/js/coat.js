@@ -1,0 +1,23 @@
+// One material for everything the packed vehicles and buildings are painted with. What each corner is made of is a row in a small table.
+import * as THREE from 'three';
+import { paint } from '../tbg/vehicles.js';
+// aM: row in the table, open air (0 in a deep corner), worn edge, how much higher the part sits than its own zero
+const VERT = 'attribute vec4 aM;varying vec3 vM;\n', FRAG = 'varying vec3 vM;uniform highp sampler2D uKind;vec4 kA,kB,kC,kD;\n';
+/** rows: [colour, second colour, roughness, metal, how it is drawn (0 paint, 1 plain, 2 light, 3 glass), how patchy or bright, colour of the dirt, own light, how old]. */
+export function coat(rows) { const base = paint(0x808080, 0x606060, .5, 0x5a4a35, .7), m = base.clone(), n = rows.length, d = new Float32Array(n * 16), C = new THREE.Color();
+  rows.forEach(([a, b, rough, metal, how, patch, dirt = 0x5a4a35, own, old = 0], i) => { const put = (y, r, g, b, w) => d.set([r, g, b, w], (y * n + i) * 4), rgb = (y, h, w) => { C.set(h); put(y, C.r, C.g, C.b, w); }; rgb(0, a, rough); rgb(1, b, patch); rgb(2, dirt, how + old * .5); put(3, ...(own || [0, 0, 0]), metal); });
+  const T = new THREE.DataTexture(d, n, 4, THREE.RGBAFormat, THREE.FloatType); T.needsUpdate = true;
+  m.onBeforeCompile = (s, r) => { base.onBeforeCompile(s, r); s.uniforms.uKind = { value: T };
+    s.vertexShader = VERT + s.vertexShader.replace('attribute vec3 aE;attribute float aL;', '').replace('vE=aE;', 'vE=vec3(1.+(1.-aM.z/255.)*9.);vM=vec3(aM.x,aM.y/255.,aM.z/255.);').replace('position.y+aL', 'position.y+aM.w*.05');
+    let f = s.fragmentShader.replace('uniform vec3 uC2,uDi;', '').replace(/\buDi\b/g, 'kC.rgb');
+    f = f.replace('vec3 q=vO,an=abs(vOn);', 'int kI=int(vM.x+.5);kA=texelFetch(uKind,ivec2(kI,0),0);kB=texelFetch(uKind,ivec2(kI,1),0);kC=texelFetch(uKind,ivec2(kI,2),0);kD=texelFetch(uKind,ivec2(kI,3),0);float kH=floor(kC.a+.01),old=fract(kC.a+.01)*2.;vec3 q=vO,an=abs(vOn);').replace('mix(diffuseColor.rgb,uC2,', 'mix(kA.rgb,kB.rgb,').replace('(1.-uCa)', '(1.-kB.a)').replace('smoothstep(.66,.84,roughness)', 'smoothstep(.66,.84,kA.a)').replace('pR=mix(roughness,', 'pR=mix(kA.a,')
+      .replace('diffuseColor.rgb=col;pB=', `if(kH>.5){float dd=clamp(dk*.55+du*.35,0.,.8);col=mix(kA.rgb,kB.rgb,kH>2.5?.08:smoothstep(.45,.8,b.r*.6+c.g*.4)*.6)*(.82+.36*c.a);if(kH<1.5)col=mix(col,kC.rgb*.7,dd*(kA.a>.94?.45:1.));pR=clamp(kA.a+(b.g-.5)*.2+dd*.25,.04,1.);pM=kD.a*(1.-dd);if(kH>1.5)pR=kA.a;}
+      // years of weather: soot and moss in the corners, streaks below, cracks and bald patches
+      if(old>.05&&kH<1.5){float cr=smoothstep(.75,.25,vM.y);float ck=smoothstep(.965,.995,1.-abs(a.g*2.-1.))*smoothstep(.5,.6,b.g)*smoothstep(.55,.8,kA.a);col=mix(col,col*.28,ck*.8);col=mix(col,mix(kC.rgb*.45,vec3(.05,.055,.03),smoothstep(.4,.7,a.b)),clamp(cr*.75+smoothstep(.7,.0,vH+(b.g-.5)*1.1)*(.45-.35*max(0.,vUp)),0.,.82)*old);float bald=smoothstep(.66,.74,b.a*.5+c.r*.3+a.r*.25);col=mix(col,col*.55+vec3(.07,.062,.05),bald*.55*old);float ms=smoothstep(.62,.75,a.g*.7+b.r*.35)*smoothstep(.35,.9,vUp)*smoothstep(.6,.9,kA.a);col=mix(col,vec3(.075,.09,.035)*(.6+.8*c.g),ms*.55*old);pR=clamp(pR+cr*.2+bald*.15,.04,1.);}
+      diffuseColor.rgb=col;pB=kH>.5?0.:`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance+=kD.rgb;if(kH>2.5){float fr=1.-max(0.,dot(normalize(vViewPosition),normal));totalEmissiveRadiance+=kB.rgb*(.05+.5*fr*fr*fr);}else if(kH>1.5)totalEmissiveRadiance+=kA.rgb*kB.a;\n#include <emissivemap_fragment>')
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=vM.y;reflectedLight.indirectSpecular*=vM.y;reflectedLight.directDiffuse*=.55+.45*vM.y;reflectedLight.directSpecular*=vM.y;');
+    s.fragmentShader = f.replace('varying float vUp,vH;', 'varying float vUp,vH;').replace('uniform sampler2D uN;', FRAG + 'uniform sampler2D uN;'); };
+  m.customProgramCacheKey = () => 'coat'; return m; }
+/** One plain shape for the shadow of each section. L: parts with a node and their levels of detail. */
+export const shadows = (L, n) => Array.from({ length: n }, (_, k) => { const P = [], ix = []; for (const p of L) if (p.node === k && !p.airy) { const q = p.lod[3] || p.lod[2], a = q.attributes.position.array, o = P.length / 3; for (const v of a) P.push(v); for (const i of q.index.array) ix.push(i + o); } if (!ix.length) return null; const to = new Map(), Q = [], jx = ix.map(i => { let j = to.get(i); if (j === undefined) { j = to.size; to.set(i, j); Q.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); } return j; }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)); g.setIndex(jx); return g; });

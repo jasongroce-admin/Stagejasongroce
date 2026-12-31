@@ -8,13 +8,16 @@ import * as B from '../tbg/structures.js';
 import { WEATHER } from '../tbg/vehicles.js';
 import { T } from './map.js';
 import { cx, cy, hidden } from './game.js';
-import { SIDES, UNITS, BUILDINGS, TEAM, PORTAL } from './data.js';
+import {UNITS,BUILDINGS,PORTAL} from './data.js';
 import { engine, photo, forget } from './engine.js';
 import { Pool, levels, rigid } from './batch.js';
 import { recruit, step, KIND } from './men.js';
+import { garage } from './motor.js';
+import { herd } from './skin.js';
+import { quarry } from './house.js';
 import { look, sway } from './look.js';
 import { setSway, puff } from '../tbg/sway.js';
-import { model, figure, isMan, ALIEN, MAN, variant, remodel, retire } from './models.js';
+import {model,figure,isMan,ALIEN,variant,remodel,retire} from './models.js';
 import { deck } from './base.js';
 import { lookOf } from './looks.js';
 
@@ -38,7 +41,7 @@ export class Renderer {
   ground(x, z) { for (const d of this.decks) if (x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1) return d.y; return this.E.ter.at(x, z); }
 
   // ---------- building the field ----------
-  async build(prog = () => {}) { const { E, M, g } = this, { ter, world, flora, water, weather, sky, fx, scene } = E, n = M.n, S = n * TS, ox = this.ox0 = 50 - S / 2, oz = this.oz0 = -S / 2, look = lookOf(g.L.place), rest = () => new Promise(r => setTimeout(r)); await recruit();
+  async build(prog = () => {}) { const { E, M, g } = this, { ter, world, flora, water, weather, sky, fx, scene } = E, n = M.n, S = n * TS, ox = this.ox0 = 50 - S / 2, oz = this.oz0 = -S / 2, look = lookOf(g.L.place), rest = () => new Promise(r => setTimeout(r)); await Promise.all([recruit(), garage(), herd(), quarry()]);
     const seed = (g.cfg.seed % 90) + 7, R = M.river, r = seeded(seed), tile = (x, y) => M.in(x, y) ? M.t[y * n + x] : -1;
     // distance to the river bank in tiles, carried on past the edges of the map
     const bank = (x, z) => { if (!R) return 99; const tx = (x - ox) / TS, ty = (z - oz) / TS, s = R.vert ? ty : tx, o = R.vert ? tx : ty, i = clamp(s - 0.5, 0, n - 1.001), k = i | 0, f = i - k, out = s < 0 ? s : s > n ? s - n : 0; const c = lerp(R.path[k], R.path[k + 1], f) + Math.sin(out * 0.11) * out * 0.25, w = lerp(R.wid[k], R.wid[k + 1], f); return Math.abs(o - c) - w; }; this.bank = bank;

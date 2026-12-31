@@ -2,6 +2,16 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2026-12-31: remodelled vehicles
+
+The version before this is commit `df003a4`.
+
+- **`vehicles/army.vhc`** (new, 117 KB): all ten vehicles, modelled in Blender. Sizes and moving parts match the old ones. `vehicles/README.md` explains the file.
+- **`js/motor.js`**, **`js/shell.js`** (new): load the file and build each vehicle with one material and three levels of detail that share their corners.
+- **`js/batch.js`**: models may share corners between levels of detail and bring their own shadow shape.
+- **`js/models.js`**, **`js/render.js`**: use the new vehicles. The old drawing code is gone from `js/army.js`, `js/base.js`, `js/carriers.js` and `js/airwar.js`.
+- Graphics memory for one full set went from 51.8 MB to 5.1 MB. The download grew by about 116 KB.
+
 ## Cloth and leaves on springs, 30 December 2026
 
 Flags, the camouflage net and the wind sock hang from linked springs. One gust travels through the trees and grass, and a blast shoves them away before they swing back. No extra orders to the graphics card: the shapes bend in place. Switch: "Moving cloth and leaves" on the first page and in the Pause menu. Always off on the lightest graphics level, and still for anyone whose device asks for less motion. Code: `tbg/softbody.js`, `tbg/sway.js`, `js/batch.js`, `js/buildings.js`.
@@ -196,3 +206,13 @@ The version before this is commit `f9a67d8` on stage and `de6d1c39` on live. To 
 
 - **Controls** (`js/ui.js`, `#turn` in `play.html`): hold `[` or `]`, the two arrows above the small map, Shift with the mouse wheel, or Shift with a middle-button drag. `\` or the compass button goes back to the usual view.
 - **Camera** (`turn`, `across` and `aim` in `js/render.js`): `cam.rot` is the angle asked for and `sr` the eased angle on screen. Scrolling, the arrows over hidden troops, shadows and what gets drawn all follow it.
+
+## 2026-12-31: everything remodelled in Blender, smaller files
+
+The version before this is commit `6b12ea9` on stage and `df003a4` on live.
+
+- **Vehicles** (`vehicles/army.vhc`, `js/motor.js`), **alien creatures** (`aliens/creatures.vhc`, `js/skin.js`), **buildings, sites, gold and oil** (`buildings/base.vhc`, `js/house.js`) and **soldiers** (`men/squad.vhc`, `js/men.js`): remodelled with worn edges, mud, rust and tired faces. Each folder has a README.
+- **Shared readers**: `js/crate.js` opens the files, `js/guess.js` unpacks corners and triangles, `js/shell.js` matches the levels of detail, `js/coat.js` is the paint.
+- **Removed**: the code that drew the old creatures and buildings (`mutants`, `visitors`, `arks`, `buildings`, `carriers`, `airwar`, `sites`, `strangler`, `gold`, `hide`, `shapes`, `army`). The drawn soldiers (Soldiers: Old) are still there.
+- **Pictures**: title, cover and side pictures are WebP.
+- **Measured**: with two of every unit on the field, model memory went from 81 MB to 38 MB and draw calls from 351 to 248.

@@ -1,11 +1,9 @@
 // Drawing whole armies cheaply. Every kind of unit and building becomes a few shapes that the graphics card repeats,
 // so fifty tanks cost the same number of draws as one.
 import * as THREE from 'three';
-import { softlit } from '../tbg/light.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { strip } from '../tbg/vehicles.js';
 import { kindOf, bake, weld, SHADE } from '../tbg/slim.js';
-import { HIDEMAT, SHADED } from './hide.js';
 import { SWAY, softU } from '../tbg/sway.js';
 
 const M4 = THREE.Matrix4, V3 = THREE.Vector3, V4 = THREE.Vector4, IBA = THREE.InstancedBufferAttribute;
@@ -90,21 +88,17 @@ export function posed(frames, mat, scale = 1) { const g0 = frames[0], P = g0.att
   const T = (d, type, fmt) => { const t = new THREE.DataTexture(d, 2048, H, THREE.RGBAFormat, type); if (fmt) t.internalFormat = fmt; t.needsUpdate = true; return t; };
   const vat = { tV: { value: T(hp, THREE.HalfFloatType) }, tVn: { value: T(hn, THREE.ByteType, 'RGBA8_SNORM') }, uVN: { value: N } };
   return { kind: 'posed', scale, rest: [new M4()], mode: 'vat', vat, parts: [{ node: 0, mat, g }], verts: N, frames: F }; }
-// fn(S, phase, attack) makes the creature in one pose: `walk` poses of a stride, then `hit` poses of an attack.
-// The same, one pose at a time, so that a new shape can be made during a battle without a pause.
-export function* creatureSteps(fn, S, scale = 1, walk = 12, hit = 5) { const fr = []; for (let i = 0; i < walk + hit; i++) { SHADED.on = !i; fr.push(fn(S, i < walk ? i / walk * Math.PI * 2 : 0, i < walk ? 0 : (i - walk + 1) / hit).children[0].geometry); SHADED.on = true; yield; } const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; yield; yield* levels(p); return p; }
-export function creature(fn, S, scale = 1, walk = 12, hit = 5) { const fr = [], F = (ph, at) => { SHADED.on = !fr.length; fr.push(fn(S, ph, at).children[0].geometry); }; for (let i = 0; i < walk; i++) F(i / walk * Math.PI * 2, 0); for (let i = 1; i <= hit; i++) F(0, i / hit); SHADED.on = true;
-  const p = posed(fr, HIDEMAT, scale); p.walk = walk; p.hit = hit; return p; }
-
+// Levels of detail that use the same corners: copied for one pool, so the graphics card keeps the corners once instead of three times.
+const together = gs => { const at = {}; for (const k in gs[0].attributes) at[k] = gs[0].attributes[k].clone(); return gs.map(g => { const q = new THREE.BufferGeometry(); for (const k in at) q.setAttribute(k, at[k]); q.setIndex(g.index.clone()); return q; }); };
 // ---------- the pool: every copy of one model on the field ----------
 const A = new M4(), B = new M4(), R = new M4();
 export class Pool {
   constructor(scene, model, cap = 16) { for (const _ of levels(model)); this.model = model; this.scene = scene; this.n = 0; this.cap = cap; this.meshes = []; const K = model.rest.length; this.mat = Array.from({ length: K }, () => new IBA(new Float32Array(cap * 16), 16)); this.aI = new IBA(new Float32Array(cap * 4), 4); this.aF = model.vat ? new IBA(new Float32Array(cap * 4), 4) : null;
     const add = (g, m, node, layer) => { const o = new THREE.InstancedMesh(g, m, 1); o.instanceMatrix = this.mat[node]; o.frustumCulled = false; o.node = node; o.matrixAutoUpdate = false; if (layer) { o.castShadow = true; o.layers.set(SHADE); } else o.receiveShadow = true; this.scene.add(o); this.meshes.push(o); return o; };
     const attr = g => { g.setAttribute('aI', this.aI); if (this.aF) g.setAttribute('aF', this.aF); return g; };
-    if (model.vat) { const p = model.parts[0], o = add(attr(p.g.clone()), tuned(p.mat, 'vat', model.vat, model.code), 0); o.lod = [o.geometry, attr(p.mid.clone()), attr(p.low.clone())];
-      const d = add(attr(p.shade.clone()), SHADOW, 0, 1); d.customDepthMaterial = depthMat(model.vat, model.code); }
-    else { const dark = Array.from({ length: K }, () => []); for (const p of model.parts) { const o = add(attr(p.g.clone()), tuned(p.mat, 'roll'), p.node); o.lod = [o.geometry, attr(p.far.clone()), attr(p.low.clone())]; if (!p.mat.isMeshBasicMaterial) dark[p.node].push(only(p.low)); }
+    if (model.vat) { const p = model.parts[0], [g, mid, low, shade] = p.shared ? together([p.g, p.mid, p.low, p.shade]) : [p.g.clone(), p.mid.clone(), p.low.clone(), p.shade.clone()], o = add(attr(g), tuned(p.mat, 'vat', model.vat, model.code), 0); o.lod = [g, attr(mid), attr(low)];
+      const d = add(attr(shade), SHADOW, 0, 1); d.customDepthMaterial = depthMat(model.vat, model.code); }
+    else { const dark = Array.from({ length: K }, () => []); for (const p of model.parts) { const [g, far, low] = p.shared ? together([p.g, p.far, p.low]) : [p.g.clone(), p.far.clone(), p.low.clone()], o = add(attr(g), tuned(p.mat, p.mode || 'roll'), p.node); o.lod = [o.geometry, attr(far), attr(low)]; if (!model.dark && !p.mat.isMeshBasicMaterial) dark[p.node].push(only(p.low)); }
       model.dark ||= dark.map(l => l.length ? thin(mergeGeometries(l), 0.45) : null); model.dark.forEach((g, k) => { if (g && g.attributes.position.count) add(g.clone(), SHADOW, k, 1); }); } }
   grow() { this.cap *= 2; const up = a => { const b = new IBA(new Float32Array(this.cap * a.itemSize), a.itemSize); b.array.set(a.array); return b; }; this.mat = this.mat.map(up); this.aI = up(this.aI); if (this.aF) this.aF = up(this.aF);
     for (const o of this.meshes) { o.instanceMatrix = this.mat[o.node]; for (const g of o.lod || [o.geometry]) if (g.attributes.aI) { g.setAttribute('aI', this.aI); if (this.aF) g.setAttribute('aF', this.aF); } } }
