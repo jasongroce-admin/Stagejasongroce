@@ -1,29 +1,23 @@
-# Skyward Vector
+# Skyward Vector (3D)
 
-An original six-sector vertical arcade shooter created for Jason Groce's GitHub Pages site. Its separate air weapon and forward-targeted ground bombs take inspiration from Xevious. All code, ship designs, maps, campaign, effects, UI, and synthesized sound are original to this game. This is not an official Xevious release or an exact recreation.
+Fly a space fighter low and fast down a channel whose sides are the land itself: forest gorge, river, red canyon, ice, sea cliffs, trench, lava rift and moon. Guns hit aircraft. Bombs hit the ground. Each sector ends at a fortress: bomb its shield pylons, then the open reactor.
 
-## Play
+The first version, a flat 2D shooter, is kept in `games/archive/skyward-vector-classic/` with its own saves.
 
-- Move with arrows / WASD. Hold **Z or Space** to fire at aircraft. Hold **X** to bomb ground structures.
-- Mouse: **click once inside the playfield to capture the mouse**. That capture click does not fire. Move the mouse to steer without holding a button; **left-click or hold left** to fire at aircraft. **Right-click or hold right** bombs the gold reticle. Release left to stop firing while continuing to steer. **Escape** releases the mouse and pauses. Click the playfield again after resuming to recapture. If browser mouse capture is unavailable, the ship follows the visible cursor inside the field after the initial click. Desktop starts with autofire off, including older saves. Both weapons have unlimited ammunition.
-- The amber crosshair sits ahead of your ship. Align it over a turret or the glowing fortress reactor, then bomb. Air fire cannot damage ground targets; bombs cannot damage aircraft.
-- A bomb marks the ground when released and lands after a short fall; its landing marker follows the scrolling terrain.
-- On touchscreens, drag in the playfield to steer and hold the FIRE / BOMB buttons. Air autofire is optional.
-- **P / Escape** pauses. Sound and fullscreen are controlled in the header.
-- Supply diamonds upgrade the air weapon, grant a shield, or add a ship. Scoring 20,000 points awards a bonus ship, then another every 20,000 points.
-- Bomb the fortress reactor at the end of each sector. Complete all six for victory.
-- Retry sector restores its starting score and equipment with at least three ships. Best score and unlocked sectors save in this browser when local storage is available.
+## Controls
+- Mouse, WASD or arrows steer and aim. Left click or Space fires, right click or X bombs.
+- Shift goes faster, C slower (or the mouse wheel). Q and E roll. V changes the view: chase behind, left, right, cockpit. P or Esc pauses.
+- Touch: left thumb steers, buttons on the right. Game controllers work.
 
-## Host on GitHub Pages
+## Files
+No build step. Serve over HTTP(S). `index.html`, `style.css`, `js/`, `lib/` (three.js r180), `maps/` (one height file, one surface picture and one layout file per sector), `art/`, `sounds/`.
 
-Copy this entire folder into `games/skyward-vector/` in the Pages repository. The entry point is `index.html`. All runtime scripts, icons, and artwork use relative URLs. No build, API keys, account, server code, or third-party assets are required. Use HTTP(S), because browser module security blocks opening the game through `file://`.
+- `js/game.js` rules with no drawing, `js/levels.js` the eight sectors, `js/terrain.js` the land (the only file that knows where heights come from), `js/sky.js` sky, cloud, water, weather, `js/trees.js`, `js/models.js` batches and paint, `js/world.js` puts a sector on screen, `js/camera.js` the four views, `js/cockpit.js`, `js/fx.js`, `js/post.js`, `js/hud.js`, `js/audio.js`, `js/main.js`.
+- Address options: `?sector=3`, `?q=light|balanced|high|ultra`, `?open` unlocks every sector, `?fly` starts at once.
 
-Local preview from the repository root: `python -m http.server 4186 --bind 127.0.0.1`, then open `http://127.0.0.1:4186/games/skyward-vector/`.
-
-Files: `index.html`, `style.css`, `ui.js`, `core.js`, `visuals.js`, `art.js`, `effects.js`, `favicon.svg`, and `assets/`. Gameplay uses locally loaded generated combat sprites and six terrain panels, composited with animated Canvas lighting, weapons, smoke, fire, shockwaves, debris, and shields. Assets load from this folder and require no external service while playing.
-
-The generated asset dimensions, exact prompts, and tool provenance are documented in [ARTWORK.md](ARTWORK.md).
-
-Designed and implemented October 18, 2026. Build 20261018-4 adds click-to-capture mouse steering with independent left-button fire and right-button bombing, retaining the upgraded artwork and explosions. Bomb blast visuals span over twice their earlier radius, with large ground and aircraft explosions and a multi-stage fortress detonation. Visual effect sizes do not enlarge weapon damage areas.
-
-Development verification: from this folder, run `node --test tests/*.test.mjs` with a recent Node.js. Seventeen deterministic tests cover combat, movement, sector completion, effect lifecycles, effect limits, precision damage, and pause. The full-campaign fixture uses protection to isolate progression; damage and lives are tested separately.
+## Made with
+- three.js r180, MIT (`lib/three-LICENSE.txt`).
+- Quixel Megascans from Epic's Fab, used under the Fab Standard License as shrunk, packed pictures inside `art/ground*.webp` and `art/hull*.webp`: Rock Cliff, Burnt Forest Floor, Grass And Rubble, Mud Caterpillar Tracks, Construction Rubble, Scratched Painted Metal, Rusty Metal Sheet. Do not lift them out for other use. Sand, snow and leaf floor were made for this game.
+- Models made for this game in Blender. Land shaped for this game with stream erosion.
+- Recorded sounds: Freesound, Creative Commons 0, listed in `sounds/SOURCES.md`. Jets, wind, echo and tones are made in code.
+- Flags, trees and the cockpit tag move with a small spring method after notes by Miraqle, https://miraqle.dev/body-toy/ .
