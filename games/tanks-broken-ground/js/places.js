@@ -63,7 +63,7 @@ Object.assign(B,{
   // A stretch of old fortress wall with merlons along the top.
   rampart(x,y,z,n=16,h=7,along='x'){const X=along==='x',s=new Structure(x,y,z,X?n:3,h+1,X?3:n,{tint:[.98,.7,.58],hpMul:2.6});s.box(0,s.nx-1,0,h-1,0,s.nz-1,L.BRICK);for(let i=0;i<n;i++)if(i%3<2)X?s.set(i,h,2,L.BRICK):s.set(0,h,i,L.BRICK);return s;},
   // An army tent of canvas on two poles.
-  tent(x,y,z,col=0x8f8358){const s=new Structure(x,y,z,6,3,4,{noRoom:true}),put=dec(s);for(let a=0;a<6;a+=5)for(let k=0;k<3;k++)s.set(a,k,1,L.WOOD,THIN);for(let a=1;a<5;a++)s.set(a,2,1,L.WOOD,THIN);for(const e of[-1,1]){put([2,2,1],[3,1.35,2+e*1.1],[6.3,3.3,.1],col,[-e*.72,0,0],1);}for(const X of[0,6])for(let i=0;i<4;i++)put([X?5:0,1,1],[X,.45+i*.62,2],[.07,.62,3.4-i*.92],0x7c7049);return s;},
+  tent(x,y,z,col=0x8f8358){const s=new Structure(x,y,z,6,3,4,{noRoom:true}),put=dec(s);const LOW={a:0,s:[.16,.5,.16],o:-.42};for(let a=0;a<6;a+=5)for(let k=0;k<3;k++)s.set(a,k,1,L.WOOD,k===2?LOW:{a:0,s:[.16,1.02,.16]});for(let a=1;a<5;a++)s.set(a,2,1,L.WOOD,LOW);for(const e of[-1,1]){put([2,2,1],[3,1.35,2+e*1.1],[6.3,3.3,.1],col,[-e*.72,0,0],1);}for(const X of[0,6])for(let i=0;i<4;i++)put([X?5:0,1,1],[X,.45+i*.62,2],[.07,.62,3.4-i*.92],0x7c7049);return s;},
   // A breastwork of loose desert stone.
   sangar(x,y,z,n=6){const s=new Structure(x,y,z,n,1,4,{hpMul:1.2,tint:[1,.92,.76]}),put=dec(s),r=seeded(Math.round(x*5+z));for(let a=0;a<n;a++)for(let b=0;b<4;b++)if(a===0||b===0||b===3){s.set(a,0,b,L.STONE,HID);for(let k=0;k<5;k++)put([a,0,b],[a+r(),.2+k*.17,b+r()],[.5+r()*.4,.36,.5+r()*.4],[0xb7a27a,0xa69068,0xc4b189][k%3],[r()*.5,r()*3,r()*.5],k>2);}return s;},
   // A well with a long sweep, as on Polish farms.
