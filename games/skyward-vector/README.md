@@ -21,3 +21,6 @@ No build step. Serve over HTTP(S). `index.html`, `style.css`, `js/`, `lib/` (thr
 - Models made for this game in Blender. Land shaped for this game with stream erosion.
 - Recorded sounds: Freesound, Creative Commons 0, listed in `sounds/SOURCES.md`. Jets, wind, echo and tones are made in code.
 - Flags, trees and the cockpit tag move with a small spring method after notes by Miraqle, https://miraqle.dev/body-toy/ .
+
+## The ship
+`art/hero-v2.glb` is the player's ship (about 13,300 triangles, one 2048 texture set), drawn by `js/hero.js`. The first ship is still in `art/models.bin`. It comes back in Settings, with `?ship=classic`, or by itself if the new file can't load.
