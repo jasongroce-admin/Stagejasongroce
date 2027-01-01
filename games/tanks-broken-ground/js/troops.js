@@ -14,7 +14,7 @@ function ease(o,P,k){const q=o.pose;if(!q||k>=1)return o.pose=P;const mix=(a,b)=
 const armOf=m=>m.arm??=((q=>q<.17?'lmg':q<.42?'smg':'rifle')((m.ph*3.7)%1));
 export class Troops extends Battle{
   reset(){super.reset();this.men=[];this.nades=[];this.fix=null;this.fixT=0;this.calling=false;this.callT=0;this.cmd=null;}
-  load(m){super.load(m);this.men=[];this.rigs??=new Rigs(this.scene);this.home=m.me.mark==='red'?'su':m.army||(m.me.kind==='churchill'?'uk':'us');this.away=m.them.mark===''?'jp':'de';}
+  load(m){super.load(m);this.men=[];this.rigs??=new Rigs(this.scene);this.home=m.me.army||(m.me.mark==='red'?'su':m.army)||(m.me.kind==='churchill'?'uk':'us');this.away=m.them.army||(m.them.mark===''?'jp':'de');}
   begin(m,endless){super.begin(m,endless);const p=this.player;this.cmd={up:1,act:'look',t:0,kick:0,cool:4,calm:9,a:0};for(const c of p.v.crew?.children||[])c.visible=false;
     this.squad(false,p.x-9,p.z+3,this.low?3:4);this.medics();}
   paradeMore(g){super.paradeMore?.(g);const r=this.rigs,p=this.player;r.begin();[this.home,this.away,'m-'+this.home,'t-'+(p.v.army||'us')].forEach((k,i)=>{for(const far of[false,true])for(const alt of[false,true])r.draw(k,M.makeTranslation(p.x+14,p.y+1,p.z+i-2),POSES.stand(0),1,far,alt);});for(const k of[...[this.home,this.away].flatMap(n=>['rifle-'+n,'smg-'+n,'lmg-'+n]),'rifle','pistol','glasses','grenade','torch','stretcher','faust'])r.push(r.tool(k),M.makeTranslation(p.x+14,p.y+2,p.z));r.end();}

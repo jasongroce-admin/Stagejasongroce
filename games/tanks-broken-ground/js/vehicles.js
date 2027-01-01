@@ -31,10 +31,12 @@ const cache=new Map();
 // sprayed camouflage with soft edges, sun-bleached tops, chips and scuffs along real edges, streaks that run down
 // upright plates only, and mud thrown up in spots from the tracks.
 function steelPaint(s){Object.assign(s.uniforms,LIGHT);
-  s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi,uSv,uSk,uAm;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH,vA;uniform sampler2D uN;uniform vec3 uC2,uDi,uSv,uSk,uAm,uC3,uC4;uniform float uCa,uWet,uSnow,uC3k,uLine;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
     vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.62?q.xy:an.y>an.x?q.xz:q.zy;vec4 a=texture2D(uN,q.xy*vec2(.075,.06)+q.z*vec2(.05,.06)),b=texture2D(uN,uv*.41),c=texture2D(uN,uv*2.1);
     float top=smoothstep(.35,.95,vUp),wall=1.-smoothstep(.35,.7,an.y);
     vec3 col=mix(diffuseColor.rgb,uC2,smoothstep(-.035,.035,a.r+(b.r-.5)*.1-(1.-uCa)));
+    // A third colour, and the thin line that some armies painted between the patches
+    if(uC3k>0.){float k3=texture2D(uN,q.xy*vec2(.061,.083)+q.z*vec2(.07,-.04)+.37).g+(b.g-.5)*.06-(1.-uC3k);col=mix(col,uC3,smoothstep(-.02,.02,k3));if(uLine>0.){float k2=a.r+(b.r-.5)*.1-(1.-uCa);float ln=max(smoothstep(.016*uLine,.006*uLine,abs(k3)),smoothstep(.016*uLine,.006*uLine,abs(k2))*step(k3,0.));col=mix(col,uC4,ln);}}
     col*=.93+.16*(a.g-.5)+.1*(b.g-.5)+.07*(c.a-.5);col=mix(col,col*1.16+.012,top*.6*b.r);
     // Worn edges: a pale scuffed rim, bare steel where it is rubbed most, and grime in the corner beside it.
     float ed=min(vE.x,min(vE.y,vE.z))-1.,ch=0.;pM=.05;
@@ -42,6 +44,8 @@ function steelPaint(s){Object.assign(s.uniforms,LIGHT);
     float cp=smoothstep(.93,.96,c.b*.5+b.b*.55)*smoothstep(.45,.6,a.g);col=mix(col,vec3(.13,.1,.08),cp*.75);col=mix(col,vec3(.3,.3,.29),ch*.8);pM=mix(pM,.75,ch);
     // Rain and rust streaks run down upright plates.
     float st=texture2D(uN,vec2((an.z>.62?q.x:q.z)*1.35,q.y*.05+.3)).r*wall;col*=1.-.26*smoothstep(.55,.85,st);col=mix(col,vec3(.2,.11,.06),smoothstep(.72,.95,st+(cp+ch)*.12)*.3);
+    // Corners and the undersides of fittings keep their grime and get less light.
+    col=mix(col,uDi*.55,vA*.35)*(1.-.55*vA);
     // Dust lies on top. Mud is thick below and breaks up into spots higher up.
     float du=(top*(.28+.45*b.r)+.12)*(1.-uWet*.8);col=mix(col,uDi*1.2,du*.5);
     float h=vH+(b.r-.5)*.9,mud=smoothstep(.95,.3,h),spot=smoothstep(.62,.7,c.r*.6+b.g*.4+smoothstep(1.7,.4,h)*.22-.1)*smoothstep(1.9,.7,h);float mk=clamp(max(mud*.82,spot*.7*(1.-.85*top)),0.,.9);col=mix(col,uDi*(.5+.5*c.g),mk);
@@ -51,9 +55,10 @@ function steelPaint(s){Object.assign(s.uniforms,LIGHT);
     .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(pR,.08,1.);').replace('#include <metalnessmap_fragment>','float metalnessFactor=pM;').replace('#include <normal_fragment_maps>','normal=bumpN(-vViewPosition,normal,pB,1.);')
     // Light thrown back up by the ground, so shaded sides keep their shape.
     .replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=diffuseColor.rgb*(uAm*.26+uSk*vec3(.55,.45,.32)*(.5-.5*vUp)*.75)*smoothstep(-.2,.9,vH);');}
-export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62){const key=[c1,c2,camo,dirt,rough].join();if(cache.has(key))return cache.get(key);const m=new THREE.MeshStandardMaterial({color:c1,roughness:rough,metalness:.18});
-  m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;
-    s.vertexShader='attribute vec3 aE;attribute float aL;varying float vH;varying vec3 vO,vOn,vE;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vOn=normal;vE=aE;vH=position.y+aL;vUp=normalize(mat3(modelMatrix)*normal).y;');
+// more: {c3, k3, line, c4} for three-colour schemes: the third colour, its share, and a dividing line with its colour.
+export function paint(c1,c2,camo=.5,dirt=0x6a5a44,rough=.62,more){const key=[c1,c2,camo,dirt,rough,more?.c3,more?.k3,more?.line,more?.c4].join();if(cache.has(key))return cache.get(key);const m=new THREE.MeshStandardMaterial({color:c1,roughness:rough,metalness:.18});
+  m.onBeforeCompile=s=>{s.uniforms.uN={value:NOISE};s.uniforms.uC2={value:new THREE.Color(c2)};s.uniforms.uDi={value:new THREE.Color(dirt)};s.uniforms.uCa={value:camo};s.uniforms.uWet=WEATHER.wet;s.uniforms.uSnow=WEATHER.snow;s.uniforms.uC3={value:new THREE.Color(more?.c3||0)};s.uniforms.uC3k={value:more?.k3||0};s.uniforms.uC4={value:new THREE.Color(more?.c4||0)};s.uniforms.uLine={value:more?.line||0};
+    s.vertexShader='attribute vec3 aE;attribute float aL,aA;varying float vH,vA;varying vec3 vO,vOn,vE;varying float vUp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvO=position;vOn=normal;vE=aE;vA=aA;vH=position.y+aL;vUp=normalize(mat3(modelMatrix)*normal).y;');
     if(GFX.steel)return steelPaint(s);s.fragmentShader='varying vec3 vO,vOn,vE;varying float vUp,vH;uniform sampler2D uN;uniform vec3 uC2,uDi;uniform float uCa,uWet,uSnow;float pR,pB,pM;'+BUMP+'\n'+s.fragmentShader.replace('#include <map_fragment>',`
       vec3 q=vO,an=abs(vOn);vec2 uv=an.z>.6?q.xy:an.y>.6?q.xz:q.zy;vec4 a=texture2D(uN,uv*.07+q.z*.05),b=texture2D(uN,uv*.37),c=texture2D(uN,uv*1.7);
       vec3 col=mix(diffuseColor.rgb,uC2,smoothstep(.0,.03,a.r*.75+b.r*.25-(1.-uCa)));
@@ -85,12 +90,12 @@ class Base{
     if(parent!==this.g){const n=G.attributes.position.count;G.setAttribute('aL',new THREE.BufferAttribute(new Float32Array(n).fill(2),1));}m.castShadow=m.receiveShadow=true;parent.add(m);this.meshes.push(m);return m;}
   gun(x,y,z=0){const t=new THREE.Group();t.position.set(x,y,z);this.g.add(t);const b=new THREE.Group();t.add(b);this.turret=t;this.barrel=b;return t;}
   // Belt path given as points (x,y) round the running gear.
-  tracks(pts,zs,links=44){const c=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],0)),true,'catmullrom',.25);this.path=c;this.zs=zs;this.links=links;this.trk=new THREE.InstancedMesh(linkG,trackM,links*zs.length);this.trk.castShadow=true;this.trk.frustumCulled=false;this.g.add(this.trk);this.len=c.getLength();this.tab=c.getSpacedPoints(400);this.roll(0);}
+  tracks(pts,zs,links=44){const c=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(p[0],p[1],0)),true,'catmullrom',.25);if(this.pitch)links=Math.round(c.getLength()/this.pitch);this.path=c;this.zs=zs;this.links=links;this.trk=new THREE.InstancedMesh(this.linkG||linkG,trackM,links*zs.length);this.trk.castShadow=true;this.trk.frustumCulled=false;this.g.add(this.trk);this.len=c.getLength();this.tab=c.getSpacedPoints(400);this.roll(0);}
   wheels(list,r,zs,w=.34){// A painted disc with a dished face, hub cap and bolts inside a rubber tyre. Drive wheels get teeth instead of a tyre.
     const drive=r<.42&&list.length===2&&w>=.34,T=drive?14:0,q=r*.8,body=[cylZ(drive?r:q,w*(drive?.8:.92),0,0,0,24),cylZ(r*.62,w+.03,0,0,0,18),cylZ(r*.3,w+.12,0,0,0,12),cylZ(r*.16,w+.18,0,0,0,8),...Array.from({length:8},(_,i)=>cylZ(.032,w+.07,Math.cos(i*.785)*r*.48,Math.sin(i*.785)*r*.48,0,6)),...Array.from({length:T},(_,i)=>box(.09,.09,w*.5,Math.cos(i/T*6.283)*(r+.02),Math.sin(i/T*6.283)*(r+.02),0,i/T*6.283))];
     const put=(g,m)=>{const im=new THREE.InstancedMesh(g,m,list.length*zs.length);im.castShadow=im.receiveShadow=true;im.frustumCulled=false;this.g.add(im);(this.wh=this.wh||[]).push({im,list,r,zs});};
     put(M(body),this.wmat||steel);if(!drive)put(M([strip(new THREE.LatheGeometry([[q-.01,-w/2],[r-.02,-w/2],[r,-w/2+.03],[r,w/2-.03],[r-.02,w/2],[q-.01,w/2]].map(a=>new THREE.Vector2(...a)),26).rotateX(Math.PI/2))]),rubber);this.roll(0);}
-  roll(d){this.spin+=d;if(this.trk){const n=this.links,T=this.tab;let k=0;for(const z of this.zs)for(let i=0;i<n;i++){let u=((i/n-this.spin/this.len)%1+1)%1*400;const a=T[Math.floor(u)],b=T[(Math.floor(u)+3)%400];O.position.set(a.x,a.y,z);O.rotation.set(0,0,Math.atan2(b.y-a.y,b.x-a.x));O.scale.set(this.len/n/.3*.94,this.lh||1,this.lw||1);O.updateMatrix();this.trk.setMatrixAt(k++,O.matrix);}this.trk.instanceMatrix.needsUpdate=true;}
+  roll(d){this.spin+=d;if(this.trk){const n=this.links,T=this.tab;let k=0;for(const z of this.zs)for(let i=0;i<n;i++){let u=((i/n-this.spin/this.len)%1+1)%1*400;const a=T[Math.floor(u)],b=T[(Math.floor(u)+3)%400];O.position.set(a.x,a.y,z);O.rotation.set(0,0,Math.atan2(b.y-a.y,b.x-a.x));O.scale.set(this.pitch?this.len/n/this.pitch:this.len/n/.3*.94,this.lh||1,this.lw||1);O.updateMatrix();this.trk.setMatrixAt(k++,O.matrix);}this.trk.instanceMatrix.needsUpdate=true;}
     for(const w of this.wh||[]){let k=0;for(const z of w.zs)for(const p of w.list){O.position.set(p[0],p[1],z);O.rotation.set(0,0,-this.spin/w.r);O.scale.setScalar(1);O.updateMatrix();w.im.setMatrixAt(k++,O.matrix);}w.im.instanceMatrix.needsUpdate=true;}}
   burn(){this.charred=true;for(const w of this.whips||[])w.material=burnt;if(this.crew)this.crew.visible=false;for(const m of this.meshes)if(m.userData.man)m.visible=false;else m.material=burnt;if(this.trk)this.trk.material=many(burnt);for(const w of this.wh||[])w.im.material=many(burnt);}
   dispose(){this.g.parent?.remove(this.g);this.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();});}
@@ -105,7 +110,7 @@ const PATH=[[-2.5,.06],[-1.2,.05],[0,.05],[1.2,.05],[2.4,.07],[3.1,.42],[3.38,.8
 const star=(r,x,y,z,ry=0,rx=0)=>{const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,q=i%2?r*.4:r;i?s.lineTo(Math.cos(a)*q,Math.sin(a)*q):s.moveTo(Math.cos(a)*q,Math.sin(a)*q);}return strip(new THREE.ShapeGeometry(s).rotateX(rx).rotateY(ry).translate(x,y,z));};
 const WHITE=new THREE.MeshStandardMaterial({color:0xe6e4da,roughness:.8,side:2}),RED=new THREE.MeshStandardMaterial({color:0xb3281c,roughness:.8,side:2}),BLACK=new THREE.MeshStandardMaterial({color:0x17171a,roughness:.8,side:2});
 // A mark on both sides of the turret: a white or red star, or the plain German cross.
-const badge=(v,t,kind,x,y,z,r=.3)=>{if(kind==='none')return;for(const s of[-1,1]){if(kind==='cross'){v.add(t,WHITE,[box(r*2,r*.62,.02,x,y,s*z),box(r*.62,r*2,.02,x,y,s*z)]);v.add(t,BLACK,[box(r*1.8,r*.36,.03,x,y,s*z),box(r*.36,r*1.8,.03,x,y,s*z)]);}else v.add(t,kind==='red'?RED:WHITE,[star(r,x,y,s*(z+.015),s<0?Math.PI:0)]);}};
+const badge=(v,t,kind,x,y,z,r=.3)=>{if(kind==='none'||/^(it|pl|cn|fi|fr|au|ca|in|jp|su)$/.test(kind))return;for(const s of[-1,1]){if(kind==='cross'){v.add(t,WHITE,[box(r*2,r*.62,.02,x,y,s*z),box(r*.62,r*2,.02,x,y,s*z)]);v.add(t,BLACK,[box(r*1.8,r*.36,.03,x,y,s*z),box(r*.36,r*1.8,.03,x,y,s*z)]);}else v.add(t,kind==='red'?RED:WHITE,[star(r,x,y,s*(z+.015),s<0?Math.PI:0)]);}};
 const lathe=(pts,sx=1,sz=1)=>strip(new THREE.LatheGeometry(pts.map(a=>new THREE.Vector2(...a)).reverse(),26).scale(sx,1,sz));
 const brake=(L,r=.17)=>[cylX(r,r,.16,L-.34),cylX(r,r,.16,L),cylX(r*.6,r*.6,.5,L-.36)];
 const hatch=(x,y,z)=>[cylY(.4,.38,.24,x,y,z),cylY(.3,.3,.06,x,y+.24,z)],aerial=(x,y,z)=>{const g=cylY(.03,.015,2,x,y,z,6);g.whip=[x,y,z];return g;};

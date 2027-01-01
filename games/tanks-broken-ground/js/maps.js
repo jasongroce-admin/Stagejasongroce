@@ -1,35 +1,11 @@
-// Seventeen real battles, in order of date. The ground in each comes from real elevation data (see dem.js).
+// Twenty-seven real battles, in order of date. The ground in each comes from real elevation data (see dem.js).
 // Distances are squeezed so a battle fits in a few minutes, and hills are drawn taller than life. Change numbers here to retune a battle.
 import {fbm,noise2,smooth,lerp,seeded} from './core.js';
 import {B,L} from './structures.js';
 import {ground,DEM} from './dem.js';
 import {STREETS} from './streets.js';
-const STONE=[[.95,.9,.82],[.86,.82,.76],[1,.94,.86]];
-// How the houses of each place are built: walls, roof, tints, share already in ruins, share of two-storey houses.
-const TOWN={arras:{w:[L.BRICKWIN],roof:L.ROOF,t:[[.95,.8,.72],[.86,.7,.62],[1,.9,.82],[.9,.84,.76]],ruin:.1,two:.35},
-villers:{w:[L.STONEWIN,L.STONEWIN,L.PLASTERWIN],roof:L.SLATE,t:STONE,ruin:.14,two:.85,hi:[2,3]},
-arracourt:{w:[L.PLASTERWIN,L.STONEWIN],roof:L.ROOF,t:[[1,.94,.84],[.9,.84,.74],[.96,.9,.8]],ruin:.2,two:.45},
-sanmanuel:{w:[L.LOGWIN],roof:L.THATCH,t:[[.9,.78,.6],[.76,.64,.5],[1,.88,.7]],ruin:.34,two:0},
-raseiniai:{w:[L.LOGWIN],roof:L.THATCH,t:[[.95,.86,.74],[.84,.74,.62],[1.02,.92,.8]],ruin:.05,two:0},
-stalingrad:{w:[L.LOGWIN,L.BRICKWIN],roof:L.ROOF,t:[[.8,.74,.66],[.72,.6,.54],[.88,.8,.7]],ruin:.5,two:.2,hi:[1,2]},
-kasserine:{w:[L.PLASTERWIN],flat:1,t:[[1,.94,.82],[.95,.88,.74],[1,.92,.78]],ruin:.15,two:.15},
-prokhorovka:{w:[L.LOGWIN],roof:L.THATCH,t:[[1,.9,.78],[.86,.76,.66],[1.05,.95,.84]],ruin:.2,two:0},
-hill112:{w:[L.STONEWIN],roof:L.SLATE,t:STONE,ruin:.28,two:.7},
-nijmegen:{w:[L.BRICKWIN,L.BRICKWIN,L.PLASTERWIN,L.STONEWIN],roof:L.SLATE,t:[[.78,.8,.78],[.66,.68,.68],[.9,.92,.88],[.74,.8,.76]],ruin:.16,two:.9,hi:[2,2]},
-troisponts:{w:[L.STONEWIN,L.PLASTERWIN,L.TIMBERWIN],roof:L.SLATE,t:[[.88,.88,.88],[.96,.94,.9],[1,.95,.86]],ruin:.06,two:.7},
-bastogne:{w:[L.STONEWIN],roof:L.SLATE,t:[[.82,.82,.84],[.92,.9,.88],[.76,.76,.78]],ruin:.3,two:.65},
-cologne:{w:[L.BRICKWIN,L.PLASTERWIN,L.STONEWIN],roof:L.SLATE,t:[[.92,.84,.8],[.95,.9,.8],[.8,.76,.72],[1,.94,.86],[.84,.74,.68]],ruin:.8,two:1,hi:[2,4]},
-remagen:{w:[L.TIMBERWIN,L.PLASTERWIN],roof:L.SLATE,t:[[1,.96,.88],[.96,.9,.82],[.92,.86,.78]],ruin:.18,two:.85},
-zossen:{w:[L.PLASTERWIN,L.BRICKWIN],roof:L.ROOF,t:[[.92,.88,.78],[.84,.72,.64],[.96,.9,.8]],ruin:.12,two:.6}};
-// Lay the real streets, then put the town up along them.
-function town(m,t,add){const S=STREETS[m.id],T=TOWN[m.id],r=seeded(m.seed+5),p=placer(t,add,.6,3.5);if(!S)return;for(const[w,pave,...q]of S.r){const P=[];for(let i=0;i<q.length;i+=2)P.push([q[i],q[i+1]]);T&&pave&&T.w[0]!==L.LOGWIN&&!T.flat?t.road(P,w,.3,1):t.road(P,w*(pave?1:.8),.36);}
-  if(T)for(let i=0;i<S.h.length;i+=4){const[x,z,w,k]=S.h.slice(i,i+4),c=T.t[r()*T.t.length|0],wall=T.w[r()*T.w.length|0],ruin=r()<T.ruin?.35+r()*.5:0;
-    if(k===1)p(B.barn,x,z,12,8,[c[0]*.72,c[1]*.68,c[2]*.62],T.roof);else if(k===2){const h=(T.hi[0]+(r()*(T.hi[1]-T.hi[0]+1)|0))*3;p(B.tower,x,z,w,7,w,h+3,7,wall===L.LOGWIN?L.BRICKWIN:wall,c,ruin?1.5+ruin*5:0);}else p(B.house,x,z,w,6,w,6,r()<T.two?2:1,wall,c,{roof:T.roof,flat:T.flat,ruin});}}
-const bump=(x,z,s,k)=>(fbm(x*.06,z*.06,3,s)-.5)*k;
-// Place a building on its own levelled plot.
-const placer=(t,add,pad=1,soft=5)=>(f,x,z,w,d,...a)=>{const y=t.at(x+w/2,z+d/2);t.pad(x-pad,x+w+pad,z-pad,z+d+pad,y,soft);const s=f(x,y,z,...a);add(s);return s;};
-// A loose row of houses: [width, storeys, gap, set back].
-const row=(p,x0,z0,list,wall,tints,o)=>{let x=x0;list.forEach(([w,st,gap,dz=0,ruin=0],i)=>{p(B.house,x,z0+dz,w,6,w,6,st,wall,tints[i%tints.length],{...o,ruin});x+=w+gap;});};
+import {town,placer,bump,row,TOWN,STONE} from './lay.js';
+import {MORE} from './battles.js';
 // Vehicles carry their own names (see ROSTER in fleet.js); these are for the rest.
 const DE={heli:'Stuka',drone:'Goliath mine',flak:'88 mm gun',launcher:'Rocket battery',boss:'Maus'};
 export const MAPS=[
@@ -101,7 +77,7 @@ export const MAPS=[
 {jeep:'red',id:'prokhorovka',name:'Prokhorovka',place:'Hill 252.2, near Kursk',date:'12 July 1943',tag:'Take back Hill 252.2',seed:37,zone:[-104,104],start:[-122,6],lead:[[-62,40,"Station village","The village by the station. Half-tracks use its lanes."],[6,-32,"Prokhorovka","The last houses before the open wheat."]],par:315,
  brief:'Hundreds of Soviet tanks charge through the wheat between the river and the railway. You are in one of the T-34s. Take Hill 252.2 and hold the line.',
  hist:{real:'About 500 Soviet tanks attacked from half past eight that morning. Many ran into their own anti-tank ditch, and they lost at least 340 to a far smaller German force. The Germans kept Hill 252.2 but never took Prokhorovka, and Hitler called off the Kursk offensive the next day.',best:'The charge reaches the hill in good order and takes it. The German corps is broken in a morning instead of worn down over weeks.',win:'Hill 252.2 is Soviet again and hundreds of crews are still alive to drive on.',lose:'The charge burns out in the wheat below the hill, as it did in 1943.'},
- me:{kind:'t34',mark:'red',paint:[0x4c5a34,0x39452a]},them:{paint:[0x9a8a58,0x5f6a3c],names:DE,mix:{buggy:['sdkfz251','kubel'],tank:['pz4h','pz3','stug'],heavy:['tiger'],turret:['pak40','flak']}},
+ me:{kind:'t34',mark:'red',paint:[0x4c5a34,0x39452a]},them:{paint:[0x9a8a58,0x5f6a3c],names:DE,mix:{buggy:['sdkfz251','kubel'],tank:['pz4h','pz3','stug'],heavy:['tiger'],turret:['pak40','flak']},dive:'hs129'},
  sky:{zen:0x3a6da6,hor:0xd6dadb,gnd:0x8a7a58,sun:0xfff0d2,c1:0x8f98a4,c2:0xffffff,cloud:.58,elev:44,az:112,power:3.9,amb:.75,haze:.0025},grade:{ex:.93,sat:.95,tint:[1,1,1.01]},
  ground:{uG1:0x7f7d3a,uG2:0xb7a254,uD1:0x33291f,uD2:0x5a4835,uR1:0x57524a,uR2:0x8a8276,uPatch:.66},
  flora:{bh:.95,grass:9500,g1:0x928252,g2:0xc4b482,gs:1.1,rocks:16,rockC:0x8b8478,trees:26,tree:'leaf',t1:0x3f5a20,t2:0x75802f,woods:[[17,-130,64,9,75],[163,128,67,12,80],[176,-34,9,6,16],[20,58,16,7,20]]},wind:[-1.6,1.6],war:.35,bedrock:-14,
@@ -270,3 +246,5 @@ const river=z=>{const r=DEM.troisponts.river,k=Math.min(79.99,Math.max(0,(z+160)
 // The Waal and the Rhine, a little straighter than life so that each bridge meets its river square on.
 const waal=z=>131+Math.max(0,z-16)**1.35*.9+Math.max(0,-50-z)*.35;
 const rhine=z=>131+Math.sign(z)*Math.max(0,Math.abs(z)-7)*.46;
+// The battles of other nations stand among the rest, in order of date.
+MAPS.push(...MORE);{const at=m=>Date.parse(m.date.replace(/^(\d+) (\w+) (\d+)$/,'$2 $1, $3'));MAPS.sort((a,b)=>at(a)-at(b));}

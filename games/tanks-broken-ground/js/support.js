@@ -9,6 +9,7 @@ import {G} from './weapons.js';
 import {build} from './fleet.js';
 import * as V from './vehicles.js';
 import {POSES} from './rig.js';
+import {pull} from './nations.js';
 const hyp=Math.hypot,PI=Math.PI,M=new THREE.Matrix4();
 const ROCKET={...E.rocket,R:2.4,depth:.6,dmg:34,g:.35},BOMB={R:3.7,depth:1.2,dmg:24,v:1,g:1};
 // kind, what the radio says, and options. at: the hand-held anti-tank weapon of the men it brings.
@@ -30,7 +31,9 @@ bastogne:[['m3','The 53rd Armored Infantry is coming up in half-tracks.',{at:'ba
 cologne:[['m3','Armored infantry coming up the street in a half-track.',{at:'bazooka'}],['mortar','Mortars are in place in the ruins.']],
 remagen:[['m3','The 27th Armored Infantry is coming down in half-tracks.',{at:'bazooka'}],['mortar','Mortars set up above the river.'],['m3','Another half-track is coming down the hill.']],
 zossen:[['riders','A T-34 with submachine gunners on the back is joining you.'],['mortar','Mortars are in place behind you.'],['riders','More tank riders are breaking through.']]};
-const NAMES={m3:'Half-track',m3gmc:'Gun half-track',carrier:'Carrier'},SEATS=[[-1.9,.95],[-1.9,-.95],[-2.9,.55],[-2.9,-.55]];
+Object.assign(UNITS,pull('units'));
+const ARMED=new Set(['m3gmc','ab41','p178','lancia90','ba10']);// these stay and fight
+const NAMES={m3:'Half-track',m3gmc:'Gun half-track',carrier:'Carrier',ab41:'Armored car',p178:'Panhard',lancia90:'90 mm gun truck',kurogane:'Scout car',tks:'Tankette',cv33:'Tankette',tk94:'Tankette'},SEATS=[[-1.9,.95],[-1.9,-.95],[-2.9,.55],[-2.9,-.55]];
 export class Support extends Story{
   reset(){super.reset();this.tubes=[];this.aid=null;}
   begin(m,...a){super.begin(m,...a);const L=(UNITS[m.id]||[]).map(e=>({k:e[0],say:e[1],...e[2]}));this.aidAll=L;this.aid=L.slice();this.aidT=rand(26,42);this.tubes=[];}
@@ -46,7 +49,7 @@ export class Support extends Story{
     if(this.guests.length>=(this.low?1:2))return false;
     const[x,z]=this.rear(this.low?55:78);
     if(e.k==='riders'){const u=this.ally(x,z);u.guest=true;u.seats=this.room(4);u.t0=this.time;u.h=Math.atan2(p.z-u.z,p.x-u.x);for(let i=0;i<u.seats;i++)this.man(false,u.x,u.z,{st:'ride',on:u,seat:i,slot:i+1,arm:'smg'});return this.tell(e.say),true;}
-    const u=this.ally(x,z,e.k),gun=e.k==='m3gmc';u.light=true;u.quiet=!gun;u.name=NAMES[e.k];u.hp=u.max=gun?110:130;u.base=gun?9.8:10.8;u.t0=this.time;u.at=e.at;u.load4=gun?0:e.k==='m3'?4:2;u.stay=gun?95:42;u.h=Math.atan2(p.z-u.z,p.x-u.x);return this.tell(e.say),true;}
+    const u=this.ally(x,z,e.k),gun=ARMED.has(e.k);u.light=true;u.quiet=!gun;u.name=NAMES[e.k];u.hp=u.max=gun?110:130;u.base=gun?9.8:10.8;u.t0=this.time;u.at=e.at;u.load4=gun?0:e.k==='m3'?4:2;u.stay=gun?95:42;u.h=Math.atan2(p.z-u.z,p.x-u.x);return this.tell(e.say),true;}
   unload(u){const n=this.room(u.load4);u.load4=0;for(let i=0;i<n;i++){const a=u.h+PI+rand(-.5,.5);this.man(false,u.x+Math.cos(a)*(u.hl+1.4+i*.5),u.z+Math.sin(a)*(u.hl+1.4+i*.5)+(i%2?.7:-.7),{slot:i+1,at:i?null:u.at,atT:3});}if(n)this.say(u,u.ht+1.5,'Infantry out','#d8f0c0',1);u.t1=this.time;}
   // A vehicle whose job is done turns round, drives off, and is gone once it is out of your sight.
   goHome(u,dt){const p=this.player,d=hyp(u.x-p.x,u.z-p.z);if(!u.home){const[x,z]=this.rear(110);u.home={x,z};u.order=u.home;u.homeT=0;}u.homeT+=dt;if(d>34&&this.hid(u)||d>80||u.homeT>26&&this.hid(u)||u.homeT>45){this.units=this.units.filter(q=>q!==u);this.scene.remove(u.v.g);u.dead=true;u.v.dispose?.();return;}if(hyp(u.home.x-u.x,u.home.z-u.z)<8)u.home=null;}

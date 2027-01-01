@@ -15,7 +15,8 @@ const FOOT={us:()=>[stack([[-.01,.14,.124,-.004],[.0,.142,.126,-.004],[.05,.135,
   su:()=>[stack([[-.02,.142,.126,-.006],[.05,.132,.116,-.006],[.1,.108,.096,-.006],[.14,.055,.05,-.006]],16)],
   de:()=>HATS.de().hat,jp:()=>HATS.jp().hat};
 const C=h=>new THREE.Color(h),SKIN=C(0xa9785a),BOOT=C(0x1d1a17),STEEL=C(0x26272a),WOOD=C(0x4f3520),BRASS=C(0x8a6b34);
-const HELM={us:0x4a4c33,uk:0x575337,su:0x3f4a33,de:0x43473f,jp:0x6d6239};
+for(const n of['it','pl','cn','fi','fr','au','ca','in'])FOOT[n]=()=>HATS[n==='fi'?'suh':n==='cn'||n==='pl'||n==='it'||n==='fr'?'de':'uk']?.().hat||FOOT.su();
+const HELM={it:0x5c6048,pl:0x565a42,cn:0x555a4a,fi:0xc8c9c4,fr:0x4f5846,au:0x575337,ca:0x4c4f35,in:0x575337,us:0x4a4c33,uk:0x575337,su:0x3f4a33,de:0x43473f,jp:0x6d6239};
 // Weld painted shapes together: [[colour, shapes], ...]
 function weld(list){const G=[];for(const[c,gs,kind=0]of list)for(const g0 of gs.flat()){const tint=g0.attributes.tint,g=strip(g0),n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++){c.toArray(a,i*3);if(tint)for(let j=0;j<3;j++)a[i*3+j]*=tint.array[i*3+j];}g.setAttribute('aK',new THREE.BufferAttribute(new Float32Array(n).fill(kind),1));g.setAttribute('color',new THREE.BufferAttribute(a,3));G.push(g);}return mergeGeometries(G);}
 let cloth;const material=()=>{if(cloth)return cloth;const m=cloth=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.02});
@@ -50,7 +51,7 @@ function modern(n,tank,medic,q,alt=0){let hat,cols;if(tank){const H=HATS[n]();H.
   const B=body(n,{tank,medic,hat,cols,q,alt});if(alt)return{torso2:weld(B.torso),head2:weld(B.head)};for(const k in B)B[k]=weld(B[k]);return B;}
 // Things held in the hand. The hand is at zero and forward is +x.
 const TOOLS={rifle:()=>GFX.men?weld(rifle()):weld([[WOOD,[box(.34,.075,.04,-.2,-.03,0,.16),box(.52,.045,.042,.2,.03,0)]],[STEEL,[cylX(.011,.01,.5,.42,.045,0,8),box(.2,.035,.03,.02,.045,0),cylX(.007,.007,.06,.02,.05,.04,6)]]]),
-  ...Object.fromEntries(['us','uk','su','de','jp'].flatMap(n=>[['rifle-'+n,()=>weld(rifle(n))],['smg-'+n,()=>weld(smg(n))],['lmg-'+n,()=>weld(lmg(n))]])),
+  ...Object.fromEntries(['us','uk','su','de','jp','it','pl','cn','fi','fr','au','ca','in'].flatMap(n=>[['rifle-'+n,()=>weld(rifle(n))],['smg-'+n,()=>weld(smg(n))],['lmg-'+n,()=>weld(lmg(n))]])),
   smg:()=>weld([[WOOD,[box(.26,.07,.04,-.16,-.02,0,.12)]],[STEEL,[cylX(.022,.022,.34,.02,.035,0,10),cylX(.012,.012,.12,.34,.035,0,8),box(.035,.2,.03,.13,-.08,0)]]]),
   pistol:()=>weld([[STEEL,[box(.19,.036,.028,.075,.05,0),box(.036,.1,.026,-.005,-.005,0,-.2)]]]),
   glasses:()=>weld([[BOOT,[1,-1].flatMap(s=>[cylX(.024,.031,.1,0,0,s*.034,12),cylX(.017,.02,.05,-.05,0,s*.032,10)]).concat(box(.05,.018,.07,.02,.01,0))]]),

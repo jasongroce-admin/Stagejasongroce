@@ -46,6 +46,8 @@ export class Chase extends Game{
   // Hurry while still far off. Anyone who gets lost on the way, out of your sight, tries another road.
   comeOn(u,ad){const far=ad>(u.rush?100:112);if(far!==!!u.rush){u.rush=far;u.speed*=far?1.6:1/1.6;}if(u.seen)u.inb=this.time;else if(ad>64&&this.time-u.inb>44&&u.type!=='boss'){const q=this.entry(this.whichWay());u.x=q[0];u.z=q[1];u.y=this.world.floor(u.x,60,u.z);u.vx=u.vz=0;u.inb=this.time;}}
   pose(u,dt){if(this.flat)return super.pose(u,dt);const g=u.v.g;g.position.set(u.x,u.y,u.z);g.rotation.set(u.roll+(u.rr||0),-u.h,u.pitch+(u.lean||0)+(u.rk||0));if(!u.v.turret||u.v.rackOnly)return;
+    // Far off, the plain version of a vehicle is drawn. Through the scope it has to be further still.
+    if(u.v.level&&u!==this.player&&this.player){const d=Math.hypot(u.x-this.player.x,u.z-this.player.z);u.v.level(d>(u.v.isFar?48:54)*(this.ctl?.zoom?2.6:1));}
     const want=Math.atan2(u.az,u.ax),el=Math.asin(clamp(u.ay,-1,1));u.ty=u.ty===undefined||!dt||u===this.player?want:u.ty+clamp(wrap(want-u.ty)*9,-4.2,4.2)*dt;if(u.v.fixed)u.ty=u.h+clamp(wrap(u.ty-u.h),-u.v.fixed,u.v.fixed);const d=u.ty-u.h,b=u.v.barrel,l=el-(u.pitch*Math.cos(d)-u.roll*Math.sin(d));u.v.turret.rotation.y=-d;
     if(!(u.type==='boss'&&u.cannon<=0))b.rotation.z=dt&&u!==this.player?damp(b.rotation.z,l,12,dt):l;u.recoil=Math.max(0,u.recoil-dt*3);b.userData.x??=b.position.x;b.position.x=b.userData.x-u.recoil*u.recoil*.72;}
   hurt(u,d,...a){super.hurt(u,!this.flat&&u===this.player?d*(save.level===2?.52:.74)*(a[0]?.type==='boss'?.72:1):d,...a);if(!this.flat&&u.foe&&a[0]===this.player&&d>4){this.hitT=.3;this.hitKill=u.dead;}}
@@ -131,13 +133,14 @@ export class Chase extends Game{
     if(!c.free||!this.sol){const r=this.cast(...s),t=c.lock;c.over=r.u||null;let A=r;if(t){const T=save.level===2||t.pier?0:Math.min(2,Math.hypot(t.x-p.x,t.z-p.z)/V);A={x:t.x+(t.vx||0)*T,y:t.y+t.ht*.45,z:t.z+(t.vz||0)*T};}else if(r.u)A={x:r.x,y:clamp(r.y,r.u.y+.3,r.u.y+r.u.ht),z:r.z};this.sol={A};}
     const A=this.sol.A,m=this.muzzle(p,Math.cos(p.gy)*Math.cos(p.ge),Math.sin(p.ge),Math.sin(p.gy)*Math.cos(p.ge)),l=p.v.muzzle*.9+.9,d=Math.max(2,Math.hypot(A.x-p.x,A.z-p.z)-l),h=A.y-(p.y+(p.v.mh?p.v.mh*p.v.scale:2.25))-Math.sin(p.ge)*l,q=V**4-g*(g*d*d+2*h*V*V),el=clamp(!g?Math.atan2(h,d):q<0?.8:Math.atan((V*V-Math.sqrt(q))/(g*d)),-.45,1.1);
     const rate=save.assist?2.7:2.5,dy=wrap(Math.atan2(A.z-p.z,A.x-p.x)-p.gy),sy=clamp(dy,-rate*dt,rate*dt);p.gy=wrap(p.gy+sy);p.ge+=clamp(el-p.ge,-1.3*dt,1.3*dt);c.off=Math.abs(dy);this.swing=Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);
+    if(p.v.gun2){const G=p.v.gun2,y=clamp(wrap(p.gy-p.h),-G.turn,G.turn);G.yaw.rotation.y=-y;G.tip.rotation.z=clamp(p.ge-(p.pitch||0),-.2,.4);}
     p.ax=Math.cos(p.gy)*Math.cos(p.ge);p.az=Math.sin(p.gy)*Math.cos(p.ge);p.ay=Math.sin(p.ge);
     const run=Math.min(1,Math.hypot(p.vx,p.vz)/p.speed),want=.0045+(save.assist?.0075:.016)*run+(save.assist?.005:.010)*Math.min(1,Math.abs(p.om))+.010*Math.min(1,Math.abs(sy)/Math.max(dt,.001)/rate);c.disp=damp(c.disp,want,want>c.disp?9:2*(1+.22*save.up.optics),dt);
     c.gun=this.cast(...m,p.ax,p.ay,p.az,V,g);c.ar=Math.hypot(A.x-p.x,A.z-p.z);}
   aimed(w){if(this.flat)return super.aimed(w);const p=this.player,r=this.ctl.disp*Math.random(),a=rand(PI*2),y=p.gy+Math.cos(a)*r/Math.max(.3,Math.cos(p.ge)),e=p.ge+Math.sin(a)*r;return{ax:Math.cos(y)*Math.cos(e),ay:Math.sin(e),az:Math.sin(y)*Math.cos(e),v:this.speedOf(w)};}
   shoot(o,w,...a){const s=super.shoot(o,w,...a);if(s&&this.firing){s.gk=FLAT;if(w.id==='cl')s.split=Math.max(.08,(this.ctl.gun.d-9)/this.speedOf(w));}return s;}
   // The shell leaves along the barrel, wherever that points right now. A press just before the reload ends still counts.
-  fire(){if(this.flat)return super.fire();if(this.state!=='play'||!this.player||this.player.dead)return;if(this.reload>0){this.pending=this.reload<.35;return;}this.pending=false;const n=this.shotsFired;this.firing=true;super.fire();this.firing=false;if(this.shotsFired>n){this.ctl.disp+=.02;}}
+  fire(){if(this.flat)return super.fire();if(this.state!=='play'||!this.player||this.player.dead)return;{const p=this.player,G=p.v.gun2;if(G&&WEAPONS[this.w].hull&&Math.abs(wrap(p.gy-p.h))>G.turn){this.pending=false;if(this.time>(this.noH||0)){this.noH=this.time+3;this.ui.toast('The 75 points forward. Turn the tank toward the target, or press T.');}return;}}if(this.reload>0){this.pending=this.reload<.35;return;}this.pending=false;const n=this.shotsFired;this.firing=true;super.fire();this.firing=false;if(this.shotsFired>n){this.ctl.disp+=.02;}}
   // Will the loaded shell go through what the gun is on? 2 yes, 1 maybe, 0 no, null when it does not apply.
   through(){const u=this.ctl.lock||this.ctl.over;if(!u||!u.foe)return null;const k=odds(this,u,WEAPONS[this.w]);return k===null?null:k>1.07?2:k>.93?1:0;}
   strikeAt(){return this.flat?super.strikeAt():this.ctl.lock||this.sol?.A;}

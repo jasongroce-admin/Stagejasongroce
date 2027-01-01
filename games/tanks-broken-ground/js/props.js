@@ -6,6 +6,7 @@ import {strip,box,cylX,cylY,cylZ,ball,tube} from './vehicles.js';
 import {raw} from './fleet.js';
 import {NOISE,BUMP,clamp,rand,seeded} from './core.js';
 import {GFX} from './gfx.js';
+import {pull} from './nations.js';
 const PI=Math.PI,C=h=>new THREE.Color(h);
 const WOOD=C(0x6d5a43),DARK=C(0x46382a),PALE=C(0x94836a),BAG=C(0x8c7c5a),IRON=C(0x3a3632),RUST=C(0x5c3c28),STRAW=C(GFX.ground?0x9a875a:0xb09448),PAINT=C(0x4a5238),WHITE=C(0xc9c4b4),STONE=C(0x8d8a82),BRASS=C(0x9a7a3c);
 // Weld painted shapes into one: [[colour, shapes], ...]. Each shape gets its own slightly different shade.
@@ -37,8 +38,8 @@ const KIND={
   grave:{g:()=>weld([[PALE,[box(.07,1,.05,0,.45,0),box(.5,.07,.05,0,.7,0)]],[PAINT,[ball(.15,0,.99,0,1,.75,1.1,8)]]]),far:50,fate:'tip',r:.2,n:40},
   brazier:{g:()=>weld([[RUST,[cylY(.26,.22,.55,0,.1,0,10)]],[DARK,[box(.5,.06,.06,0,.66,0,.3),box(.5,.06,.06,0,.68,.05,-.2,1)]]]),far:45,fate:'fly',r:.3,n:10}};
 // A burnt-out tank, boiled down to one shape with rusty paint.
-function hulk(kind,mark){const v=raw(new THREE.MeshStandardMaterial(),kind,mark),G=[],c=new THREE.Color(),r=seeded(kind.length*7);v.turret&&(v.turret.rotation.y=.7);v.barrel&&(v.barrel.rotation.z=-.16);v.g.updateMatrixWorld(true);const m4=new THREE.Matrix4();
-  v.g.traverse(o=>{if(!o.isMesh||o.userData.man)return;for(let p=o;p;p=p.parent)if(p===v.crew)return;const n=o.isInstancedMesh?o.count:1;for(let i=0;i<n;i++){const g=strip(o.geometry.clone());for(const k in g.attributes)if(k!=='position'&&k!=='normal')g.deleteAttribute(k);if(o.isInstancedMesh){o.getMatrixAt(i,m4);g.applyMatrix4(m4);}g.applyMatrix4(o.matrixWorld);const N=g.attributes.position.count;if(N>9000)continue;const a=new Float32Array(N*3),k=r();c.set(k<.45?0x3a2a20:k<.8?0x2a2724:0x57402e).multiplyScalar(.8+r()*.5);for(let j=0;j<N;j++)c.toArray(a,j*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));G.push(g);}});v.dispose?.();
+function hulk(kind,mark){const v=raw(new THREE.MeshStandardMaterial(),kind,mark),G=[],c=new THREE.Color(),r=seeded(kind.length*7);v.turret&&(v.turret.rotation.y=.7);v.barrel&&(v.barrel.rotation.z=-.16);v.level?.(true);v.g.updateMatrixWorld(true);const m4=new THREE.Matrix4();
+  v.g.traverse(o=>{if(!o.isMesh||o.userData.man||o.userData.shade)return;for(let p=o;p;p=p.parent)if(p===v.crew||!p.visible)return;const n=o.isInstancedMesh?o.count:1;if(v.level&&n*o.geometry.attributes.position.count>14000)return;for(let i=0;i<n;i++){const g=strip(o.geometry.clone());for(const k in g.attributes)if(k!=='position'&&k!=='normal')g.deleteAttribute(k);if(o.isInstancedMesh){o.getMatrixAt(i,m4);g.applyMatrix4(m4);}g.applyMatrix4(o.matrixWorld);const N=g.attributes.position.count;if(N>9000)continue;const a=new Float32Array(N*3),k=r();c.set(k<.45?0x3a2a20:k<.8?0x2a2724:0x57402e).multiplyScalar(.8+r()*.5);for(let j=0;j<N;j++)c.toArray(a,j*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));G.push(g);}});v.dispose?.();
   const g=mergeGeometries(G);return g;}
 // ---- what stands where ----
 // trench: lines of points. wire: lines in front of them. hogs, teeth, carts and so on: [x, z] or [x, z, turn].
@@ -61,6 +62,7 @@ bastogne:{poles:1,fences:26,wood:1,trench:[[[140,-14],[146,-4]],[[142,8],[147,18
 cologne:{tram:[[[30,3],[60,3.2],[120,3.8],[150,4]]],hogs:[[62,-8],[64,12],[132,-8],[134,10],[108,12],[-22,-8],[-20,10],[10,-10]],barrels:[[72,14],[100,-10],[140,-14],[190,-8]],trench:[[[196,-14],[200,-7]]],wire:[[[126,-10],[128,-5]],[[-26,-12],[-24,-5]]],hulks:[['pz4h',90,-8,2.7],['sherman',46,10,.2],['stug',176,10,3.3]],signs:[[-14,8],[146,-7],[-60,6]],carts:[[80,-9,1.3]],pits:[]},
 remagen:{poles:1,fences:14,wood:1,hogs:[[92,-8],[94,9],[84,-9],[168,-10],[166,8]],trench:[[[78,-14],[83,-7]],[[80,9],[85,16]],[[178,-20],[184,-10]]],wire:[[[90,-17],[92,-11]],[[171,-22],[174,-15]]],barrels:[[64,-10],[88,14],[190,-14]],pits:[[74,12],[70,-12],[182,6],[176,2]],hulks:[['panther',72,-7,2.9],['blitz',48,10,.4],['sdkfz251',182,-2,3.2]],signs:[[-50,6],[52,-6],[158,8]],carts:[[-34,14,1.2]]},
 zossen:{teeth:[[78,-14],[84,-13.5],[78,16],[84,16.5],[142,-10],[148,-10],[142,14],[148,14]],hogs:[[60,10],[62,-12],[100,-8],[102,14],[156,-10]],trench:[[[92,-10],[98,-4]],[[94,11],[99,18]],[[168,-18],[174,-9]],[[166,10],[172,17]]],wire:[[[86,-10],[89,-4]],[[86,10],[88,17]],[[160,-18],[163,-11]]],poles:1,rails:[[[150,-9],[176,-9],[214,-12],[260,-14]],[[150,-13.5],[178,-13.5],[214,-16.5]]],barrels:[[68,8],[90,-14],[126,-10],[180,2]],pits:[[74,-10],[108,10],[134,12]],hulks:[['pz4h',122,10,2.6],['blitz',44,-9,.5]],signs:[[36,8],[-60,46]],fences:12,wood:1}};
+Object.assign(PLAN,pull('props'));
 const E=new THREE.Euler(),Q=new THREE.Quaternion(),Q2=new THREE.Quaternion(),P=new THREE.Vector3(),S=new THREE.Vector3(),AX=new THREE.Vector3(),M4=new THREE.Matrix4();
 export class Props{
   constructor(scene,ter,low){Object.assign(this,{scene,ter,low});this.items=[];this.act=[];this.mesh={};this.dirty=0;

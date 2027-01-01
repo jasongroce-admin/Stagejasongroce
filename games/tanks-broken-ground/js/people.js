@@ -14,7 +14,14 @@ const KIT={
   uk:{coat:dye(0x665539,0x54452d),legs:dye(0x5c4c33,0x4c3f2a),web:dye(0x8c8059,0x786d4b),trim:dye(0x4f4129,0x3f3421),hat:dye(0x1c1b1c,0x161516)},
   su:{coat:dye(0x33343a,0x292a2e),legs:dye(0x3b3b34,0x2f2f2a),web:dye(0x4a3524,0x3a2a1c),trim:dye(0x25252a,0x1e1e22),hat:dye(0x25221f,0x1b1917)},
   de:{coat:GFX.men?dye(0x6a6850,0x5a5844):dye(0x565c4e,0x474d41),legs:GFX.men?dye(0x646255,0x545248):dye(0x4f5450,0x424743),web:dye(0x1e1b18,0x171412),trim:dye(0x2f3a30,0x273028),hat:dye(0x4c5247,0x3b4038)},
-  jp:{coat:dye(0x84784d,0x72673f),legs:dye(0x786c45,0x665b39),web:dye(0x5b4128,0x46311d),trim:dye(0x6a5f3b,0x574e30),hat:dye(0x6d6239,0x57502e)}};
+  jp:{coat:dye(0x84784d,0x72673f),legs:dye(0x786c45,0x665b39),web:dye(0x5b4128,0x46311d),trim:dye(0x6a5f3b,0x574e30),hat:dye(0x6d6239,0x57502e)},
+  // Italy: grey-green wool or sand linen; Poland: khaki wool; China: blue-grey cotton; Finland: grey wool under a white smock
+  it:{coat:dye(0x8f8560,0x7c7350),legs:dye(0x7f7757,0x6d6648),web:dye(0x6d7058,0x5b5e48),trim:dye(0x5d6650,0x4c5442),hat:dye(0x26231f,0x1c1a17)},
+  pl:{coat:dye(0x6b6544,0x585338),legs:dye(0x5f5a3d,0x4e4a32),web:dye(0x6a4a2c,0x533820),trim:dye(0x544f34,0x454029),hat:dye(0x1c1b1c,0x161516)},
+  cn:{coat:dye(0x6c7680,0x5a636c),legs:dye(0x626b74,0x525a62),web:dye(0x8a7f58,0x746a48),trim:dye(0x565f68,0x484f57),hat:dye(0x555a4a,0x45493c)},
+  fi:{coat:dye(0xcfd0cc,0xb2b3ae),legs:dye(0xc2c3be,0xa3a49e),web:dye(0x4c3524,0x3a281a),trim:dye(0x6f7270,0x5c5f5d),hat:dye(0x2a2622,0x201d1a)},
+  fr:{coat:dye(0x3b2a1e,0x2f2117),legs:dye(0x6e6648,0x5b543b),web:dye(0x6a4a2c,0x533820),trim:dye(0x4c3a2a,0x3d2e20),hat:dye(0x4f5540,0x404633)}};
+KIT.au={...KIT.uk,coat:dye(0x5d6142,0x4c5036),legs:dye(0x575b3d,0x474b31)};KIT.ca={...KIT.uk,coat:dye(0x565437,0x46442c),legs:dye(0x504e33,0x413f29)};KIT.in={...KIT.uk,coat:dye(0x565b3c,0x464a30),legs:dye(0x50553a,0x41452e)};
 // Rounded slices stacked on each other: [height, half depth, half width, shift forward].
 function stack(R,n=12){const p=[],ix=[];for(const[y,a,b,d=0]of R)for(let i=0;i<n;i++){const t=i/n*PI*2;p.push(d+a*Math.cos(t),y,b*Math.sin(t));}
   for(let r=0;r<R.length-1;r++)for(let i=0;i<n;i++){const j=(i+1)%n,a=r*n+i,b=r*n+j;ix.push(a,a+n,b,b,a+n,b+n);}
@@ -49,6 +56,16 @@ const HATS={
   de:()=>({hat:[stack([[-.045,.15,.132,-.012],[-.035,.146,.128,-.012],[.012,.13,.116,-.006],[.07,.122,.11,-.004],[.115,.092,.084,-.004],[.14,.05,.046,-.004]],16),box(.07,.012,.17,.135,.008,0,-.35)],strap:1}),
   cap:()=>({hat:[stack([[.03,.114,.098,-.004],[.1,.112,.094,-.012],[.125,.1,.07,-.014],[.132,.06,.03,-.014]],14),box(.085,.012,.13,.13,.034,0,-.2)],goggles:0,badge:1}),
   jp:()=>({hat:[stack([[.0,.132,.116,-.004],[.03,.126,.11,-.004],[.08,.115,.102,-.004],[.12,.08,.072,-.004],[.137,.04,.036,-.004]],16),box(.02,.09,.13,-.12,-.05,0,.15)],strap:1})};
+// Italian tanker's leather helmet with its padded roll, the French one with a pad across the brow, and soft caps
+HATS.it=()=>({hat:[stack([[.0,.12,.102,-.006],[.05,.122,.104,-.008],[.1,.1,.088,-.008],[.132,.055,.05,-.008]],14),stack([[.018,.13,.112,-.006],[.035,.142,.124,-.006],[.06,.142,.124,-.006],[.075,.128,.11,-.006]],16),box(.05,.15,.19,-.1,-.05,0,.12)],goggles:1});
+HATS.fr=()=>({hat:[stack([[.0,.126,.11,-.006],[.05,.126,.11,-.006],[.1,.104,.092,-.008],[.136,.05,.046,-.008]],16),box(.035,.055,.17,.125,.035,0,-.1),box(.18,.02,.016,-.01,.135,0)],strap:1});
+HATS.fi=()=>({hat:[stack([[-.02,.12,.102,-.008],[.05,.124,.106,-.008],[.11,.1,.088,-.008],[.13,.06,.052,-.008]],14),...[1,-1].map(s=>box(.1,.15,.025,-.005,-.045,s*.1))],goggles:1});
+HATS.cn=()=>HATS.de();HATS.pl=HATS.uk;HATS.au=HATS.uk;HATS.ca=HATS.uk;HATS.in=HATS.uk;
+HATS.jpcap=()=>({hat:[stack([[.02,.118,.102,-.006],[.06,.118,.102,-.006],[.1,.104,.09,-.008],[.125,.06,.054,-.008]],14),box(.075,.01,.13,.132,.03,0,-.2)],goggles:1});
+HATS.itcap=()=>({hat:[stack([[.025,.118,.1,-.006],[.08,.122,.09,-.01],[.13,.1,.03,-.012],[.137,.05,.01,-.012]],14)],goggles:0,badge:1});
+// Gun crews of these armies wear the infantry's coat and helmet, not the tanker's
+KIT.sui={...KIT.su,coat:dye(0x6d6440,0x5a5336),legs:dye(0x5c5437,0x4b452d),hat:dye(0x414b35,0x343c2a)};KIT.uki={...KIT.uk,coat:dye(0x8a7c58,0x766a4a),legs:dye(0x82754f,0x6e6343),hat:dye(0x6a6544,0x575338)};KIT.iti={...KIT.it,hat:dye(0x6b6c50,0x585a42)};
+HATS.suh=HATS.sui=()=>({hat:[stack([[-.02,.142,.126,-.006],[.05,.132,.116,-.006],[.1,.108,.096,-.006],[.14,.055,.05,-.006]],16)],strap:1});HATS.uki=()=>({hat:[stack([[.03,.185,.165,0],[.04,.187,.167,0],[.052,.14,.124,0],[.09,.122,.108,0],[.122,.07,.062,0]],18)],strap:1});HATS.iti=()=>({hat:[stack([[-.03,.136,.12,-.006],[.03,.134,.118,-.004],[.09,.114,.102,-.004],[.14,.05,.045,-.004]],16)],strap:1});
 const cylEar=(s,r)=>strip(new THREE.CylinderGeometry(r,r*.9,.03,12).rotateX(PI/2).translate(-.005,-.03,s*.122));
 // A face with a jaw, nose, brow, ears and eyes instead of a plain ball.
 const FACE=()=>GFX.men?{skin:[strip(sculpt(.5)),ball(.02,-.004,-.012,.078,.8,1.5,.5,6),ball(.02,-.004,-.012,-.078,.8,1.5,.5,6)],dark:[1,-1].flatMap(s=>[strip(orb(.0075,.079,.0085,s*.0302,.8,.6,1.3,6)),box(.006,.007,.034,.093,.032,s*.031,0,0,s*.12)])}:({skin:[stack([[-.125,.05,.036,.03],[-.105,.076,.056,.018],[-.055,.093,.071,.006],[0,.1,.079,0],[.05,.1,.08,-.004],[.1,.08,.068,-.008],[.13,.045,.04,-.01]],14),box(.03,.05,.024,.103,-.02,0,-.32),ball(.014,.108,-.042,0,1,.8,1.5,6),box(.02,.014,.1,.09,.024,0),...[1,-1].flatMap(s=>[ball(.026,-.008,-.012,s*.08,.75,1.25,.45,7),ball(.02,.07,-.045,s*.042,1,1,1,6)]),box(.012,.011,.042,.093,-.071,0)],dark:[...[1,-1].map(s=>ball(.0105,.092,.003,s*.033,.7,.75,1.35,6)),box(.01,.006,.04,.0985,-.0705,0)]});
@@ -82,5 +99,5 @@ export function men(v,par,n,list){const all={},M=MAT(KIT[n]),put=(k,g)=>(all[k]?
   for(const o of list){const f=figure(n,o),T=o.turn||0,pos=[o.x,o.y,o.z];for(const k in f.head)f.head[k]=spin(f.head[k],o.look||0,f.neck[0],f.neck[1]+.1,0);for(const src of[f.out,f.head])for(const k in src)if(src[k].length)put(k,spin(src[k],T,...pos));}
   for(const k in all)v.add(par,M[k],all[k]).userData.man=1;}
 // The commander, standing in the open hatch with field glasses. The head is a part of its own so that it can look about.
-export function crew(v,t,mark,x,y,z,kind){const n=kind||(mark==='red'?'su':v.uk?'uk':'us'),c=new THREE.Group(),K=MAT(KIT[n]),f=figure(n,{pose:'hatch'}),h=new THREE.Group();c.position.set(x,y-.02,z);c.scale.setScalar(.98);t.add(c);for(const k in f.out)if(f.out[k].length)v.add(c,K[k],f.out[k]);h.position.set(...f.neck);c.add(h);for(const k in f.head)if(f.head[k].length)v.add(h,K[k],f.head[k].map(g=>g.translate(0,.1,0)));v.crew=c;v.head=h;v.army=n;}
+export function crew(v,t,mark,x,y,z,kind){const n=kind||(KIT[mark]&&mark!=='uk'&&mark)||(mark==='red'?'su':v.uk?'uk':'us'),c=new THREE.Group(),K=MAT(KIT[n]),f=figure(n,{pose:'hatch'}),h=new THREE.Group();c.position.set(x,y-.02,z);c.scale.setScalar(.98);t.add(c);for(const k in f.out)if(f.out[k].length)v.add(c,K[k],f.out[k]);h.position.set(...f.neck);c.add(h);for(const k in f.head)if(f.head[k].length)v.add(h,K[k],f.head[k].map(g=>g.translate(0,.1,0)));v.crew=c;v.head=h;v.army=n;}
 export {KIT,HATS,FACE,stack,limb,hand};

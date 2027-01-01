@@ -30,34 +30,40 @@ export class Fields extends Support{
     this.drive(u,want*(Math.abs(wrap(head-u.h))>1.2?.3:1),dt,head);if(!u.dead)this.pose(u,dt);}
   kill(u,o){const was=u.dead,col=u.col,prey=u.prey;super.kill(u,o);if(was||this.state!=='play')return;
     if(col){const n=this.map.column.need,k=++this.wrecked;if(k<n&&(k===n-1||k===n>>1))this.ui.toast(k===n-1?'One more truck.':`${COUNT[k]} trucks burning. ${COUNT[n-k]} to go.`);}
-    if(prey){const n=this.map.prey;this.bag++;if(this.bag<n){this.stalkT=rand(4,7);this.sfx.radio();this.ui.toast(n-this.bag===1?'Tiger down. One left.':`Tiger down. ${COUNT[n-this.bag]} left.`);}}}
+    if(this.map.goal==='tally'&&!this.endless&&u.foe&&/^(tank|heavy)$/.test(u.type)){const n=this.map.tally.need,k=++this.bag;if(k<n&&(k===n-1||k===n>>1))this.ui.toast(k===n-1?'One more.':`${COUNT[k]||k} knocked out. ${COUNT[n-k]||n-k} to go.`);}
+    if(prey){const n=this.map.prey;this.bag++;if(this.bag<n){this.stalkT=rand(4,7);this.sfx.radio();this.ui.toast(n-this.bag===1?`${this.quarry} down. One left.`:`${this.quarry} down. ${COUNT[n-this.bag]} left.`);}}}
   // ---- the hunt ----
   // The next Tiger starts where you cannot see it. It waits for you, but not for ever.
   stalk(i){const p=this.player,L=this.dens;let b=i??0,bs=-1e9;if(i===undefined)L.forEach(([x,z],j)=>{const d=hyp(x-p.x,z-p.z),s=(d<55?-200:0)-Math.abs(d-90)+(this.sees(p,x,z)?-60:0);if(s>bs){bs=s;b=j;}});
-    const[x,z]=L.splice(b,1)[0],u=this.foe('heavy',x,99,z,'tiger');u.goal=u.prey=true;u.wait=46;u.h=Math.atan2(p.z-u.z,p.x-u.x);u.born=this.t;this.pose(u,0);if(i===undefined){const w=this.way2(u);this.ui.toast(`Tiger engine ${w}.`);}return u;}
+    const[x,z]=L.splice(b,1)[0],u=this.foe('heavy',x,99,z,this.map.huntKind||'tiger');u.goal=u.prey=true;u.wait=46;u.h=Math.atan2(p.z-u.z,p.x-u.x);u.born=this.t;this.pose(u,0);if(i===undefined){const w=this.way2(u);this.ui.toast(`${this.quarry} engine ${w}.`);}return u;}
   way2(u){const p=this.player,a=wrap(Math.atan2(u.z-p.z,u.x-p.x)-p.h);return Math.abs(a)<.7?'ahead':Math.abs(a)>2.4?'behind you':a>0?'on your right':'on your left';}
   // ---- keeping score ----
+  get quarry(){return this.map.huntName||'Tiger';}
   get ridge(){const m=this.map;return m.goal==='hold'&&!m.guard&&!this.endless;}
   progress(dt){const m=this.map,p=this.player;if(this.endless)return super.progress(dt);
     if(m.goal==='column'){if(this.cpI>=m.lead.length&&(this.colT-=dt)<=0){this.colT=rand(...m.column.gap);if(this.units.filter(u=>u.col).length<(this.low?3:4))this.truckIn();}
       if(this.wrecked>=m.column.need)return this.finish(true);if(this.t>m.time)return this.finish(false,m.late);}
-    if(m.goal==='hunt'){const q=this.units.find(u=>u.prey);if(this.bag>=m.prey)return this.finish(true);if(!q){if((this.stalkT-=dt)<=0)this.stalk();}else if(q.wait&&this.t-q.born>(this.bag?38:75)){q.wait=0;this.ui.toast(`The Tiger is moving, ${this.way2(q)}.`);}}
+    if(m.goal==='tally'){const T=m.tally;if(this.bag>=T.need)return this.finish(true);if(this.cpI>=m.lead.length&&(this.colT-=dt)<=0){this.colT=rand(...T.gap);if(this.fighting.filter(u=>u.speed).length<this.cap())for(let i=0;i<(T.n||1);i++)this.arrive(T.type||'tank',pick(T.from||['ahead']));}}
+    if(m.goal==='hunt'){const q=this.units.find(u=>u.prey);if(this.bag>=m.prey)return this.finish(true);if(!q){if((this.stalkT-=dt)<=0)this.stalk();}else if(q.wait&&this.t-q.born>(this.bag?38:75)){q.wait=0;this.ui.toast(`The ${this.quarry} is moving, ${this.way2(q)}.`);}}
     if(this.race==='on'){const c=this.cps.at(-1);if(this.routeDone()){this.race='won';this.earn(80);this.say(c,10,'First to the ridge','#9dffc0',1.5);}else if(this.t>m.race){this.race='lost';this.sfx.radio();this.ui.toast('Panthers have reached the ridge. Take it from them.');for(const s of[-9,9]){const u=this.foe('heavy',c.x+6,99,c.z+s);u.cool=rand(2,4);}}}
     if(this.ridge&&this.heldAt!==undefined){const c=this.cps.at(-1),off=hyp(p.x-c.x,p.z-c.z)>(m.near||46);this.waveT=99;this.due=0;
-      if(off){this.heldAt+=dt;if((this.offT+=dt)>1.5&&!this.offSaid){this.offSaid=true;this.ui.toast('You are off the ridge. The clock has stopped.');}}else{this.offT=0;this.offSaid=false;}
-      if(!this.halfway&&this.t-this.heldAt>m.time*.5){this.halfway=true;this.sfx.reinforce();this.ui.toast('A Sherman of C Company has reached the ridge.');this.ally(p.x-14,p.z+5);}
-      if(this.rushI<m.rush.length&&(this.rushT-=dt)<=0){if(this.fighting.filter(u=>u.speed).length>=this.cap()-1)this.rushT=4;else{const w=m.rush[this.rushI++];for(const[t,n]of w)for(let i=0;i<n;i++)this.arrive(t,rand(-.55,.55));this.rushT=m.pace*rand(.85,1.15);this.sfx.radio();this.ui.toast(pick(['Engines down in the valley.','More of them, climbing the slope.','Here they come again, up from Bezange.']));}}}
+      if(off){this.heldAt+=dt;if((this.offT+=dt)>1.5&&!this.offSaid){this.offSaid=true;this.ui.toast(`You are off the ${m.spot||'ridge'}. The clock has stopped.`);}}else{this.offT=0;this.offSaid=false;}
+      if(!this.halfway&&this.t-this.heldAt>m.time*.5){this.halfway=true;this.sfx.reinforce();this.ui.toast(m.relief||'A Sherman of C Company has reached the ridge.');this.ally(p.x-14,p.z+5);}
+      if(this.rushI<m.rush.length&&(this.rushT-=dt)<=0){if(this.fighting.filter(u=>u.speed).length>=this.cap()-1)this.rushT=4;else{const w=m.rush[this.rushI++];for(const[t,n]of w)for(let i=0;i<n;i++)this.arrive(t,rand(-.55,.55));this.rushT=m.pace*rand(.85,1.15);this.sfx.radio();this.ui.toast(pick(m.rushSay||['Engines down in the valley.','More of them, climbing the slope.','Here they come again, up from Bezange.']));}}}
     super.progress(dt);}
   mine(){const m=this.map;if(m.goal==='column')return[`Trucks wrecked: ${this.wrecked} of ${m.column.need}, ${clock(m.time-this.t)} left`,this.wrecked/m.column.need];
-    if(m.goal==='hunt'){const q=this.units.find(u=>u.prey),p=this.player;return[q?`Tiger ${this.bag+1} of ${m.prey}: ${Math.round(hyp(q.x-p.x,q.z-p.z))} m, ${this.way2(q)}`:`Tigers destroyed: ${this.bag} of ${m.prey}`,this.bag/m.prey];}
-    if(this.ridge){if(this.heldAt!==undefined)return[this.offT>1?'Get back on the ridge':`Hold the ridge ${clock(m.time-this.t+this.heldAt)}`,clamp((this.t-this.heldAt)/m.time)];return[this.race==='on'?`Panthers reach the ridge in ${clock(m.race-this.t)}`:m.take,this.cpI/Math.max(1,this.cps.length)];}return null;}
+    if(m.goal==='tally')return[`${m.tally.say}: ${this.bag} of ${m.tally.need}`,this.bag/m.tally.need];
+    if(m.goal==='hunt'){const q=this.units.find(u=>u.prey),p=this.player;return[q?`${this.quarry} ${this.bag+1} of ${m.prey}: ${Math.round(hyp(q.x-p.x,q.z-p.z))} m, ${this.way2(q)}`:`${this.quarry}s destroyed: ${this.bag} of ${m.prey}`,this.bag/m.prey];}
+    if(this.ridge){if(this.heldAt!==undefined)return[this.offT>1?`Get back to the ${m.spot||'ridge'}`:`Hold the ${m.spot||'ridge'} ${clock(m.time-this.t+this.heldAt)}`,clamp((this.t-this.heldAt)/m.time)];return[this.race==='on'?`Panthers reach the ridge in ${clock(m.race-this.t)}`:m.take,this.cpI/Math.max(1,this.cps.length)];}return null;}
   objective(){const o=super.objective();if(this.endless||this.state==='menu'||!this.player)return o;const q=this.mine();return q?this.cp?[o[0],o[1],q[0]]:q:o;}
   // ---- fog and star shells ----
   step(dt){super.step(dt);const m=this.map,p=this.player;if(this.state==='menu'||!p)return;
     if(m.murk&&!this.endless){const k=smooth(m.murk.hold,m.murk.hold+m.murk.T,this.t);this.murk=m.murk.from*(1-k);if(k>.02&&!this.lifting){this.lifting=true;this.sfx.radio();this.ui.toast('The fog is lifting. You can see further, and so can they.');}}
     if(m.flare)this.night(dt);this.eyes();}
   night(dt){const S=this.star,p=this.player,s=this.map.sky,M=this.endless?this.mood:null;
-    if(S){S.t+=dt;S.y-=dt*2.6;S.x+=dt*(this.wind||0)*.4;const up=clamp(S.t/.5),dn=clamp((S.T-S.t)/2.2);this.glow=up*dn*(.9+.1*Math.sin(S.t*23)*Math.sin(S.t*7.3));
+    if(this.map.bolts){if(S){S.t+=dt;const k=S.t;this.glow=k<.09?1:k<.17?.25:k<.3?1.15:Math.max(0,1-(k-.3)/.9);if(!S.boom&&k>S.late){S.boom=1;this.sfx.thud?.(S.x,S.z);}if(k>S.T){this.star=null;this.glow=0;this.starT=rand(...this.map.flare);}}
+      else if((this.starT-=dt)<=0){this.star={x:p.x+rand(-80,80),z:p.z+rand(-60,60),y:200,t:0,T:2.4,late:rand(.5,1.9)};if(!this.starN++&&this.state==='play')this.ui.toast('Lightning! You can see them while it lasts, and they can see you.');}}
+    else if(S){S.t+=dt;S.y-=dt*2.6;S.x+=dt*(this.wind||0)*.4;const up=clamp(S.t/.5),dn=clamp((S.T-S.t)/2.2);this.glow=up*dn*(.9+.1*Math.sin(S.t*23)*Math.sin(S.t*7.3));
       if(!this.low||(S.n=(S.n||0)+1)%2)this.fx.add({x:S.x,y:S.y,z:S.z,vx:0,vy:0,vz:0,life:.1,s0:1.5*this.glow+.3,s1:1.1,c:[9,8.4,6.8],a:1,heat:1.5,drag:0});if(Math.random()<dt*9)this.fx.add({x:S.x,y:S.y+.6,z:S.z,vx:0,vy:1.2,vz:0,life:2.4,s0:.4,s1:1.6,c:[.5,.5,.48],a:.28,drag:.6,w:.5});
       if(S.t>S.T){this.star=null;this.glow=0;this.starT=rand(...this.map.flare);}}
     else if((this.starT-=dt)<=0&&this.state==='play'){const a=p.h+rand(-.5,.5),d=rand(44,70),x=clamp(p.x+Math.cos(a)*d,-130,235),z=clamp(p.z+Math.sin(a)*d,this.zone[0],this.zone[1]);this.star={x,z,y:this.ter.at(x,z)+44,t:0,T:13};this.sfx.thud?.(x,z);if(!this.starN++)this.ui.toast('Star shell! Pick your targets while the light lasts.');}

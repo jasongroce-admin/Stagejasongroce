@@ -34,6 +34,17 @@ const WEAR={
   su:{coat:0x6d6440,legs:0x5c5437,web:0x4c3524,shin:0x1b1816,boot:0x1b1816,helm:0x414b35,shins:'boot'},
   de:{coat:0x565a48,legs:0x4f4f45,web:0x1d1a17,shin:0x1b1816,boot:0x1b1816,helm:0x3f4137,shins:'boot'},
   jp:{coat:0x786b42,legs:0x6c603b,web:0x5d4329,shin:0x746842,boot:0x3b281a,helm:0x6b6040,shins:'wrap'}};
+// More armies. like: whose shapes they share; the colours and helmets are their own.
+Object.assign(WEAR,{
+  it:{coat:0x8f8560,legs:0x7f7757,web:0x6d7058,shin:0x77704f,boot:0x2c2018,helm:0x5c6048,shins:'wrap',like:'jp'},
+  pl:{coat:0x6b6544,legs:0x5f5a3d,web:0x6a4a2c,shin:0x655f40,boot:0x2a1d14,helm:0x565a42,shins:'wrap',like:'de'},
+  cn:{coat:0x6c7680,legs:0x626b74,web:0x8a7f58,shin:0x5c656e,boot:0x24201c,helm:0x555a4a,shins:'wrap',like:'jp'},
+  fi:{coat:0xcfd0cc,legs:0xc4c5c0,web:0x4c3524,shin:0x2a211a,boot:0x2a211a,helm:0xc8c9c4,shins:'boot',like:'su'},
+  fr:{coat:0x7a6c4a,legs:0x6e6143,web:0x6a4a2c,shin:0x6b5f42,boot:0x33241a,helm:0x4f5846,shins:'wrap',like:'de'},
+  au:{coat:0x565b3c,legs:0x50553a,web:0x847a54,shin:0x7d7450,boot:0x2b1d14,helm:0x575337,shins:'gaiter',like:'uk'},
+  ca:{coat:0x565437,legs:0x504e33,web:0x857b55,shin:0x8a815c,boot:0x1c1917,helm:0x4c4f35,shins:'anklet',like:'uk'},
+  in:{coat:0x54593a,legs:0x4e5337,web:0x6f6a48,shin:0x6a6646,boot:0x2b1d14,helm:0x575337,shins:'wrap',like:'uk'}});
+const kin=n=>WEAR[n].like||n;
 const SKIN=C(0xb29078),DARK=C(0x1c1916),STEEL=C(0x2b2c2f),BRASS=C(0x8a6b34),WHITE=C(0x8d8478);
 const HELMETS={
   us:q=>[drape([[-.028,.134,.119,-.008],[-.012,.139,.124,-.006],[.03,.138,.123,-.006],[.075,.124,.11,-.008],[.112,.092,.082,-.008],[.134,.045,.04,-.008]],q?22:8,.004,1,q?10:4,1,.004),pad(.055,.012,.17,.137,-.016,0,-.22,0,10,.8)],
@@ -41,8 +52,13 @@ const HELMETS={
   su:q=>[drape([[-.03,.14,.124,-.008],[-.016,.143,.126,-.006],[.03,.136,.12,-.004],[.08,.121,.107,-.005],[.118,.086,.077,-.006],[.14,.04,.036,-.006]],q?22:8,.002,1,q?10:4,1,.004),pad(.05,.012,.15,.135,-.006,0,-.3,0,10,.8)],
   de:q=>[drape([[-.05,.142,.131,-.03],[-.038,.142,.13,-.026],[-.012,.133,.119,-.011],[.02,.131,.117,-.005],[.075,.121,.108,-.004],[.114,.089,.08,-.004],[.136,.043,.039,-.004]],q?22:8,.002,1,q?12:4,1,.004),pad(.06,.013,.17,.128,-.02,0,-.3,0,10,.8)],
   jp:q=>[drape([[-.02,.14,.124,-.006],[-.01,.143,.126,-.006],[.0,.13,.115,-.004],[.05,.124,.11,-.004],[.1,.094,.084,-.004],[.13,.045,.04,-.004]],q?22:8,.002,1,q?10:4,1,.004),pad(.03,.012,.12,.137,-.012,0,-.2,0,8,.8)]};
+// Italy's rounded M33, Poland's wz. 31, France's Adrian with its crest, and the rest in the shapes they shared.
+HELMETS.it=q=>[drape([[-.034,.137,.122,-.008],[-.02,.139,.124,-.006],[.03,.134,.12,-.004],[.085,.118,.106,-.004],[.122,.084,.074,-.004],[.144,.038,.034,-.004]],q?22:8,.002,1,q?10:4,1,.004)];
+HELMETS.pl=q=>[drape([[-.04,.146,.13,-.012],[-.03,.143,.127,-.01],[.02,.133,.118,-.004],[.08,.12,.107,-.004],[.118,.086,.076,-.004],[.14,.04,.036,-.004]],q?22:8,.002,1,q?10:4,1,.004)];
+HELMETS.fr=q=>[drape([[.0,.172,.142,.004],[.006,.174,.144,.004],[.014,.136,.12,0],[.07,.126,.112,-.002],[.112,.094,.084,-.002],[.134,.042,.038,-.002]],q?22:8,.002,1,q?10:4,1,.004),pad(.2,.022,.016,-.012,.134,0,0,0,8,.6)];
+HELMETS.cn=HELMETS.de;HELMETS.fi=HELMETS.su;HELMETS.au=HELMETS.ca=HELMETS.in=HELMETS.uk;
 // Everything one man is made of. tank: the crew's own overalls and headgear come in through hat.
-export function body(n,{tank,medic,hat,cols,q=1,alt=0}={}){LO=!q;const W={...WEAR[n],...cols},coat=C(W.coat),legs=C(W.legs),web=C(W.web),boot=C(W.boot),shin=C(W.shin),dk=c=>c.clone().multiplyScalar(.82),N=q?18:7,L=q?12:5,lea=n==='su'||n==='de'||n==='jp'?2:5,add=[];
+export function body(n,{tank,medic,hat,cols,q=1,alt=0}={}){LO=!q;const nat=n,W={...WEAR[n],...cols};n=kin(n);const coat=C(W.coat),legs=C(W.legs),web=C(W.web),boot=C(W.boot),shin=C(W.shin),dk=c=>c.clone().multiplyScalar(.82),N=q?18:7,L=q?12:5,lea=n==='su'||n==='de'||n==='jp'?2:5,add=[];
   const torso=[[coat,[drape(tank?[[-.13,.118,.166],[-.03,.125,.172],[.07,.117,.158,.004],[.2,.124,.172,.01],[.33,.128,.187,.01],[.42,.106,.182,0],[.465,.078,.135,-.006],[.5,.055,.07,-.004]]
     :[[-.2,.168,.214,.004],[-.12,.158,.204],[-.02,.136,.184],[.07,.124,.168,.004],[.2,.139,.192,.014],[.33,.144,.21,.014],[.425,.122,.214,0],[.462,.099,.17,-.006],[.485,.07,.1,-.005],[.505,.055,.07,-.004]],N,.022,n.charCodeAt(0),q?18:6)],0],
     [dk(coat),[drape([[.468,.071,.08,-.004],[.5,.066,.073,0],[.535,.059,.064,.004]],q?14:8,.02,3,4),...(q?[box(.01,.44,.022,.132,.2,0,-.035),...both(s=>[pad(.022,.095,.085,.134,.305,s*.088,-.06),pad(.026,.028,.09,.139,.342,s*.088,-.06)]),...(tank?[]:both(s=>pad(.02,.09,.09,.134,-.1,s*.105,.02))),...both(s=>pad(.05,.014,.1,-.005,.447,s*.135,0,s*.05,8))]:[])],0],
@@ -66,8 +82,8 @@ export function body(n,{tank,medic,hat,cols,q=1,alt=0}={}){LO=!q;const W={...WEA
   const hd=[[SKIN,[head(q),...(q?both(ear):[])],1]];if(q)hd.push([WHITE,both(s=>orb(.0125,.0752,.0085,s*.0305,.75,.4,1.05,8)),1],[C(0x15110e),both(s=>orb(.0056,.0822,.0088,s*.0302,.6,.85,1,6)),2]);
   // Helmets in the field: a net with scraps of leaf and cloth in it, or a cover in camouflage cloth. Soviet and Japanese
   // soldiers often wore the cap instead.
-  if(!hat&&alt&&(n==='su'||n==='jp'))hd.push([dk(coat),n==='su'?[grid(q?16:8,q?6:3,(t,v)=>{const c=Math.cos(t),s=Math.sin(t),h=v;return[c*(.122-.012*h)-.004,.055+h*.085,s*(.1-.085*h**1.4)];},.002).rotateX(.12)]:[drape([[.02,.118,.102,-.006],[.05,.12,.104,-.006],[.1,.106,.092,-.008],[.125,.06,.054,-.01]],q?18:8,.012,1,q?6:3,1,.004),pad(.075,.01,.13,.135,.028,0,-.2,0,8,.8),box(.012,.1,.17,-.118,-.045,0,.12)],0],[C(0x8a2a20),[box(.012,.022,.022,.121,.095,0)],3]);
-  else if(hat)hd.push(...hat);else hd.push([C(W.helm),HELMETS[n](q).map(g=>g.rotateZ(n==='de'?.12:.07).translate(-.006,n==='uk'?.02:.05,0)),alt&&n==='de'?6:alt||n==='uk'?7:3],...(q&&(alt||n==='uk')?[0x4a5230,0x5c4f30,0x39422a].map((c,k)=>[C(c),Array.from({length:4},(_,i)=>{const a=(i*3+k)*.52+k,e=.35+((i*7+k*5)%5)*.17,r=n==='uk'?1.12:1;return box(.05,.007,.022).rotateZ(.5-e).rotateX((i-1.5)*.5).rotateY(-a).translate(Math.cos(a)*Math.cos(e)*.136*r-.006,.05+(n==='uk'?-.005:0)+Math.sin(e)*.1,Math.sin(a)*Math.cos(e)*.122*r);}),5]):[]),[DARK,LO?[]:[tube([[.012,.03,-.092],[.03,-.05,-.08],[.055,-.112,-.045],[.072,-.137,0],[.055,-.112,.045],[.03,-.05,.08],[.012,.03,.092]],.0055)],2]);
+  if(!hat&&alt&&(nat==='su'||nat==='jp'))hd.push([dk(coat),n==='su'?[grid(q?16:8,q?6:3,(t,v)=>{const c=Math.cos(t),s=Math.sin(t),h=v;return[c*(.122-.012*h)-.004,.055+h*.085,s*(.1-.085*h**1.4)];},.002).rotateX(.12)]:[drape([[.02,.118,.102,-.006],[.05,.12,.104,-.006],[.1,.106,.092,-.008],[.125,.06,.054,-.01]],q?18:8,.012,1,q?6:3,1,.004),pad(.075,.01,.13,.135,.028,0,-.2,0,8,.8),box(.012,.1,.17,-.118,-.045,0,.12)],0],[C(0x8a2a20),[box(.012,.022,.022,.121,.095,0)],3]);
+  else if(hat)hd.push(...hat);else hd.push([C(W.helm),HELMETS[nat](q).map(g=>g.rotateZ(n==='de'?.12:.07).translate(-.006,n==='uk'||nat==='fr'?.02:.05,0)),alt&&n==='de'?6:alt||n==='uk'?7:3],...(q&&(alt||n==='uk')?[0x4a5230,0x5c4f30,0x39422a].map((c,k)=>[C(c),Array.from({length:4},(_,i)=>{const a=(i*3+k)*.52+k,e=.35+((i*7+k*5)%5)*.17,r=n==='uk'?1.12:1;return box(.05,.007,.022).rotateZ(.5-e).rotateX((i-1.5)*.5).rotateY(-a).translate(Math.cos(a)*Math.cos(e)*.136*r-.006,.05+(n==='uk'?-.005:0)+Math.sin(e)*.1,Math.sin(a)*Math.cos(e)*.122*r);}),5]):[]),[DARK,LO?[]:[tube([[.012,.03,-.092],[.03,-.05,-.08],[.055,-.112,-.045],[.072,-.137,0],[.055,-.112,.045],[.03,-.05,.08],[.012,.03,.092]],.0055)],2]);
   // Sleeves: full at the shoulder, creased at the elbow, gathered at the wrist
   const uarm=[[coat,[drape([[.05,.012,.012,0],[.037,.05,.046],[0,.069,.064],[-.05,.073,.067],[-.13,.067,.062],[-.22,.061,.057],[-.285,.054,.051]],L,.05,2,q?12:3)],0]],
     farm=[[coat,[drape([[.03,.054,.051],[-.03,.062,.057],[-.1,.056,.051],[-.165,.045,.042]],L,.055,5,q?9:3)],0],[dk(coat),[drape([[-.158,.045,.041],[-.19,.043,.039]],L,.01,1,2)],0],
@@ -90,18 +106,19 @@ export function body(n,{tank,medic,hat,cols,q=1,alt=0}={}){LO=!q;const W={...WEA
 // k: how long, how dark the wood, and whether it has a magazine below.
 const LONG={us:[.9,0x4a2e1a],uk:[.92,0x4e331e,1],su:[1.02,0x553620],de:[.93,0x46301f],jp:[1.05,0x5a4024]};
 const shape=(L,k)=>L.map(([c,gs,t])=>[c,gs.map(g=>g.scale(k,1,1)),t]);
-export function rifle(n='us'){const[k,w,mag]=LONG[n],WOOD=C(w);return shape([...(mag?[[STEEL,[box(.09,.075,.024,.075,-.045,0,.1)],3]]:[]),[WOOD,[drape([[-.401,.001,.001],[-.4,.058,.019],[-.36,.06,.021,-.002],[-.22,.047,.02,-.012],[-.12,.032,.018,-.02],[-.04,.026,.018,-.03],[.04,.029,.02,-.034],[.2,.026,.021,-.036],[.42,.021,.017,-.04],[.5,.016,.014,-.042],[.502,.001,.001,-.042]],10,0,1,20,.8).rotateZ(-PI/2)],4],
+const GUNLIKE={rifle:{it:'jp',pl:'de',cn:'de',fi:'su',fr:'uk'},smg:{it:'us',pl:'jp',cn:'jp',fi:'su',fr:'jp'},lmg:{it:'uk',pl:'us',cn:'uk',fi:'su',fr:'uk'}},as=(k,n)=>GUNLIKE[k][n]||(WEAR[n].like==='uk'?'uk':n);
+export function rifle(n='us'){n=as('rifle',n);const[k,w,mag]=LONG[n],WOOD=C(w);return shape([...(mag?[[STEEL,[box(.09,.075,.024,.075,-.045,0,.1)],3]]:[]),[WOOD,[drape([[-.401,.001,.001],[-.4,.058,.019],[-.36,.06,.021,-.002],[-.22,.047,.02,-.012],[-.12,.032,.018,-.02],[-.04,.026,.018,-.03],[.04,.029,.02,-.034],[.2,.026,.021,-.036],[.42,.021,.017,-.04],[.5,.016,.014,-.042],[.502,.001,.001,-.042]],10,0,1,20,.8).rotateZ(-PI/2)],4],
   [STEEL,[cylX(.0095,.0085,.6,.32,.052,0,8),box(.21,.03,.028,.06,.058,0),cylX(.007,.007,.055,-.02,.06,0,6),cylX(.0055,.0055,.05,.0,.055,.035,6),orb(.011,.0,.045,.055),box(.006,.022,.004,.87,.07,0),box(.03,.014,.018,.2,.078,0),tube([[-.01,.005,0],[.03,-.02,0],[.07,.0,0]],.004),box(.02,.045,.024,.42,.045,0)],3],
   [C(0x4a3524),[tube([[-.32,-.055,.0],[-.1,-.085,.012],[.2,-.055,.012],[.42,.02,.0]],.007)],2]],k);}
 // Submachine guns: Thompson, Sten, PPSh, MP 40, Type 100
 const stock=(l,c=0x4a2e1a)=>[C(c),[box(l,.07,.032,-.08-l/2,-.01,0,.13),box(.05,.1,.03,-.03,-.03,0,-.3)],4];
-export function smg(n='us'){const R=[STEEL,[cylX(.02,.02,.36,-.06,.045,0,8),cylX(.011,.011,.2,.3,.045,0,8),box(.012,.02,.006,.48,.066,0)],3];
+export function smg(n='us'){n=as('smg',n);const R=[STEEL,[cylX(.02,.02,.36,-.06,.045,0,8),cylX(.011,.011,.2,.3,.045,0,8),box(.012,.02,.006,.48,.066,0)],3];
   if(n==='us')return[stock(.26),R,[STEEL,[box(.032,.19,.026,.13,-.075,0,.03)],3],[C(0x4a2e1a),[box(.16,.032,.036,.26,.02,0)],4]];
   if(n==='uk')return[R,[STEEL,[box(.03,.024,.2,.17,.045,.11),cylX(.018,.018,.16,.2,.045,0,8),tube([[-.06,.04,0],[-.3,.02,0],[-.31,-.07,0],[-.1,.0,0]],.009)],3]];
   if(n==='su')return[stock(.27,0x553620),R,[STEEL,[box(.26,.05,.045,.3,.045,0),strip(new THREE.CylinderGeometry(.07,.07,.045,14).rotateZ(PI/2).translate(.13,-.045,0))],3],[C(0x553620),[box(.24,.045,.04,.03,.01,0)],4]];
   if(n==='de')return[R,[STEEL,[box(.03,.22,.026,.17,-.09,0,.04),tube([[-.06,.02,0],[-.12,-.02,0],[-.33,-.03,0]],.009),box(.012,.09,.03,-.34,-.03,0),box(.045,.09,.028,-.02,-.03,0,-.25)],3]];
   return[stock(.27,0x5a4024),R,[STEEL,[box(.028,.024,.17,.12,.045,.1)],3],[C(0x5a4024),[box(.26,.04,.036,.1,.012,0)],4]];}
 // Squad machine guns: BAR, Bren, DP-27, MG 42, Type 99
-export function lmg(n='us'){const L=n==='de'?.62:.5,R=[STEEL,[box(.34,.06,.045,.1,.045,0),cylX(n==='de'?.026:.018,n==='de'?.026:.014,L,.26,.055,0,8),cylX(.02,.028,.06,.26+L,.055,0,8),...both(s=>tube([[.6,.04,s*.015],[.66,-.1,s*.05],[.7,-.2,s*.075]],.007))],3],W=stock(.27,{us:0x4a2e1a,uk:0x4e331e,su:0x553620,de:0x2c231c,jp:0x5a4024}[n]);
+export function lmg(n='us'){n=as('lmg',n);const L=n==='de'?.62:.5,R=[STEEL,[box(.34,.06,.045,.1,.045,0),cylX(n==='de'?.026:.018,n==='de'?.026:.014,L,.26,.055,0,8),cylX(.02,.028,.06,.26+L,.055,0,8),...both(s=>tube([[.6,.04,s*.015],[.66,-.1,s*.05],[.7,-.2,s*.075]],.007))],3],W=stock(.27,{us:0x4a2e1a,uk:0x4e331e,su:0x553620,de:0x2c231c,jp:0x5a4024}[n]);
   const mag={us:[box(.055,.13,.028,.13,-.045,0)],uk:[box(.05,.17,.026,.12,.15,0,-.25)],jp:[box(.05,.15,.026,.12,.14,0,-.2)],su:[strip(new THREE.CylinderGeometry(.115,.125,.03,16).translate(.12,.095,0))],de:[pad(.12,.11,.1,.1,-.01,.085,0,0,8),tube([[.1,.07,.04],[.1,.03,.075],[.1,-.04,.08]],.012)]}[n];return[W,R,[n==='de'?C(0x6b5a30):STEEL,mag,3]];}
 export {SKIN,WEAR,orb,both};

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import {clamp,damp,pick,rand,save} from './core.js';
 import {Bomber} from './bomber.js';
 import {Haze} from './haze.js';
+import {pull} from './nations.js';
 // What the briefing officer says. goal: the task. stops: one line for each checkpoint. watch: the thing to look out for.
 const PLAN={
   arras:{goal:'The supply columns of Rommel’s division use this road. Wreck twelve vehicles before the dive bombers arrive at six.',stops:['From here you can see the road both ways. They come in groups, from either end.'],watch:'Small guns cannot hurt you. The 88 near Mercatel can. Your gun has no explosive shell, so aim well.'},
@@ -23,6 +24,7 @@ const PLAN={
   cologne:{goal:'Fight through the ruins to the cathedral, and on to the Rhine.',stops:['Watch the side streets.','Climb the heaps or smash a way round.','The Panther knows you are coming.','The river. Reach it and the city is taken.'],watch:'Walls do not stop you. Drive through a building to come out where they are not looking.'},
   remagen:{goal:'Take this bridge in one piece, then keep it standing until help crosses.',stops:['Clear the street down to the river.','The west towers. They may try to blow it as you arrive.','The far bank. Hold here with your back to the bridge.'],watch:'Once the bridge is yours, dive bombers will go for it. Shoot them down.'},
   zossen:{goal:'Somewhere in here is a tank of 188 tonnes. Break its escort, then stop it.',stops:['The forest road, with mines on tracks.','The bunkers. Good walls to hide behind.','The rail yard, where it comes out to meet you.'],watch:'Aim high. Knock out its cannon and its radio mast before you go for the hull.'}};
+Object.assign(PLAN,pull('plan'));
 const BONUS=[{t:'Destroy 3 motorcycles',n:3,f:u=>u.type==='moto'},{t:'Stop a truck that is running away',n:1,f:u=>!!u.load},{t:'Hit 3 enemies from the side or rear',n:3,side:1},{t:'Bring down 3 buildings',n:3,fall:1},{t:'Destroy 2 anti-tank guns',n:2,f:u=>u.type==='turret'},{t:'Destroy 3 enemies in one air raid',n:3,raid:1}];
 export const RANKS=['Recruit','Private','Corporal','Sergeant','Staff Sergeant','Lieutenant','Captain','Major','Colonel','General'];
 // Experience needed for each rank grows as you go.

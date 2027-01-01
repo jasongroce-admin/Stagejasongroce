@@ -21,6 +21,7 @@ const twin=new WeakMap();
 export function many(m){let q=twin.get(m);if(!q){q=m.clone();q.onBeforeCompile=m.onBeforeCompile;q.customProgramCacheKey=()=>m.customProgramCacheKey()+'*';q.userData.one=1;twin.set(m,q);twin.set(q,q);}return q;}
 const shade=new THREE.MeshBasicMaterial(),PLAIN=THREE.Material.prototype.onBeforeCompile;
 const kindOf=m=>m.userData.c2!==undefined?cloth:m.type==='MeshStandardMaterial'&&m.onBeforeCompile===PLAIN&&!m.map&&!m.transparent&&!m.vertexColors&&m.side===THREE.FrontSide&&!m.emissive.getHex()?flat:m;
+export {flat,cloth};
 const fill=(n,k,v)=>{const a=new Float32Array(n*k);for(let i=0;i<n;i++)for(let j=0;j<k;j++)a[i*k+j]=v[j];return new THREE.BufferAttribute(a,k);};
 // One part's shape with its place and its material's looks baked in.
 function bake(o,mat){const g=(o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()),n=g.attributes.position.count,m=o.material;o.updateMatrix();if(!o.isInstancedMesh)g.applyMatrix4(o.matrix);if(mat===m)return g;const c=m.color;g.setAttribute('color',fill(n,3,[c.r,c.g,c.b]));if(mat===flat)g.setAttribute('aRM',fill(n,2,[m.roughness,m.metalness]));else{const d=new THREE.Color(m.userData.c2);g.setAttribute('aC2',fill(n,3,[d.r,d.g,d.b]));}return g;}
@@ -36,7 +37,7 @@ export function slim(v){if(!v.g||!v.meshes)return v;
   v.g.traverse(o=>{if(o.isInstancedMesh)o.material=many(o.material);});
   const spots=[];v.g.traverse(o=>{if(!o.isMesh&&o.children.some(c=>c.isMesh))spots.push(o);});
   for(const G of spots){const sets=new Map(),dark={0:[],1:[]};
-    for(const o of[...G.children]){if(!o.isMesh||!o.castShadow||!o.visible)continue;const man=o.userData.man?1:0;
+    for(const o of[...G.children]){if(!o.isMesh||!o.castShadow||!o.visible||o.userData.shade)continue;const man=o.userData.man?1:0;
       if(!pin.has(o)||o.isInstancedMesh){o.updateMatrix();const q=only(o.geometry);
         if(o.isInstancedMesh){// Belts and wheels: simple blocks are enough for a shadow
           q.computeBoundingBox();const b=q.boundingBox,s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),r=o!==v.trk&&Math.abs(s.x-s.y)<.05,P=only(r?new THREE.CylinderGeometry(s.x/2,s.x/2,s.z,14).rotateX(Math.PI/2):new THREE.BoxGeometry(s.x*1.15,s.y,s.z)).translate(c.x,c.y,c.z);for(let i=0;i<o.count;i++){o.getMatrixAt(i,M4);dark[man].push(P.clone().applyMatrix4(M4).applyMatrix4(o.matrix));}}

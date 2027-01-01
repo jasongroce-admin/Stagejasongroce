@@ -27,7 +27,7 @@ class Veh extends Base{
     put(b,this.wmat||steel);if(h.length)put(h,grille);if(style!=='steel'&&style!=='spk'){const T=[[q-.01,-w/2],[r-.025,-w/2],[r,-w/2+.035],[r,w/2-.035],[r-.025,w/2],[q-.01,w/2]].map(a=>new THREE.Vector2(...a));put([strip(new THREE.LatheGeometry(T,30).rotateX(PI/2))],rubber);}this.roll(0);}
   // Track belt drawn round the wheels it really runs on. f and r: front and rear wheel [x,y,radius]. up: rollers or wheel tops under the upper run.
   belt({x0,x1,f,r,up=[],z,w,y=.05}){const P=[[x0,y]];for(let i=1;i<6;i++)P.push([x0+(x1-x0)*i/6,y]);P.push([x1,y]);const arc=(c,a,b)=>{for(let i=0;i<=6;i++){const t=(a+(b-a)*i/6)*PI/180;P.push([c[0]+Math.cos(t)*(c[2]+.05),c[1]+Math.sin(t)*(c[2]+.05)]);}};arc(f,-52,88);const U=[[f[0],f[1]+f[2]+.05],...up.map(u=>[u[0],u[1]+.05]),[r[0],r[1]+r[2]+.05]];for(let i=1;i<U.length;i++){const a=U[i-1],b=U[i],sag=Math.min(.06,Math.abs(a[0]-b[0])*.035);P.push([(a[0]+b[0])/2,(a[1]+b[1])/2-sag]);if(i<U.length-1)P.push(b);}arc(r,92,232);
-    this.lw=w/.54;this.lh=.85;const n=Math.round(((f[0]-r[0])*2+3)/.185);this.tracks(P,[-z,z],n);}
+    if(this.pitch){this.lw=this.lh=1;return this.tracks(P,[-z,z],0);}this.lw=w/.54;this.lh=.85;const n=Math.round(((f[0]-r[0])*2+3)/.185);this.tracks(P,[-z,z],n);}
   // Closing up: gun sits at (x,y) on the turret, L long, and the game needs to know where the muzzle is.
   arm(tx,ty,bx,by,L,len,wid,high){this.barrel.position.set(bx,by,0);this.mh=ty+by;this.muzzle=(tx+bx+L)/.9-.75;this.hl=len/2*SIZE;this.hw=wid/2*SIZE;this.ht=high*SIZE;this.scale=SIZE;this.g.scale.setScalar(SIZE);return this;}
   // Heavy bolts or rivets in a line down both sides.
@@ -257,6 +257,9 @@ function pak36(p,mark){const v=new Veh();v.wmat2=p;tyre(v,[[0,.4]],.4,[-.5,.5],.
   const t=v.gun(0,.62);v.add(t,p,[...both(s=>loft([[.3,s*.1],[.34,s*.1],[.16,s*.62],[.12,s*.62]],-.36,[[.1,s*.1],[.14,s*.1],[-.02,s*.56],[-.06,s*.56]],.34)),box(.04,.2,.24,.2,.3,0,.3)]);v.add(v.barrel,p,[box(.6,.14,.16,-.15),cylX(.045,.045,.6,.1,-.09,0,10),...tubeGun([[.1,.055],[.5,.045],[.52,.034],[1.55,.028],[1.56,.036],[1.62,.036]])]);v.add(v.barrel,grille,[bore(1.622,.018)]);
   men(v,v.g,'de',[{pose:'kneel',x:-.6,y:.44,z:.42},{pose:'kneel',x:-.7,y:.44,z:-.38}]);v.add(v.g,wood,[box(.5,.18,.3,-1.4,.12,-1,0,.3),box(.5,.18,.3,-1.1,.12,1.05,0,-.2)]);v.arm(0,.62,.06,.08,1.62,2.1,1.5,1.1);v.low=1;return v;}
 const MAKE={matilda,firefly:(p,m)=>sherman(p,m,0,1),hellcat,chiha:(p,m)=>chiha(p,m),shinhoto:(p,m)=>chiha(p,m,1),pak36,sherman:(p,m)=>sherman(p,m),jumbo:(p,m)=>sherman(p,m,1),pershing,t34:(p,m)=>t34(p,m),'t34-85':(p,m)=>t34(p,m,1),kv1,churchill,pz3,stug,pz4d:(p,m)=>pz4(p,m,'d'),pz4:(p,m)=>pz4(p,m,'g'),pz4h:(p,m)=>pz4(p,m,'h'),tiger,panther,kingtiger,pz35t:(p,m)=>light(p,m,'pz35t'),pz38t:(p,m)=>light(p,m,'pz38t'),pz2:(p,m)=>light(p,m,'pz2'),hago:(p,m)=>light(p,m,'hago'),m14:(p,m)=>light(p,m,'m14'),jeep,m3:(p,m)=>m3(p,m),m3gmc:(p,m)=>m3(p,m,1),carrier,kubel,sdkfz222,moto,'blitz-ammo':(p,m)=>blitz(p,m,'ammo'),'blitz-troops':(p,m)=>blitz(p,m,'troops'),sdkfz251:(p,m)=>halftrack(p,m),mortar251:(p,m)=>halftrack(p,m,'mortar'),blitz,pak38:(p,m)=>pak(p,m,'pak38'),pak40:(p,m)=>pak(p,m,'pak40'),type1:(p,m)=>pak(p,m,'type1')};
+// Vehicles from js/garage.js join the list here.
+export const enlist=(k,f)=>{MAKE[k]=f;};
+export {Veh,SIZE};
 export const build=once('fleet',(p,kind,mark='cross')=>{const v=MAKE[kind](p,mark);v.kind=kind;return v;});
 export const raw=(p,kind,mark='cross')=>MAKE[kind](p,mark);
 export const has=k=>k in MAKE;

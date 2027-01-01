@@ -4,7 +4,7 @@ Static files, no build step. Copy this folder to a new path on the site, for exa
 - `js/chase.js` holds driving, aiming, spotting, enemy behaviour and the four cameras (`VIEWS`: first person, third person, high, top down). `js/game.js` holds the shared rules.
 - `js/overlay.js` draws the markers, sight and radar, and the labels of the briefing flight.
 - `js/shells.js` holds the exotic and outrageous shells.
-- `js/maps.js` holds the seventeen battles: ground, buildings, forces, waves and the history shown before and after.
+- `js/maps.js` holds the twenty-seven battles: ground, buildings, forces, waves and the history shown before and after.
 - `js/fields.js` holds the rules that only some battles use: the convoy (Arras), the Tiger hunt (Villers-Bocage), the race for a ridge and fog that lifts (Arracourt), star shells at night (San Manuel), and how thick-skinned or fast a tank is (`tough`, `pace` in `maps.js`).
 - `js/dem.js` holds real elevation for each site (Terrain Tiles by Mapzen on AWS), packed as 16-bit heights.
 - `js/streets.js` holds the real street plans (Overture Maps, © OpenStreetMap contributors, ODbL) and where the houses stand. `town()` in `js/maps.js` builds them; `lead` in each battle lists the checkpoints of the first half of the field.
@@ -44,3 +44,14 @@ People: `js/rig.js` draws jointed soldiers as instances, `js/troops.js` runs the
 - `js/vista.js`: the towns and landmarks beyond the field, and extra homes and farms on it.
 - `js/story.js`: solid wrecks, the journey through each battle, and its surprises.
 - `js/audio.js` plays the recordings in `sounds/`. `sounds/SOURCES.md` lists where each came from (all Creative Commons 0). Only the made-up shells still use synthesised sound.
+
+## Battles of other nations
+Khalkhin Gol, Piotrków, Kunlun Pass, Honkaniemi, Stonne, Bir el Gubi, Cape Endaiadere, Gela, Ortona and Mandalay.
+- `js/battles.js`: these ten battles with their events, briefings, helpers, props and far views. `maps.js` sorts them in by date.
+- `js/nations.js`: `need(map)` fetches the models and the land a battle uses, just before it opens. Nothing of theirs is loaded at the start.
+- `js/land/*.js`: real heights (Terrain Tiles) and streets (Overture Maps, © OpenStreetMap contributors, ODbL) of each place.
+- `js/garage.js`: reads `models/*.tk` (32 vehicles, guns and 12 planes, modeled for this game in Blender from published measurements), with a plain version for far away. `KINDS` holds strength, speed and armor.
+- `js/places.js`: round tents, tiled halls, log cabins, Italian town houses, a domed church, huts on posts, log bunkers, pagodas and fort walls.
+- `js/lay.js`: how each town is built along its streets.
+- `js/fields.js` also holds: a count of tanks to knock out (`tally`), lightning (`bolts`) and a hunt for any kind of tank (`huntKind`).
+- National signs are kept plain. Finnish and German aircraft fly without tail signs, Italian ones with a plain circle.
