@@ -41,7 +41,7 @@ export function watch(q) { const g = q.g, L = g.L;
   // patrols walk on together once everyone has arrived. Whoever met somebody fights first
   for (const r of q.rounds) { const us = r.us = r.us.filter(u => g.alive(u)); if (us.length && us.every(u => !u.order && !g.alive(u.target)) && (r.wait = (r.wait ?? 2) - 0.25) <= 0) { r.wait = 3; r.i = (r.i + 1) % r.way.length; g.order(us, 'amove', r.way[r.i]); } }
   // doors broken open
-  for (const p of q.pens) if (!p.open && !p.us.some(u => u.inside0)) { p.open = true; for (const u of p.us) { u.held = false; u.show = 1; } g.map.reveal('p', p.p.x, p.p.y, 5, 1); const alive = p.us.filter(u => g.alive(u)).length; g.hooks.freed?.(p.c.name, alive, p.p); if (p.c.answer) { q.foes.push(...strike(g, p.c.answer.units, place(g, p.c.answer.from), p.p)); g.hooks.wave?.(-1, null); } }
+  for (const p of q.pens) if (!p.open && !p.us.some(u => u.inside0 && q.g.alive(u))) { p.open = true; for (const u of p.us) { u.held = false; u.show = 1; } g.map.reveal('p', p.p.x, p.p.y, 5, 1); const alive = p.us.filter(u => g.alive(u)).length; g.hooks.freed?.(p.c.name, alive, p.p); if (p.c.answer) { q.foes.push(...strike(g, p.c.answer.units, place(g, p.c.answer.from), p.p)); g.hooks.wave?.(-1, null); } }
   // an outpost that falls can bring others running, or buy time
   for (const c of q.camps) if (!c.down && c.bs.length && !c.c.held && !(g.alive(c.bs[0]) && c.bs[0].side === 'e')) { c.down = true; if (c.c.more && q.clock) { q.clock += c.c.more; g.hooks.toast?.('p', c.c.say || `${clock(c.c.more)} more on the clock`); } if (c.c.answer) q.foes.push(...strike(g, c.c.answer.units, place(g, c.c.answer.from), c.p)); }
   // attackers who lost their way go on

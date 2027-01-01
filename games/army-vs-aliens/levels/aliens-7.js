@@ -6,6 +6,7 @@ export default {
   army: 46, // how big an army the computer builds up to
   start: { res: { a: 700, b: 800, c: 600 }, units: { mole: 8, grey: 9, slothcat: 5, toad: 3, reptile: 4, jelly: 2, tortoise: 1, nordic: 1, vael: 1 }, bldg: ['ark', 'genelab', 'habitat', 'habitat', 'habitat', 'vats'] },
   startLvl: 2,
+  guns: 840, // seconds before the enemy may dig in mortars, which could shell the landing from out of sight
   dock: [0.44, 0.62], ferry: 2, // a dock on your own bank, with this many boats
   enemyStart: { bldg: ['hq', 'barracks', 'barracks', 'motor', 'tower', 'tower', 'bunker', 'depot', 'tent', 'tent', 'tent'], units: { engineer: 5, rifleman: 9, gunner: 3, rocket: 3, medic: 1, jeep: 1 } },
   // what a stage can be: js/quest.js and js/errands.js

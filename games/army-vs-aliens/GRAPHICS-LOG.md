@@ -2,6 +2,15 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2027-01-01: new weapons from battle 7
+
+The version before this is commit `afbf69d` on stage.
+
+- **New for the Army**: Flame Trooper, Mortar Pit and Night Sights. **New for the aliens**: Ember Newt, Barnacle Mortar and Owl Eyes. All open in battle 7 and in survival. Battles 1 to 6 play exactly as before.
+- **`arsenal/seven.vhc`** (new, 110 KB, loaded only from battle 7 on), **`js/arsenal.js`**, **`js/burner.js`**: the models.
+- **`js/arms.js`** (new): how fire, mortars and the later weapons work.
+- **`js/data.js`**: the numbers, and `SOON`, the list of weapons that stay out of the game until their models are finished.
+
 ## 2027-01-01: the loading screen is a show of stills
 
 The version before this is commit `61c98932` (stage: `313e5a8`). The moving opening shot is gone. Undo by reverting this one commit.

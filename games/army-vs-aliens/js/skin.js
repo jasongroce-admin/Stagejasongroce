@@ -67,6 +67,8 @@ const HOTEDGE = { a: [.904, .527, .117], b: [.745, .117, .014], s: [.25, .4, .9,
 const tone = (c, c2 = c, r = 0.5, m = 0, g = 0, kind = 0) => ({ a: new THREE.Color(c).toArray(), b: new THREE.Color(c2).toArray(), s: [r, m, g, kind] });
 export const SUIT = { p: { paint: tone(0x1f4a94, 0x5a5a56, 0.55, 0.3), glow: tone(0x1c8cff, 0x1c8cff, 0.3, 0, 1.5), tank: tone(0x1f7fae, 0x2fa8c8, 0.08, 0, 0.35) }, e: { paint: tone(0x96281c, 0x55504a, 0.55, 0.3), glow: tone(0xff3c10, 0xff3c10, 0.3, 0, 1.5), tank: tone(0x3f9a3a, 0x86b83a, 0.08, 0, 0.35) } };
 let FILE = null; export const herd = async () => { FILE ||= await unbox('../aliens/creatures.vhc'); };
+/** Adds a creature that came from another file. */
+export const enroll = (key, o) => opened.set(key, o);
 const opened = new Map(), seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 function open(key) { if (opened.has(key)) return opened.get(key); const V = FILE.head.v[key], U = V.q / 1000, parts = V.parts.map(p => { const n = p.p[1] / 6, pos = new Int32Array(n * 3), raw = c => new Uint8Array(FILE.buf, FILE.at + p[c][0], p[c][1]), list = c => untri(p[c][1], raw(c), raw(c === 'i' ? 'x' : c + 'x')), tri = list('i');
     const [pa] = guess(tri, n, pos, unzig(FILE, p.p)), sum = (c, m) => { const a = raw(c).slice(); for (let e = 0; e < m; e++) for (const i of order) if (pa[i] >= 0) a[e * n + i] += a[e * n + pa[i]]; return a; }, order = [...new Set(tri)];

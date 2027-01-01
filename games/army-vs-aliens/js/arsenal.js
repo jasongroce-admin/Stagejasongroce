@@ -1,0 +1,38 @@
+// Models of the newer weapons (arsenal/*.vhc; its README says how they were made). Each file is fetched only for battles that use it.
+// Creatures and walkers join the herd in skin.js. Guns and vehicles are put together here and painted with coat.js.
+import * as THREE from 'three';
+import { coat, shadows } from './coat.js';
+import { flesh, enroll, mat as LIVING } from './skin.js';
+import { match } from './shell.js';
+import { box, unzig } from './crate.js';
+
+const SETS = [['seven', 7]], FILES = {}, HOME = {}, H = THREE.DataUtils.toHalfFloat;
+/** Is there a model for it yet? */
+export const armed = key => !!HOME[key];
+/** Fetches what this battle can show. Survival has no number and gets everything. */
+export const armory = battle => Promise.all(SETS.filter(s => !battle || battle >= s[1]).map(([f]) => FILES[f] ||= box(`../arsenal/${f}.vhc`).then(F => { for (const k in F.head.v) { HOME[k] = F; if (F.head.v[k].bones) enroll(k, creature(F, k)); } }, e => { FILES[f] = null; throw e; })));
+
+const raw = (F, r) => new Uint8Array(F.buf, F.at + r[0], r[1]), run = a => { for (let i = 1; i < a.length; i++) a[i] += a[i - 1]; return a; };
+function shape(F, p, looks) { const n = p.n, d = unzig(F, p.p), pos = new Int32Array(n * 3); for (let c = 0; c < 3; c++) for (let i = 0, v = 0; i < n; i++) pos[i * 3 + c] = v += d[c * n + i]; const tri = run(unzig(F, p.i)), kw = raw(F, p.k), E = flesh(pos, tri, kw, looks); return { n, pos, tri, kw, E, ix: [E.ix, match(pos, run(unzig(F, p.d)), E), match(pos, run(unzig(F, p.l)), E)], ao: raw(F, p.a).map(v => v * 17) }; }
+function creature(F, key) { const V = F.head.v[key], parts = V.parts.map(p => { const s = shape(F, p, V.looks); return { ...s, J: raw(F, p.b), W: raw(F, p.w), fur: p.f && raw(F, p.f) }; }), B = V.bones, N = V.frames, d = unzig(F, V.fr), tx = new Float32Array(B * 2 * (N + 1) * 4); for (let i = B * 7; i < d.length; i++) d[i] += d[i - B * 7];
+  for (let f = 0; f < N; f++) for (let b = 0; b < B; b++) { const o = (f * B + b) * 7, l = Math.hypot(d[o], d[o + 1], d[o + 2], d[o + 3]) || 1; tx.set([d[o] / l, d[o + 1] / l, d[o + 2] / l, d[o + 3] / l, d[o + 4] / 1000, d[o + 5] / 1000, d[o + 6] / 1000, 1], (f * B + b) * 8); } V.rest.forEach((c, b) => tx.set(c.map(v => v / 1000), (N * B + b) * 8));
+  const tB = new THREE.DataTexture(tx, B * 2, N + 1, THREE.RGBAFormat, THREE.FloatType); tB.needsUpdate = true; return { V, parts, U: V.q / 1000, tB }; }
+
+/** What a soldier carries, one list of corners for each place on him (js/burner.js). */
+export function kit(key) { const F = HOME[key]; if (!F) return null; const V = F.head.v[key], U = V.q / 1000; return { parts: V.parts.map(p => { const s = shape(F, p, DULL), E = s.E; return { n: E.from.length, pos: Float32Array.from(E.from.flatMap(q => [s.pos[q * 3] * U, s.pos[q * 3 + 1] * U, s.pos[q * 3 + 2] * U])), nor: Int8Array.from(E.nor), ao: E.from.map(q => s.ao[q]), edge: E.mat.map(k => k & 128 ? 255 : 0), look: E.mat.map(k => V.looks[k & 127]), ix: s.ix }; }) }; }
+
+// ---------- guns and vehicles ----------
+const G = 0x5a4a35, ROWS = { green: [0x5c6340, 0x434a2e, .78, .1, 0, .6, G, 0, .7], canvas: [0x6e6748, 0x5a5238, .96, 0, 0, .5], wood: [0x7a5f3a, 0x5c4528, .85, 0, 0, .5, G, 0, .8], steel: [0x45474a, 0x2c2d2f, .5, .65, 1, 0], rubber: [0x1d1c1b, 0x35302a, .95, 0, 1, 0], glass: [0x0c1418, 0x66747c, .07, .2, 3, 0], concrete: [0x8a867c, 0x6c685e, .95, 0, 0, .5, G, 0, 1], dark: [0x1c1d1e, 0x101112, .8, .2, 1, 0], brass: [0xb08a3a, 0x7c5c22, .35, .8, 1, 0], bag: [0x8f8160, 0x75684c, .97, 0, 0, .5, G, 0, .6], bag2: [0x7c7154, 0x665b42, .97, 0, 0, .5, G, 0, .6], dirt: [0x5c4a34, 0x46382a, 1, 0, 0, .6], haz: [0xb8871e, 0x8c6414, .6, 0, 0, .4], white: [0xc8c4b8, 0x8d897e, .6, 0, 1, 0], copper: [0xb06a3c, 0x7a4424, .35, .85, 1, 0], red: [0xff2a10, 0, .4, 0, 2, 1.6], lens: [0x0c1418, 0x7c98b0, .06, .2, 3, 0] };
+const TEAM = { p: [0x1d4f96, 0x1a4688, .6, 0, 0, .4], e: [0x9c241a, 0x861d15, .6, 0, 0, .4] }, GLOW = { p: [0x38a0ff, 0, .4, 0, 2, 1.8], e: [0xff4a18, 0, .4, 0, 2, 1.8] }, paints = {}, built = new Map(), byte = v => Math.max(0, Math.min(255, Math.round(v)));
+const rows = (names, side) => paints[names + side] ||= coat(names.map(k => k === 'team' ? TEAM[side] : k === 'glow' ? GLOW[side] : ROWS[k] || ROWS.steel));
+const DULL = Array.from({ length: 128 }, () => ({ s: [0, 0, 0, 0] }));
+/** One gun or vehicle in one side's colours, shaped like the models batch.js makes. suit: that side's colours for living things. */
+export function weapon(key, side, suit) { const F = HOME[key], V = F.head.v[key], U = V.q / 1000, M4 = THREE.Matrix4, rest = [new M4(), ...(V.rest || []).map(r => new M4().makeTranslation(...r))], up = rest.length > 1 ? [0, rest[1].elements[13], rest[1].elements[13] + rest[2].elements[13]] : [0];
+  const S = V.life && V.looks.map(l => l.as ? { ...suit[l.as === 'team' ? 'paint' : l.as] } : l), id = key + (V.life ? side : ''); let L = built.get(id);
+  if (!L) { built.set(id, L = V.parts.map(p => { const s = p.mesh ||= shape(F, p, V.life ? V.looks : DULL), E = s.E, n = E.from.length, w = p.node >= 10 ? V.wheels[p.node - 10] : null, node = w ? 0 : p.node, many = w ? w.at : [[0, 0, 0]], N = n * many.length, at = { position: new Float32Array(N * 3), normal: new Int8Array(N * 4) }; if (S) { at.aA = new Uint8Array(N * 4); at.aB = new Uint8Array(N * 4); at.aS = new Uint8Array(N * 4); } else at.aM = new Uint8Array(N * 4); if (w) { at.aW = new Uint16Array(N * 4); at.aP1 = new Uint16Array(N * 3); } const lift = byte(up[node] * 20), sq = v => byte(Math.sqrt(Math.max(0, v)) * 255);
+      many.forEach(([ox, oy, oz], c) => { const f = w && oz < 0 ? -1 : 1; for (let i = 0; i < n; i++) { const j = c * n + i, q = E.from[i], k = E.mat[i], a = s.ao[q]; at.position.set([s.pos[q * 3] * U + ox, s.pos[q * 3 + 1] * U + oy, s.pos[q * 3 + 2] * U * f + oz], j * 3); at.normal.set([E.nor[i * 3], E.nor[i * 3 + 1], E.nor[i * 3 + 2] * f, 0], j * 4);
+        if (S) { const l = S[k & 127], m = l.s[3] && E.near[i].length ? E.near[i] : [k & 127], mix = (t, e) => m.reduce((v, x) => v + S[x][t][e], 0) / m.length; at.aA.set([sq(mix('a', 0)), sq(mix('a', 1)), sq(mix('a', 2)), l.s[2] > .2 ? 255 : a], j * 4); at.aB.set([sq(mix('b', 0)), sq(mix('b', 1)), sq(mix('b', 2)), byte(l.s[0] * (l.s[3] === 4 ? 85 : 255))], j * 4); at.aS.set([byte(l.s[1] * 255), byte(l.s[2] * 127), byte(l.s[3] * 255 / 8), k & 128 ? 255 : 0], j * 4); }
+        else at.aM.set([k & 127, a, k & 128 ? 255 : 0, lift], j * 4); if (w) at.aW.set([H(ox), H(oy), H(w.r), H(1)], j * 4); } });
+      const A = (k, m, norm) => new THREE.BufferAttribute(at[k], m, norm), G4 = { position: A('position', 3), normal: A('normal', 4, true) }; if (S) Object.assign(G4, { aA: A('aA', 4, true), aB: A('aB', 4, true), aS: A('aS', 4, true) }); else G4.aM = A('aM', 4); if (w) { G4.aW = new THREE.Float16BufferAttribute(at.aW, 4); G4.aP1 = new THREE.Float16BufferAttribute(at.aP1, 3); }
+      const lod = s.ix.map(l => { const t = new (N < 65536 ? Uint16Array : Uint32Array)(l.length * many.length); many.forEach((o, c) => { const f = w && o[2] < 0; for (let i = 0; i < l.length; i += 3) { const z = c * l.length + i; t[z] = l[i] + c * n; t[z + 1] = l[i + (f ? 2 : 1)] + c * n; t[z + 2] = l[i + (f ? 1 : 2)] + c * n; } }); const g = new THREE.BufferGeometry(); for (const k in G4) g.setAttribute(k, G4[k]); g.setIndex(new THREE.BufferAttribute(t, 1)); return g; }); return { node, lod, mode: w ? 'roll' : 'still' }; })); L.dark = shadows(L, rest.length); }
+  return { kind: 'rigid', scale: V.size || 1, rest, parts: L.map(({ node, lod: [g, far, low], mode }) => ({ node, mat: S ? LIVING : rows(V.looks, side), g, far, low, mode, shared: true })), dark: L.dark, mode: 'roll', muzzle: null }; }

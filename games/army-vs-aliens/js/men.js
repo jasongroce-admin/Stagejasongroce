@@ -5,8 +5,8 @@ import { look } from './look.js';
 import { box, unzig } from './crate.js';
 import { guess, untri } from './guess.js';
 
-export const KIND = { rifleman: 'rifle', engineer: 'engineer', officer: 'officer', gunner: 'gunner', rocket: 'rocket', sniper: 'sniper', medic: 'medic', hunter: 'hunter' };
-const GOT = {}; let FOLD = null, NZ = null, asked = null;
+export const KIND = { rifleman: 'rifle', engineer: 'engineer', officer: 'officer', gunner: 'gunner', rocket: 'rocket', sniper: 'sniper', medic: 'medic', hunter: 'hunter', flamer: 'flamer' };
+export const GOT = {}; let FOLD = null, NZ = null, asked = null;
 
 const HARD = k => k === 0 || k === 2, CREASE = Math.cos(52 / 57.3), CLOTH = Math.cos(100 / 57.3);
 // Which way every corner faces. Corners at one place share it, however their colour or cloth differs, unless there is a sharp edge between them.
@@ -32,7 +32,7 @@ async function read(k) {
   GOT[k] = { key: k, h, n: N, at: at4, col: mk(Uint8Array, 4, (v, c) => c < 3 ? Math.min(255, C[c * n + v] * 2 + 1) : C[n * 3 + v]), ix: [E.ix, ...lists].map(a => attr(a, 1)), face, vat: { tB: { value: tB }, uJ: { value: h.rest.map(j => new THREE.Vector3(...j)) } } };
 }
 /** Fetches the soldiers. Without them (an old browser, a lost connection) the drawn soldiers simply stay. */
-export const recruit = () => look() === 'new' ? asked ||= Promise.all(Object.values(KIND).map(read)).catch(e => { console.warn('soldiers:', e); asked = FILE = null; for (const k in GOT) delete GOT[k]; }) : Promise.resolve();
+export const recruit = () => look() === 'new' ? asked ||= Promise.all(Object.values(KIND).filter(k => k !== 'flamer').map(read)).catch(e => { console.warn('soldiers:', e); asked = FILE = null; for (const k in GOT) delete GOT[k]; }) : Promise.resolve();
 export const hired = key => look() === 'new' && !!GOT[KIND[key]];
 
 // ---------- shader pieces ----------
@@ -48,7 +48,7 @@ function noise() { const n = 256, d = new Uint8Array(n * n * 4); let s = 77; con
 // aK says what a corner is made of: 1 camouflage cloth, 2 webbing, 3 skin and eyes, 4 camouflage cover, 0 plain
 const CAMO = [0x6b6a48, 0x3f4a2d, 0x2d2920, 0x8d8460].map(c => new THREE.Color(c)), SAND = [0x9a8662, 0x7a6546, 0x5a4a36, 0xb3a07c].map(c => new THREE.Color(c)); // the rocket trooper wears desert cloth
 function cloth(M) { NZ ||= noise(); const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNz: { value: NZ }, uC: { value: M.key === 'rocket' ? SAND : CAMO }, uFace: { value: M.face }, uFold: { value: FOLD } });
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNz: { value: NZ }, uC: { value: M.camo || (M.key === 'rocket' ? SAND : CAMO) }, uFace: { value: M.face }, uFold: { value: FOLD } });
     s.vertexShader = 'attribute vec4 aK;attribute vec2 aT;varying float vK;varying vec3 vA;varying vec3 vO,vOn;varying vec2 vT;\n' + s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvO=position;vOn=normal;vK=aK.x;vA=aK.yzw/255.;vT=aT;');
     s.fragmentShader = `varying vec3 vO,vOn;varying float vK;varying vec2 vT;varying vec3 vA;uniform sampler2D uNz,uFace,uFold;uniform vec3 uC[4];float cB;
 vec4 tri(float k,vec2 o){vec3 w=pow(abs(normalize(vOn)),vec3(4.));w/=w.x+w.y+w.z;return texture2D(uNz,vO.zy*k+o)*w.x+texture2D(uNz,vO.xz*k+o)*w.y+texture2D(uNz,vO.xy*k+o)*w.z;}

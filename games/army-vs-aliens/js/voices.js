@@ -3,7 +3,9 @@
 import { CLIPS } from '../sounds/clips.js';
 const RATE = 32000; // the files are made at this rate, so the browser does not blow them up in memory
 /** Many jobs are done by both men and women (the packs ending in -w). A unit keeps the same voice for life. */
-export const pack = u => u.id % 2 && CLIPS[u.type + '-w'] ? u.type + '-w' : u.type;
+// the newer troops borrow a voice until they have their own
+const LIKE = { flamer: 'rocket', newt: 'toad', railgun: 'howitzer', shrimp: 'tortoise', titan: 'tank', mammoth: 'giant', mortar: 'bunker', laser: 'tower', shield: 'bunker', barnacle: 'burrow', prism: 'mast', nautilus: 'burrow' };
+export const pack = u => LIKE[u.type] ? pack({ id: u.id, type: LIKE[u.type] }) : u.id % 2 && CLIPS[u.type + '-w'] ? u.type + '-w' : u.type;
 export class Voices {
   constructor(snd) { this.snd = snd; this.packs = {}; this.last = {}; this.now = null; const v = parseFloat(localStorage.getItem('ava.voices')); this.level = v >= 0 && v <= 1 ? v : 1; }
   /** The player's own volume for unit voices, 0 to 1. Building tones and battle sounds don't pass through here. */
@@ -23,8 +25,8 @@ export class Voices {
     const n = this.now, t = S.ctx.currentTime;
     if (kind === 'select' ? n?.kind === 'select' && t - n.t < 0.35 : kind === 'ready' ? this.busy() : this.busy('order')) return kind !== 'ready';
     return this.clip(type, CLIPS[type]?.[kind] ? kind : 'move', kind === 'select' || kind === 'ready' ? kind : 'order', 1.7); }
-  building(b, side) { const S = this.snd; if (!S.on || !S.ctx || this.busy('bldg') && S.ctx.currentTime - this.now.t < 0.35) return true; return this.clip(((b.d.side === 'n' ? side : b.d.side) === 'army' ? 'army' : 'alien') + '-base', b.built < 1 ? 'build' : b.type, 'bldg', 1.4); }
+  building(b, side) { const S = this.snd; if (!S.on || !S.ctx || this.busy('bldg') && S.ctx.currentTime - this.now.t < 0.35) return true; return this.clip(((b.d.side === 'n' ? side : b.d.side) === 'army' ? 'army' : 'alien') + '-base', b.built < 1 ? 'build' : LIKE[b.type] || b.type, 'bldg', 1.4); }
   /** The building's own short sound when it is finished, upgraded, taken, or turns out a unit. It plays under whoever is talking. */
-  work(type, side) { const S = this.snd, two = side === 'army' ? ['army-base', 'alien-base'] : ['alien-base', 'army-base'], name = two.find(n => CLIPS[n][type]), P = name && this.warm(name); if (!S.on || !P) return; const c = S.ctx, asked = c.currentTime; if (asked - (this.worked ?? -1) < 0.15) return; this.worked = asked;
+  work(type, side) { type = LIKE[type] || type; const S = this.snd, two = side === 'army' ? ['army-base', 'alien-base'] : ['alien-base', 'army-base'], name = two.find(n => CLIPS[n][type]), P = name && this.warm(name); if (!S.on || !P) return; const c = S.ctx, asked = c.currentTime; if (asked - (this.worked ?? -1) < 0.15) return; this.worked = asked;
     P.ready.then(b => { if (!b || !S.on || c.currentTime - asked > 0.5) return; const [at, d] = CLIPS[name][type][0], s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = 1.4; s.connect(g).connect(S.master); s.start(0, Math.max(0, at - 0.02), d + 0.08); }); }
 }

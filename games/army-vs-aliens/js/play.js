@@ -1,6 +1,6 @@
 // One battle: briefing, loading, fight, result. The address says which one, as in play.html?side=army&battle=3.
 // Only that battle's own file is loaded. Leaving goes to another page, which hands all of the memory back.
-import { SIDES, BUILDINGS, UNITS, TECH, OPENS } from './data.js';
+import { SIDES, BUILDINGS, UNITS, TECH, OPENS, held } from './data.js';
 import { LEVELS, loadLevel } from '../levels/index.js';
 import { goalText } from './quest.js';
 import { open, started, finished, record, clock, choices, survival, survived } from './progress.js';
@@ -17,7 +17,7 @@ let battle = null;
 
 const stills = () => slides.pick(st.side, st.L.place, st.level);
 // what opens for both sides in this battle, when something does
-const news = L => { const list = side => Object.keys(OPENS).filter(k => OPENS[k] === L.battle && (UNITS[k] || TECH[k]?.power) && (UNITS[k] || TECH[k]).side === side).map(k => (UNITS[k] || TECH[k]).name).join(', '), them = st.side === 'army' ? 'aliens' : 'army'; return list(st.side) ? `<p><b>New for you:</b> ${list(st.side)}.<br><b>New for the enemy:</b> ${list(them)}.</p>` : ''; };
+const news = L => { const what = k => UNITS[k] || (OPENS[k] > 6 && BUILDINGS[k]) || TECH[k], list = side => Object.keys(OPENS).filter(k => OPENS[k] === L.battle && !held(k, L.battle) && (UNITS[k] || TECH[k]?.power || OPENS[k] > 6) && what(k).side === side).map(k => what(k).name).join(', '), them = st.side === 'army' ? 'aliens' : 'army'; return list(st.side) ? `<p><b>New for you:</b> ${list(st.side)}.<br><b>New for the enemy:</b> ${list(them)}.</p>` : ''; };
 function brief() { const L = st.L; show('brief'); slides.fetchAll(stills());
   if (L.survival) { document.title = 'Survival · Army vs Aliens'; $('briefTitle').textContent = 'Survival'; $('briefPlace').textContent = L.place; $('briefText').innerHTML = `<p>Hold your ${BUILDINGS[SIDES[st.side].hall].name} through ${WAVES} waves. They come from the edges of the map, and every fifth wave brings something big.</p><p>After each wave you pick one of ${L.survival.choice ? 'four' : 'three'} random bonuses. The first wave comes after 1:40.</p><p>Every wave you beat earns a medal for lasting upgrades, also when you lose.</p>`; const b = survival().best[st.side]; $('briefGoal').textContent = b ? `Your best so far: ${b} of ${WAVES} waves.` : `Goal: beat all ${WAVES} waves.`; return; } document.title = `${L.name} · Army vs Aliens`; $('briefTitle').textContent = `${st.level + 1}. ${L.name}`; $('briefPlace').textContent = L.place; $('briefText').innerHTML = L.story.map(s => `<p>${s}</p>`).join('') + news(L);
   if (L.stages) $('briefGoal').innerHTML = `Your mission, in ${L.stages.length} steps:</p><ol>${L.stages.map(s => `<li>${goalText(L, s, st.side)}</li>`).join('')}</ol>`; else $('briefGoal').textContent = L.goal === 'survive' ? `Goal: hold out for ${L.time / 60} minutes.` : L.goal === 'kill' ? `Goal: destroy the enemy ${BUILDINGS[L.target].name}.` : 'Goal: destroy every enemy building.'; }

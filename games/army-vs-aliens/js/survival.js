@@ -8,8 +8,8 @@ export const plain = () => ({ foot: 1, big: 1, tower: 1, guard: 1, wall: 1, gath
 
 // what comes, from which wave on, and how much of a wave's strength one takes up
 const POOL = {
-  aliens: [['grey', 1, 1], ['slothcat', 1, 1], ['toad', 3, 1.2], ['hound', 4, 1.7], ['reptile', 5, 2.4], ['eel', 6, 1.5], ['cow', 7, 1.6], ['octopus', 8, 4], ['lancebill', 9, 4], ['chameleon', 9, 1.5], ['tortoise', 11, 6], ['quillback', 13, 5], ['giant', 15, 12]],
-  army: [['rifleman', 1, 1], ['gunner', 1, 1.1], ['bike', 4, 1.6], ['jeep', 4, 2.6], ['rocket', 5, 1.5], ['sniper', 7, 1.5], ['medic', 7, 1], ['gunship', 9, 4], ['tank', 10, 6], ['howitzer', 13, 5]],
+  aliens: [['grey', 1, 1], ['slothcat', 1, 1], ['toad', 3, 1.2], ['hound', 4, 1.7], ['reptile', 5, 2.4], ['eel', 6, 1.5], ['cow', 7, 1.6], ['newt', 7, 1.5], ['octopus', 8, 4], ['lancebill', 9, 4], ['chameleon', 9, 1.5], ['tortoise', 11, 6], ['quillback', 13, 5], ['giant', 15, 12]],
+  army: [['rifleman', 1, 1], ['gunner', 1, 1.1], ['bike', 4, 1.6], ['jeep', 4, 2.6], ['rocket', 5, 1.5], ['sniper', 7, 1.5], ['flamer', 7, 1.5], ['medic', 7, 1], ['gunship', 9, 4], ['tank', 10, 6], ['howitzer', 13, 5]],
 };
 const BOSS = { aliens: { 5: { octopus: 2 }, 10: { tortoise: 2, lancebill: 1 }, 15: { giant: 2 }, 20: { giant: 3, tortoise: 3, vael: 1 } }, army: { 5: { jeep: 3 }, 10: { tank: 2, gunship: 1 }, 15: { tank: 4, howitzer: 2 }, 20: { tank: 6, gunship: 3, officer: 1 } } };
 const TECHS = { aliens: [[8, 'claws'], [12, 'hides'], [16, 'venom']], army: [[8, 'rifles'], [12, 'helmets'], [16, 'aprounds']] };

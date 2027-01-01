@@ -4,7 +4,7 @@ export default {
   squad: true, // no ark and no moles
   limit: 300, late: 'The rocket is away. The ship in orbit never saw it coming.', // seconds until lift-off
   night: { p: 0.9, e: 0.62 }, // how far each side sees, compared with daylight
-  start: { res: { a: 0, b: 0, c: 200 }, units: { vael: 1, slothcat: 10, grey: 6, reptile: 4, chameleon: 2, strangler: 1, jelly: 3, nordic: 1, cow: 3, toad: 3 }, bldg: [] },
+  start: { res: { a: 0, b: 0, c: 200 }, units: { vael: 1, slothcat: 10, grey: 6, reptile: 4, chameleon: 2, strangler: 1, jelly: 3, nordic: 1, cow: 3, toad: 1, newt: 2 }, bldg: [] },
   enemyStart: { bldg: [], units: [] },
   // what a stage can be: js/quest.js and js/errands.js
   stages: [
@@ -17,7 +17,7 @@ export default {
     { at: [0.3, 0.42], bldg: ['depot', 'tower', 'bunker'], tag: 'fuel', more: 60, say: 'Fuel burning! They lose a minute', units: { rifleman: 6, gunner: 2 } },
     { at: [0.74, 0.62], bldg: ['depot', 'tower', 'bunker'], tag: 'fuel', more: 60, say: 'Fuel burning! They lose a minute', units: { rifleman: 6, gunner: 2, rocket: 1 } },
     { at: [0.56, 0.28], bldg: ['depot', 'tower'], held: { giant: 1 }, name: 'The cage', units: { rifleman: 6, gunner: 2, rocket: 1 }, answer: { units: { bike: 4, rifleman: 4 }, from: [0.9, 0.45] } },
-    { at: [0.84, 0.2], bldg: ['launch', 'tower'], tag: 'rocket', units: { rifleman: 7, gunner: 3, rocket: 3, medic: 1 } },
+    { at: [0.84, 0.2], bldg: ['launch', 'tower'], tag: 'rocket', units: { rifleman: 6, flamer: 1, gunner: 3, rocket: 3, medic: 1 } },
     { at: [0.72, 0.24], bldg: ['tower', 'bunker'], units: { rifleman: 3, gunner: 1 } },
     { at: [0.86, 0.34], bldg: ['tower', 'bunker'], units: { rifleman: 3, sniper: 1 } },
   ],
@@ -29,6 +29,7 @@ export default {
   tips: [
     'The clock in the corner is the countdown. Press Q to select everyone, then A and click a ring on the small map.',
     'Right-click a depot with an Exploding Cow. Nobody shoots at a cow until it is very close.',
+    'Your two Ember Newts burn crowds at short range, and their fire finds its way into bunkers.',
     'Hurt troops? The Medusa Medics heal everyone on foot around them, but not the Giant.',
   ],
   story: [
