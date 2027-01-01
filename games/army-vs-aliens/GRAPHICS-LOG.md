@@ -2,6 +2,15 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2027-01-01: the loading screen is a show of stills
+
+The version before this is commit `61c98932` (stage: `313e5a8`). The moving opening shot is gone. Undo by reverting this one commit.
+
+- **`stills/`** (new, 1.7 MB): fifteen pictures of camp life and of the battlefields, rendered in Blender from the game's own models. A battle loads only the five or six it shows.
+- **`js/slides.js`** (new): which pictures each battle shows, their captions, and the show itself. Each slide is planned well ahead as a plain sideways move, so the browser can carry on while the page is busy building. With "less motion" set on the device, pictures change without sliding. A picture that does not load is left out.
+- **`js/play.js`**: the battle is built behind the stills. Shaders are asked for first and waited on, then a few pictures are drawn out of sight, then "Start the battle" appears. Any key or click starts.
+- **`play.html`**, **`style.css`**: the new loading screen.
+
 ## 2026-12-31: remodelled vehicles
 
 The version before this is commit `df003a4`.

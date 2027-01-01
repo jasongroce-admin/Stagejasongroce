@@ -7,6 +7,7 @@ import { open, started, finished, record, clock, choices, survival, survived } f
 import { WAVES } from './perks.js';
 import * as mouse from './grab.js';
 import { look, sway } from './look.js';
+import * as slides from './slides.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
 const ask = new URLSearchParams(location.search), st = { side: ask.get('side') || 'army', level: (+ask.get('battle') || 1) - 1, L: null, surv: ask.get('battle') === 'survival' };
@@ -14,26 +15,30 @@ const go = i => { location.href = `play.html?side=${st.side}&battle=${i + 1}`; }
 const wild = async side => (await import('../levels/survival.js')).default(side, survival().perks, (Math.random() * 4) | 0);
 let battle = null;
 
-function brief() { const L = st.L; show('brief');
+const stills = () => slides.pick(st.side, st.L.place, st.level);
+function brief() { const L = st.L; show('brief'); slides.fetchAll(stills());
   if (L.survival) { document.title = 'Survival · Army vs Aliens'; $('briefTitle').textContent = 'Survival'; $('briefPlace').textContent = L.place; $('briefText').innerHTML = `<p>Hold your ${BUILDINGS[SIDES[st.side].hall].name} through ${WAVES} waves. They come from the edges of the map, and every fifth wave brings something big.</p><p>After each wave you pick one of ${L.survival.choice ? 'four' : 'three'} random bonuses. The first wave comes after 1:40.</p><p>Every wave you beat earns a medal for lasting upgrades, also when you lose.</p>`; const b = survival().best[st.side]; $('briefGoal').textContent = b ? `Your best so far: ${b} of ${WAVES} waves.` : `Goal: beat all ${WAVES} waves.`; return; } document.title = `${L.name} · Army vs Aliens`; $('briefTitle').textContent = `${st.level + 1}. ${L.name}`; $('briefPlace').textContent = L.place; $('briefText').innerHTML = L.story.map(s => `<p>${s}</p>`).join('');
   if (L.stages) $('briefGoal').innerHTML = `Your mission, in ${L.stages.length} steps:</p><ol>${L.stages.map(s => `<li>${goalText(L, s, st.side)}</li>`).join('')}</ol>`; else $('briefGoal').textContent = L.goal === 'survive' ? `Goal: hold out for ${L.time / 60} minutes.` : L.goal === 'kill' ? `Goal: destroy the enemy ${BUILDINGS[L.target].name}.` : 'Goal: destroy every enemy building.'; }
-async function start(film = true) { const L = st.L; show('loading'); const bar = k => $('loadBar').style.width = Math.round(k * 100) + '%'; bar(0); $('loadName').textContent = L.name; $('loading').className = `screen on ${st.side}`; await new Promise(r => setTimeout(r, 30));
+async function start(wait = true) { const L = st.L; show('loading'); const pics = wait ? slides.play($('stills'), stills(), { name: L.place, line: L.story[0] || '' }) : null; const bar = k => $('loadBar').style.width = Math.round(k * 100) + '%'; bar(0); $('loadName').textContent = L.name; $('loading').className = `screen on ${st.side}`; $('loadGo').hidden = true; $('loadBar').parentNode.hidden = $('loadWhat').hidden = false; await new Promise(r => setTimeout(r, 30));
   // the ground is made to fit this map, so its size has to be known before the 3D code loads
   globalThis.FIELD ||= L.size; const [{ Game }, { Renderer }, { UI }] = await Promise.all([import('./game.js'), import('./render.js'), import('./ui.js')]);
   const diff = +(localStorage.getItem('ava.diff') ?? 1), g = new Game({ side: st.side, level: { ...L, enemy: Math.max(0, Math.min(3, (L.enemy ?? 1) + diff - 1)) }, seed: L.seed, diff, luck: (Math.random() * 1e6) | 0 });
-  const r = new Renderer($('view'), g, $('ov')); await r.build(bar); show('hud'); r.resize(innerWidth, innerHeight);
+  const r = new Renderer($('view'), g, $('ov')); await r.build(bar); $('hud').classList.add('on'); r.resize(innerWidth, innerHeight);
   const hall = g.bldgs('p').find(b => b.d.hall); const at = hall ? { x: hall.x + hall.d.size / 2, y: hall.y + hall.d.size / 2 + 2 } : g.quest?.from || g.map.pBase; r.center(at.x, at.y);
   const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.kept });
   ui.snd.resume(); ui.warmUp(); // the voices load while the battle opens
+  if (wait) { await warm(r, ui); await ready(); } pics?.stop(); show('hud');
   r.eased = () => { gfxButtons(); const n = $('note'); n.textContent = 'High graphics is slow on this computer, so the game switched to Low. You can change it in the Menu.'; n.classList.remove('on'); let k = 4; const wait = () => k-- ? requestAnimationFrame(wait) : n.classList.add('on'); wait(); }; // the change itself holds the picture up for a moment, so the note comes after it
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
-  onresize = () => r.resize(innerWidth, innerHeight); if (film && L.story.length) opening(L); requestAnimationFrame(loop); }
-// The opening cut scene: one story line per shot, over the real battlefield. Any key, click or the button skips it.
-function opening(L) { const r = battle.r, hud = $('hud'); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const off = new AbortController(), say = i => { const p = $('filmText'); p.textContent = L.story[i] || ''; p.style.animation = 'none'; void p.offsetWidth; p.style.animation = ''; };
-  const skip = e => { e.preventDefault(); e.stopPropagation(); r.endFilm(); };
-  r.intro(() => { off.abort(); hud.classList.remove('film'); if (battle) battle.last = performance.now(); }); if (!r.film) return; hud.classList.add('film'); $('filmPlace').textContent = `${L.name} · ${L.place}`; say(0); r.film.cut = say;
-  for (const k of ['keydown', 'pointerdown']) addEventListener(k, skip, { capture: true, signal: off.signal }); }
+  onresize = () => r.resize(innerWidth, innerHeight); requestAnimationFrame(loop); }
+// The first pictures of a battle take longest, because the graphics card is still getting ready. They are drawn behind the stills.
+async function warm(r, ui) { const R = r.E.R, real = R.render, jobs = [];
+  // first only ask for the shaders, which the graphics driver can prepare by itself while the stills go on, and wait until it is done
+  R.render = (s, c) => { jobs.push(R.compileAsync(s, c).catch(() => 0)); }; try { r.draw(0.016, ui); } finally { R.render = real; } await Promise.race([Promise.all(jobs), new Promise(f => setTimeout(f, 60000))]);
+  for (let i = 0; i < 4; i++) { r.draw(0.016, ui); await new Promise(f => setTimeout(f, 60)); } }
+// The battle waits, with the stills still changing, until the player is ready. A click or any key starts it.
+function ready() { const go = $('loadGo'); $('loadBar').parentNode.hidden = $('loadWhat').hidden = true; go.hidden = false; go.focus();
+  return new Promise(done => { const off = new AbortController(), on = e => { if (e.repeat || ['Alt', 'Control', 'Meta', 'Shift', 'Tab'].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); off.abort(); mouse.hold(e); done(); }; for (const k of ['keydown', 'click']) addEventListener(k, on, { capture: true, signal: off.signal }); }); }
 function leave() { if (!battle) return; battle.ui.destroy(); battle.r.free(); onresize = null; battle = null; window.AVA = null; }
 function loop(now) { if (!battle) return; const b = battle; const real = Math.min(0.25, (now - b.last) / 1000), dt = Math.min(0.05, real); b.last = now;
   if (b.r.film) { b.r.draw(dt, b.ui); if (!window.AVASHOT) requestAnimationFrame(loop); return; }
