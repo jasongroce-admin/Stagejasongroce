@@ -1,6 +1,6 @@
 // Game simulation: units, buildings, resources, orders, combat, research and the enemy AI.
 // No drawing here, so it also runs in Node for tests.
-import { UNITS, BUILDINGS, TECH, NODES, SIDES, POWERS, PADS, PORTAL, SALVAGE, gap, REFUND, RANKS, reaches, held, OPENS } from './data.js';
+import { UNITS, BUILDINGS, TECH, NODES, SIDES, POWERS, PADS, PORTAL, SALVAGE, gap, REFUND, RANKS, reaches, held, OPENS, OFF } from './data.js';
 import { Map, T, rng } from './map.js';
 import { tricks, job, isJob, wreck, salvage, capture, captureWhy, flip, placeSites, aiTricks } from './tricks.js';
 import { Survival, plain } from './survival.js';
@@ -86,6 +86,7 @@ export class Game {
   why(side, kind, key) {
     const d = kind === 'unit' ? UNITS[key] : kind === 'bldg' ? BUILDINGS[key] : TECH[key], fac = SIDES[this.fac[side]], names = SIDES[this.fac[side]].res;
     if (kind === 'bldg' && side === 'p' && this.quest?.now.t === 'camp' && !d.hall) return `Set up your ${BUILDINGS[fac.hall].name} first`;
+    if (OFF.has(key)) return 'Switched off on this map';
     if (held(key, this.L.battle)) return `Opens in battle ${OPENS[key]}`;
     if (d.lvl && this.level[side] < d.lvl) return `Needs ${fac.levels[d.lvl - 1]}. Upgrade your ${BUILDINGS[fac.hall].name}`;
     if (kind === 'tech') { if (this.tech[side].has(key)) return 'Done'; if (d.level && this.level[side] >= d.level) return 'Done'; if (d.level && this.level[side] < d.level - 1) return 'Upgrade the step before first';

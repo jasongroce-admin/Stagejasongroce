@@ -7,10 +7,11 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="A real-time strategy game in the style of the classics. Lead the Army or the alien Collectors. Build a base, gather supplies and win the war for Harlan Valley.">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="random.css">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
 <body>
-<section class="screen" id="brief"><div class="paper"><h2 id="briefTitle"></h2><h3 id="briefPlace"></h3><div id="briefText"></div><div class="goal" id="briefGoal"></div><div class="row"><button id="briefBack">Back</button><button class="big" id="briefGo">Begin</button></div></div></section>
+<section class="screen" id="brief"><div class="paper"><canvas id="briefPlan" width="520" height="520" hidden></canvas><h2 id="briefTitle"></h2><h3 id="briefPlace"></h3><div id="briefText"></div><div class="goal" id="briefGoal"></div><div class="row"><button id="briefBack">Back</button><button class="big" id="briefGo">Begin</button></div></div></section>
 <section class="screen on" id="loading"><div id="stills"></div><div id="loadRow"><h2 id="loadName">Preparing the battlefield</h2><p id="loadWhat">Building the valley, both armies and every home.</p><div class="bar"><div id="loadBar"></div></div><button id="loadGo" class="big" hidden>Start the battle</button></div></section>
 <section class="screen" id="end"><h2 id="endTitle"></h2><p id="endText"></p><div class="row"><button id="endMap">Campaign</button><button id="endRetry" class="big">Try again</button><button id="endNext" class="big">Next battle</button></div></section>
 <section class="screen" id="hud">

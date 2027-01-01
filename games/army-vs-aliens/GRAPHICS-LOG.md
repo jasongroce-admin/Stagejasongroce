@@ -263,3 +263,12 @@ The version before this is commit `3bc1c2a` on stage. The first twelve battles a
 - **Night** (`js/looks.js`, `L.night` in `js/game.js`): troops see less far in the dark. Brightness is `power`, `amb` and `ex` in the looks `night` and `plain`.
 - **On screen** (`js/render.js`, `js/ui.js`): yellow rings with names show where to go, an arrow at the edge points there, and a clock counts down when there is one.
 - **Loading pictures**: six more in `stills/`, made from the game itself.
+
+## 2027-01-01: random maps
+
+A choice beside the campaigns and survival. The 30 battles and survival end exactly as before, compared game by game with the same dice. Wins on random maps are kept apart from campaign progress (`ava.maps` and `ava.wild` in the browser's storage).
+
+- **The generator** (`js/wild.js`): the switches, the map codes, the building of a battle and the checks every map must pass. New kinds of land or weather go at the END of their lists, because a code stores each switch by its place. Units that data.js opens after battle 6 join "Newest weapons" by themselves.
+- **The screen** (`js/wildmenu.js`, `js/wildplan.js`, `js/wildbook.js`, `random.css`): switches, the plan, and the maps played before.
+- **Hooks in shared files**: `opt.wild` in `js/map.js`, `OFF` in `js/data.js`, `dress` in `js/looks.js`, `st.rand` in `js/play.js`. All of them do nothing in the other battles.
+- **Codes**: the same code gives the same map as long as the rules in `js/map.js` and `js/wild.js` stay the same. A change there gives old codes new maps.

@@ -16,9 +16,9 @@ function campaign(s) { side = s; sure = false; const F = SIDES[s], n = won(s); s
 function surv() { const s = survival(); show('surv'); $('medals').textContent = `${s.medals} ${s.medals === 1 ? 'medal' : 'medals'}`; for (const e of document.querySelectorAll('[data-best]')) { const b = s.best[e.dataset.best]; e.textContent = b ? `Best: ${b} of ${WAVES} waves` : 'Not tried yet'; }
   $('perks').innerHTML = Object.entries(PERKS).map(([k, p]) => { const n = s.perks[k] || 0, c = p.cost[n]; return `<button class="lvl perk ${n ? 'won' : ''}" data-perk="${k}" ${c === undefined || s.medals < c ? 'disabled' : ''}><span>${p.cost.map((_, i) => `<u class="${i < n ? 'on' : ''}"></u>`).join('')}</span><b>${p.name}</b><small>${p.desc}</small><i>${c === undefined ? 'Complete' : `${c} medals`}</i></button>`; }).join(''); }
 // the address says which screen is open, so Back in the browser works and a battle can return to its campaign
-function route() { const h = location.hash.slice(1); if (LEVELS[h]) campaign(h); else if (h === 'sides') sides(); else if (h === 'survival') surv(); else title(); }
+function route() { const h = location.hash.slice(1); if (LEVELS[h]) campaign(h); else if (h === 'sides') sides(); else if (h === 'survival') surv(); else if (h === 'random' || h.startsWith('random=')) { show('random'); import('./wildmenu.js').then(m => m.open(h.slice(7))); } else title(); }
 
-$('btnSurv').onclick = () => { location.hash = 'survival'; }; $('survBack').onclick = () => { location.hash = ''; }; $('perks').onclick = e => { const b = e.target.closest('[data-perk]'); if (b && buy(b.dataset.perk)) surv(); };
+$('btnWild').onclick = () => { location.hash = 'random'; }; $('btnSurv').onclick = () => { location.hash = 'survival'; }; $('survBack').onclick = () => { location.hash = ''; }; $('perks').onclick = e => { const b = e.target.closest('[data-perk]'); if (b && buy(b.dataset.perk)) surv(); };
 for (const b of document.querySelectorAll('[data-surv]')) b.onclick = () => { location.href = `play.html?side=${b.dataset.surv}&battle=survival`; };
 $('btnPlay').onclick = () => { location.hash = 'sides'; }; $('pickArmy').onclick = () => { location.hash = 'army'; }; $('pickAliens').onclick = () => { location.hash = 'aliens'; };
 $('campBack').onclick = () => { location.hash = 'sides'; }; $('sidesBack').onclick = () => { location.hash = ''; };

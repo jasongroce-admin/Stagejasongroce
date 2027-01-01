@@ -169,10 +169,12 @@ export const OPENS = {
 };
 // Still being built: nobody gets these yet, in survival either.
 export const SOON = new Set();
+// What the player switched off for a random map, see js/wild.js. Empty in every other battle.
+export const OFF = new Set();
 /** Is this unit, building or research held back in this battle? Battles count from 1. */
-export const held = (key, battle) => SOON.has(key) || !!battle && OPENS[key] > battle;
+export const held = (key, battle) => SOON.has(key) || OFF.has(key) || !!battle && OPENS[key] > battle;
 /** The newer weapons stay off the menus until the battle where they open. */
-export const unseen = (key, battle) => OPENS[key] > 6 && held(key, battle);
+export const unseen = (key, battle) => OFF.has(key) || OPENS[key] > 6 && held(key, battle);
 
 // Main building upgrades and research. Hall upgrades are researched at the hall.
 export const TECH = {

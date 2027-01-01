@@ -6,11 +6,12 @@
 <title>Army vs Aliens</title>
 <meta name="description" content="A real-time strategy game in the style of the classics. Lead the Army or the alien Collectors. Build a base, gather supplies and win the war for Harlan Valley.">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="random.css">
 </head>
 <body>
 <section class="screen on" id="title">
   <div class="logo"><small>A strategy game</small><h1>ARMY <em>vs</em> ALIENS</h1><p>The battle for Harlan Valley</p></div>
-  <div><button class="big" id="btnOn"></button><button id="btnPlay">Choose a battle</button><button id="btnSurv">Survival</button></div>
+  <div><button class="big" id="btnOn"></button><button id="btnPlay">Choose a battle</button><button id="btnSurv">Survival</button><button id="btnWild">Random map</button></div>
   <div class="diff">Difficulty: <button data-diff="0">Recruit</button><button data-diff="1">Regular</button><button data-diff="2">Veteran</button></div>
   <div class="diff">Graphics: <button data-gfx="auto">Auto</button><button data-gfx="high">High</button><button data-gfx="low">Low</button></div>
   <div class="diff">Soldiers: <button data-men="new">New</button><button data-men="old">Old</button></div>
@@ -29,6 +30,17 @@
   <div class="pick duo"><button class="side army" data-surv="army"><b>Play the Army</b><small data-best="army"></small></button><button class="side aliens" data-surv="aliens"><b>Play the Collectors</b><small data-best="aliens"></small></button></div>
   <h3>Lasting upgrades <span id="medals"></span></h3><div id="perks"></div><button id="survBack">Back</button></section>
 <section class="screen" id="camp"><h2 id="campTitle"></h2><p id="campBlurb"></p><div id="levels"></div><div><button id="campBack">Back</button><button id="wipe">Start this campaign over</button></div></section>
+<section class="screen" id="random">
+  <header><button id="wildBack">Back</button><h2>Random map</h2><button id="wildAny" title="Throws every switch at random and builds a map">Surprise me</button></header>
+  <div id="wildBody">
+    <div id="wildMap"><div id="wildPic"><canvas id="wildCv" width="880" height="880" role="img"></canvas><p id="wildWait">Building a map</p></div>
+      <div id="wildCard"><h3 id="wildName"></h3><p id="wildPlace"></p><p id="wildGoal"></p><p id="wildFacts"></p>
+      <div id="wildKey"></div>
+      <form id="wildCodeRow"><label for="wildCode">Map code</label><input id="wildCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20"><button type="submit">Load</button><button type="button" id="wildCopy">Copy</button></form><p id="wildSay" role="status"></p></div></div>
+    <div id="wildSet"></div>
+  </div>
+  <footer><button id="wildNew">New map</button><button id="wildGo" class="big">Play this map</button></footer>
+</section>
 <script type="module" src="js/start.js"></script>
 </body>
 </html>
