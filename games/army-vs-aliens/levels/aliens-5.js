@@ -14,7 +14,7 @@ export default {
     { t: 'smash', type: 'motor', say: 'The Motor Pool builds their tanks. Break it first.' },
     { t: 'finish', say: 'No more tanks. Leave nothing standing.' },
   ],
-  enemyStart: { bldg: ['hq', 'barracks', 'motor', 'workshop', 'tower', 'tower', 'bunker', 'tent', 'tent', 'tent', 'tent'], units: { engineer: 4, rifleman: 12, gunner: 5, rocket: 4, sniper: 2, medic: 2, jeep: 1, tank: 2, bike: 3 } },
+  enemyStart: { bldg: ['hq', 'barracks', 'motor', 'workshop', 'tower', 'tower', 'bunker', 'tent', 'tent', 'tent', 'tent'], units: { engineer: 4, rifleman: 9, gunner: 5, rocket: 2, sniper: 2, medic: 2, jeep: 1, tank: 1, bike: 3 } },
   story: [
     'One crossroads leads through the burned forest, and the humans have dug in on it.',
     'Behind it stands their fortress, with a Motor Pool that never stops building tanks.',

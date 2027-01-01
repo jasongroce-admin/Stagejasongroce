@@ -9,7 +9,7 @@ export default {
   // played in stages, see js/quest.js
   stages: [
     { t: 'take', name: 'Quarry Farm', say: 'Move in quietly and clear out the humans. The bridges stay blocked until you hold it.', guard: { units: { rifleman: 3, gunner: 1 }, bldg: ['tent', 'depot'] }, counter: { rifleman: 2 } },
-    { t: 'camp', say: 'The bridges are open. Gold moles and a few more troops are digging their way here. Walk over the crates to collect the supplies.', help: { mole: 5, grey: 3, toad: 2, reptile: 2 }, crates: 15 },
+    { t: 'camp', say: 'The bridges are open. Gold moles and a few more troops are digging their way here. Walk over the crates to collect the supplies.', help: { mole: 5, grey: 3, toad: 3, reptile: 2 }, crates: 15 },
     { t: 'army', n: 20, say: 'They know you are here now. Raise an army before you go after them.' },
     { t: 'finish', say: 'You are strong enough. Cross the river and finish it.' },
   ],
