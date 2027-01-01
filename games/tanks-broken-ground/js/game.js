@@ -7,7 +7,7 @@ import {many} from './slim.js';
 import {build,ROSTER} from './fleet.js';
 import {LAND,rail,freeze,rockMesh} from './shells.js';
 import {LOOK,lookOf,shellBody,trail,barrelBlast,launch} from './looks.js';
-import {foeDive,setSides,big} from './garage.js';
+import {foeDive,planeName,setSides,big} from './garage.js';
 import {WEAPONS,FOES,LEVELS,G,VMAX} from './weapons.js';
 import {arm,HIT,canister,veiled,softness} from './classic.js';
 const PI=Math.PI,FWD=new THREE.Vector3(1,0,0),DIR=new THREE.Vector3();
@@ -33,7 +33,7 @@ export class Game{
     this.cam.x=p.x+12;this.cam.y=p.y+4;this.wind=rand(...m.wind);}
   dirt(){return new THREE.Color(this.map.ground.uD2).getHex();}
   make(type,x,v,st,z=0){const u={type,x,z,h:0,roll:0,v,y:this.world.floor(x,st.high||60,z),vx:0,vy:0,vz:0,az:0,hw:v.hw?v.hw:type==='boss'?4.3:type==='heli'?4:type==='drone'?.8:type==='launcher'?1.6:type==='buggy'||type==='moto'||type==='mortar'?1.4:type==='turret'?1.5:1.95,yaw:0,pitch:0,face:1,hl:v.hl,ht:v.ht,hp:st.hp,max:st.hp,speed:st.speed,name:st.name,ax:1,ay:.3,cool:rand(1.5,3.5),st:0,err:1,recoil:0,slow:0,fall:0,flash:0,dead:false,ph:rand(6)};u.yaw=0;u.crush=d=>this.hurt(u,d*(type==='player'?.09:type==='boss'?.4:1.6),null,true);v.g.rotation.order=this.flat?'ZYX':'YZX';this.scene.add(v.g);this.units.push(u);this.pose(u,0);return u;}
-  foe(type,x,high,z=0,kind){const T=this.map.them,P=V.paint(...T.paint,.5,this.dirt()),L=mixOf(this.map,type),n=kind?0:this.mixI[type]=(this.mixI[type]??-1)+1,k=kind||L[n%L.length],R=ROSTER[k],f={...FOES[type],name:R?R[0]:T.names[k]??T.names[type]},v=model(P,k,T.mark);if(R){f.hp=R[1]*(type==='heavy'&&R[1]<120?1.5:1);f.speed=R[2];}if(this.flat)z=0;
+  foe(type,x,high,z=0,kind){const T=this.map.them,P=V.paint(...T.paint,.5,this.dirt()),L=mixOf(this.map,type),n=kind?0:this.mixI[type]=(this.mixI[type]??-1)+1,k=kind||L[n%L.length],R=ROSTER[k],f={...FOES[type],name:R?R[0]:T.names[k]??T.names[type]},v=model(P,k,T.mark);if(v.plane)f.name=planeName(v.plane);if(R){f.hp=R[1]*(type==='heavy'&&R[1]<120?1.5:1);f.speed=R[2];}if(this.flat)z=0;
     const u=this.make(type,x,v,{...f,hp:f.hp*(type==='boss'?Math.sqrt(this.lv.hp):this.lv.hp),high},z);u.foe=true;u.kind=k;u.plate=R?.[4];u.dm=R?R[3]:1;u.run=!!this.map.run?.includes(type)&&!this.endless;u.pay=f.pay;u.range=Math.max(type==='heli'?20:type==='boss'?31:Math.min(13,f.range),f.range*rand(.85,1.12)*(type==='buggy'?1:this.near));if(this.near<1&&u.range>this.viewW-20)u.range=Math.max(13,this.viewW-20);u.face=-1;u.yaw=PI;u.ax=-1;u.air=type==='heli';
     if(u.air){u.y=this.ter.at(x,z)+rand(16,24);u.alt=type==='heli'?rand(15,20):rand(13,19);}if(type==='boss'){u.cannon=260*this.lv.hp;u.rackHp=200*this.lv.hp;u.cMax=u.cannon;u.rMax=u.rackHp;u.cool=4;u.cool2=7;}this.pose(u,0);return u;}
   // One of everything that can turn up in this battle, for the first hidden frame, so the graphics card has met it all
@@ -196,7 +196,7 @@ export class Game{
   slipped(u){u.far??=u.x>45;if(!u.far)u.run=false;if(u.x>9||u.dead||!u.run)return false;this.past=(this.past||0)+1;u.dead=true;this.units=this.units.filter(q=>q!==u);u.v.dispose();this.sfx.alarm();this.ui.toast(`${u.name} got past you. ${Math.max(0,this.map.let-this.past)} more and the road is lost.`);return true;}
   // The charges under a bridge go off, one span after another.
   blow(){const b=this.bridge;if(!b)return;for(let i=0;i<b.hp.length;i++)b.hp[i]=Math.min(b.hp[i],120);for(let i=0;i<7;i++)setTimeout(()=>{const x=b.x+b.nx*(.15+i*.115),y=b.top-3;this.world.hostile=true;this.world.blast(x,y,b.z+b.nz/2,5,900,2);this.fx.explosion(x,y,b.z+b.nz/2,6);this.sfx.boom(x,6,0);this.shake=1;},i*170);}
-  objective(){const m=this.map,live=this.units.filter(u=>u.foe);if(this.endless)return['Endless, wave '+Math.max(1,this.waveI),null];if(m.goal==='bridge')return this.cut?['Clear your side: '+live.filter(u=>u.x<112||u.air).length+' left',1]:['Drop the bridge',1-this.bridge.health<.005?0:clamp((1-this.bridge.health)*4,0,.95)];if(m.goal==='launchers'){const n=live.filter(u=>u.goal).length;return[n?`${m.launchSay||'Rocket batteries'} left: ${n}`:'Take the far slope',1-n/Math.max(1,(m.launchers||[]).length)];}
+  objective(){const m=this.map,live=this.units.filter(u=>u.foe);if(this.endless)return['Endless, wave '+Math.max(1,this.waveI),null];if(m.goal==='bridge')return this.cut?['Clear your side: '+live.filter(u=>u.x<112||u.air).length+' left',1]:['Drop the bridge',1-this.bridge.health<.005?0:clamp((1-this.bridge.health)*4,0,.95)];if(m.goal==='launchers'){const n=live.filter(u=>u.goal).length;return[n?`${m.launchSay||'Rocket batteries'} left: ${n}`:m.take||'Take the far slope',1-n/Math.max(1,(m.launchers||[]).length)];}
     const clock=s=>`${Math.floor(Math.max(0,s)/60)}:${String(Math.floor(Math.max(0,s)%60)).padStart(2,'0')}`;
     if(this.holding){const h=this.guardK;return[`Hold ${clock(m.time-this.t+(this.heldAt||0))}, ${m.guard?.name||'radio post'} ${Math.round(h*100)}%`,h];}
     if(m.goal==='hold'||this.arrived===false)return[m.take,this.cpI/Math.max(1,this.cps.length)];if(m.goal==='through')return[`${m.through} ${clock(m.time-this.t)}`,clamp(1-this.t/m.time)];

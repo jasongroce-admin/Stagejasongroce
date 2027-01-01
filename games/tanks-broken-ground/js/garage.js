@@ -64,8 +64,11 @@ let side=null;export const setSides=m=>{side=m;};
 export const flyer=k=>airplane(k,coat(k),side?.marks?.[k]);
 // The plane of the battle that bombs or drops for either side, if it has one of its own.
 export const sidePlane=friend=>{const k=friend?side?.me.bomber:side?.them.bomber;return k&&ready.has(k)?flyer(k):null;};
-// An enemy that dives at you. It looks like a vehicle to the rest of the game.
-export function foeDive(){const k=side?.them.dive;if(!k||!ready.has(k))return null;const g=flyer(k),v=new Veh();g.scale.setScalar(1);g.position.y=1.2;g.userData={};v.g.add(g);g.traverse(o=>{if(o.isMesh)v.meshes.push(o);});v.rotor=g.prop;v.tail=new THREE.Group();v.disc=new THREE.Mesh();v.hl=4.4;v.ht=2.6;v.scale=1;v.g.scale.setScalar(1.15);return v;}
+const NAME={il2:'Il-2',i16:'I-16',yak:'Yak',hurricane:'Hurricane',p40:'Kittyhawk',typhoon:'Typhoon',spitfire:'Spitfire',f4u:'Corsair',f6f:'Hellcat',p47:'Thunderbolt',p51:'Mustang',karas:'PZL.23 Karaś',p11:'PZL P.11',ki27:'Ki-27',ki30:'Ki-30',fokker:'Fokker D.XXI',i16cn:'I-16',d520:'D.520',c202:'C.202',sm79:'SM.79',b25:'B-25',beau:'Beaufighter',p38:'P-38',ki43:'Ki-43',zero:'Zero',val:'Val',bf109:'Bf 109',fw190:'Fw 190',hs129:'Hs 129'};
+export const planeName=k=>NAME[k];
+// An enemy that dives at you. It looks like a vehicle to the rest of the game. A battle can name several types, which take turns.
+let turn=0;
+export function foeDive(){const L=[side?.them.dive||[]].flat(),k=L[turn++%L.length];if(!k||!ready.has(k))return null;const g=flyer(k),v=new Veh();v.plane=k;g.scale.setScalar(1);g.position.y=1.2;g.userData={};v.g.add(g);g.traverse(o=>{if(o.isMesh)v.meshes.push(o);});v.rotor=g.prop;v.tail=new THREE.Group();v.disc=new THREE.Mesh();v.hl=4.4;v.ht=2.6;v.scale=1;v.g.scale.setScalar(1.15);return v;}
 // Muzzle of the big gun low in the hull.
 export function big(u){const G=u.v.gun2,s=u.v.scale,c=Math.cos(u.h),q=Math.sin(u.h),L=G.L+.3;return[u.x+(G.x*c-G.z*q)*s+u.ax*L*s,u.y+G.y*s+u.ay*L*s,u.z+(G.x*q+G.z*c)*s+u.az*L*s];}
 const blur=new THREE.MeshBasicMaterial({color:0x20201e,transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide});

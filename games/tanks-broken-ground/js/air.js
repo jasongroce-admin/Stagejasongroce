@@ -1,7 +1,8 @@
 // Air support you mark from the tank: a strike group of three that crosses over the mark twice, one bomb each time, and a
 // swarm of fighters that sweeps it twice with cannon and rockets. The planes, the paths they fly and what they shoot at.
 import {pull} from './nations.js';
-import {hasPlane,flyer} from './garage.js';
+import {hasPlane,flyer,planeName} from './garage.js';
+export {planeName};
 import * as THREE from 'three';
 import {mergeGeometries} from '../lib/BufferGeometryUtils.js';
 import {strip} from './vehicles.js';
@@ -15,8 +16,6 @@ export const KINDS=[{id:'bomber',name:'Bomber',cost:1},{id:'strike',name:'Strike
 const WING={raseiniai:['il2','i16'],stalingrad:['il2','yak'],prokhorovka:['il2','yak'],zossen:['il2','yak'],alamein:['hurricane','p40'],kasserine:['hurricane','p40'],hill112:['typhoon','spitfire'],nijmegen:['typhoon','spitfire'],peleliu:['f4u','f6f'],arras:['hurricane','hurricane'],villers:['typhoon','spitfire']};
 export const planesFor=m=>WING[m.id]||['p47','p51'];
 Object.assign(WING,pull('wing'));
-const NAME={il2:'Il-2',i16:'I-16',yak:'Yak',hurricane:'Hurricane',p40:'Kittyhawk',typhoon:'Typhoon',spitfire:'Spitfire',f4u:'Corsair',f6f:'Hellcat',p47:'Thunderbolt',p51:'Mustang',karas:'PZL.23 Karaś',p11:'PZL P.11',ki27:'Ki-27',ki30:'Ki-30',fokker:'Fokker D.XXI',i16cn:'I-16',d520:'D.520',c202:'C.202',sm79:'SM.79',b25:'B-25',beau:'Beaufighter',p38:'P-38',ki43:'Ki-43',zero:'Zero',val:'Val',bf109:'Bf 109',fw190:'Fw 190',hs129:'Hs 129'};
-export const planeName=k=>NAME[k];
 // ---- shapes ----
 // A skin stretched over oval ribs: [x, height, half height, half width]
 function loft(ribs,n=12){const p=[],ix=[];for(const[x,y,a,b]of ribs)for(let i=0;i<n;i++){const t=i/n*TAU;p.push(x,y+Math.cos(t)*a,Math.sin(t)*b);}
