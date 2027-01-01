@@ -94,6 +94,7 @@ export class Game {
     units = units.filter(u => u.cls === 'unit' && this.alive(u) && !u.inside0); if (!units.length) return;
     // right-clicking your own carrier puts the troops on board; a click on an open portal sends them through
     if (target && target.cls === 'unit') { if (target.side === units[0].side) { if (target.d.carry) { this.board(units.filter(u => u !== target), target); return; } pt = pt || { x: target.x, y: target.y }; target = null; } }
+    if (units[0].side === 'p' && this.quest?.shut(pt || target && { x: cx(target), y: cy(target) })) { this.hooks.toast?.('p', `The bridges are blocked. Take ${this.quest.zone.name} first`); return; }
     if (pt && cmd === 'move') { const P = this.portals.find(p => p.side === units[0].side && [p.a, p.b].some(e => dist(e, pt) < 1.8)); if (P) { this.enterPortal(units, P); return; } }
     // aircraft go home when told to move onto an airfield; scouts look around where they are sent and then come back by themselves
     if (target && target.cls === 'bldg' && target.side === units[0].side && PADS[target.type]) { for (const u of units.filter(u => u.air)) this.home(u, target); units = units.filter(u => !u.air); if (!units.length) return; }
@@ -196,7 +197,8 @@ export class Game {
   worth(e) { return e.cls === 'bldg' ? e.d.wall ? 0.1 : e.d.hp / 400 : e.d.pop * (e.d.worker ? 0.5 : 1); }
   earn(u, n) { if (u.cls !== 'unit' || u.d.worker || u.dead || u.gone) return; u.xp = (u.xp || 0) + n; while ((u.rank || 0) < 3 && u.xp >= RANKS.need[u.rank || 0] * u.d.pop) { u.rank = (u.rank || 0) + 1; const more = Math.round(u.d.hp * RANKS.hp); u.max += more; u.hp += more; this.stats[u.side].ranks = (this.stats[u.side].ranks || 0) + 1; this.hooks.rank?.(u); } }
   armorOf(e) { let a = e.d.armor || 0; const t = this.tech[e.side] || new Set(); if (e.cls === 'unit' && !e.big && (t.has('helmets') || t.has('hides'))) a += 2; if ((e.big || e.cls === 'bldg') && (t.has('plating') || t.has('plates'))) a += 3; return a; }
-  damage(e, dmg, w, src) { if (!this.alive(e)) return; let k = e.side === 'p' ? e.cls === 'bldg' ? this.boon.wall : this.boon.guard : 1; const big = e.big || e.cls === 'bldg'; if (big && w.vsBig) k *= w.vsBig; if (!big && w.vsSmall) k *= w.vsSmall; if (e.cls === 'bldg' && w.vsBldg) k *= w.vsBldg; if (w.vs?.[e.type]) k *= w.vs[e.type]; if (w.vsAir && e.air) k *= w.vsAir;
+  damage(e, dmg, w, src) { if (!this.alive(e) || e.side === 'n') return; // a place that went back to nobody while the shot was on its way
+    let k = e.side === 'p' ? e.cls === 'bldg' ? this.boon.wall : this.boon.guard : 1; const big = e.big || e.cls === 'bldg'; if (big && w.vsBig) k *= w.vsBig; if (!big && w.vsSmall) k *= w.vsSmall; if (e.cls === 'bldg' && w.vsBldg) k *= w.vsBldg; if (w.vs?.[e.type]) k *= w.vs[e.type]; if (w.vsAir && e.air) k *= w.vsAir;
     const d = Math.max(1, dmg * k - this.armorOf(e)); if (src) this.earn(src, Math.min(d, e.hp) / e.max * this.worth(e)); e.hp -= d; e.hit = 0.15; if (src) e.lastHitBy = src;
     if (e.side === 'p' && src && src.side === 'e') this.hooks.attacked?.(e);
     if (e.cls === 'unit' && e.side !== 'n' && src && !e.target && !e.order && this.alive(src) && e.d.w && reaches(e.d.w, src)) { e.target = src; }
@@ -249,7 +251,7 @@ export class Game {
     else if (o.t === 'enter') { const b = o.e; if (!this.alive(b)) { u.order = null; return; } if (edgeDist(u, b) < 1.2) { if (b.inside.length < b.d.garrison) { b.inside.push(u); u.inside0 = b; u.order = null; u.path = []; this.hooks.sound?.('enter', b); } else u.order = null; } else if (this.follow(u, dt)) { if (edgeDist(u, b) >= 1.2) this.go(u, cx(b), cy(b), true, b); } }
   }
   acquire(u, r) { let best = null, bs = 1e9;
-    for (const e of this.live) { if (e.side === u.side || e.side === 'n' || !this.alive(e) || e.inside0) continue; if (!reaches(u.d.w, e)) continue; if (e.cls === 'bldg' && e.built < 1 && e.d.wall) continue;
+    for (const e of this.live) { if (e.side === u.side || e.side === 'n' || !this.alive(e) || e.inside0) continue; if (!reaches(u.d.w, e) || this.quest?.parted(u, e)) continue; if (e.cls === 'bldg' && e.built < 1 && e.d.wall) continue;
       const d = edgeDist(u, e); if (d > r + 0.5) continue; if (!this.map.seen(u.side, cx(e), cy(e))) continue; if (d > (e.d.hunter ? NOSE : 2.5) && !u.d.detect && hidden(e) || e.d.disguise && d > e.d.disguise) continue; // nobody fires at what they can't see, or at a cow
       let s = d + (e.cls === 'bldg' ? 6 + (e.d.w ? -4 : 0) : 0) + (e.d.worker ? 2 : 0) + (u.d.w.vsBig > 1 && (e.big || e.cls === 'bldg') ? -3 : 0) + (u.d.w.vsBig < 1 && e.big ? 3 : 0); if (s < bs) { bs = s; best = e; } }
     return best; }
@@ -266,7 +268,8 @@ export class Game {
     this.hooks.sound?.(w.kind, u); }
   // lightning goes on from one target to the next, weaker each time
   chain(u, t, dmg, w) { const hit = new Set([t]); let at = t; for (let i = 0; i < w.chain; i++) { dmg *= 0.6; let next = null, bd = 2.6; for (const e of this.live) { if (hit.has(e) || !this.alive(e) || e.cls === 'node' || e.side === u.side || e.side === 'n' || e.inside0) continue; const d = edgeDist({ x: cx(at), y: cy(at) }, e); if (d < bd) { bd = d; next = e; } } if (!next) return; this.fx.push({ k: 'zap', x: cx(at), y: cy(at), tx: cx(next), ty: cy(next), t: 0, T: 0.12, side: u.side, src: u, link: at, tgt: next }); hit.add(next); this.damage(next, dmg, w, u); if (w.stun && next.d.vehicle) next.stun = Math.max(next.stun || 0, w.stun * 0.6); at = next; } }
-  projectiles(dt) { for (const p of this.proj) { p.t += dt; if (p.t < 0) continue; if (p.target?.air && this.alive(p.target)) { p.tx = p.target.x; p.ty = p.target.y; } const k = Math.min(1, p.t / p.T); // shots follow a plane p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k; p.h = p.arc ? Math.sin(k * Math.PI) * (3 + p.T * 2) : 0.6;
+  projectiles(dt) { for (const p of this.proj) { p.t += dt; if (p.t < 0) continue; if ((p.target?.air || p.kind === 'rocket' && p.target?.cls === 'unit') && this.alive(p.target)) { p.tx = p.target.x; p.ty = p.target.y; } // shots follow a plane, and rockets steer after whatever they were fired at
+      const k = Math.min(1, p.t / p.T); p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k; p.h = p.arc ? Math.sin(k * Math.PI) * (3 + p.T * 2) : 0.6;
       if (k >= 1) { p.done = true; const sp = p.w.splash || 0; if (sp) { this.fell(p.tx, p.ty, sp, 45); for (const e of this.live) { if (!this.alive(e) || e.side === p.src.side || e.cls === 'node' || e.side === 'n' || !reaches(p.w, e)) continue; const d = edgeDist({ x: p.tx, y: p.ty }, e); if (d <= sp) this.damage(e, p.dmg * (e === p.target ? 1 : 0.6), p.w, p.src); } }
         else if (this.alive(p.target) && edgeDist({ x: p.tx, y: p.ty }, p.target) < 0.8) this.damage(p.target, p.dmg, p.w, p.src);
         this.fx.push({ k: 'hit', kind: p.kind, x: p.tx, y: p.ty, t: 0, T: p.kind === 'shell' || p.arc || p.kind === 'salvo' ? 0.6 : 0.35, big: sp > 1 ? 2 : sp ? 1 : 0, tgt: p.target }); this.hooks.sound?.('impact', p); } }
@@ -334,7 +337,7 @@ export class Game {
 // ---------- enemy AI ----------
 // A simple build order per faction: keep workers busy, grow housing and production, upgrade the hall, then attack in waves.
 class AI {
-  constructor(g, side) { this.g = g; this.side = side; this.t = 0; this.waveT = [230, 175, 145, 110][g.L.enemy ?? 1] * (g.L.goal === 'survive' ? 0.6 : 1); this.wave = 0; this.r = rng(g.cfg.seed * 3 + 1); this.army = []; }
+  constructor(g, side) { this.g = g; this.side = side; this.t = 0; this.waveT = [290, 240, 200, 150][g.L.enemy ?? 1] * (g.L.goal === 'survive' ? 0.6 : 1); this.wave = 0; this.r = rng(g.cfg.seed * 3 + 1); this.army = []; }
   fac() { return this.g.fac[this.side]; }
   idleWorker(u) { const g = this.g; const tree = g.nearNode(u, 'tree'), want = this.fac() === 'army' ? 'oil' : 'gold'; const ws = g.units(this.side).filter(w => w.d.worker);
     const onC = ws.filter(w => w.order?.t === 'gather' && w.order.node?.kind === want).length, onA = ws.filter(w => w.order?.t === 'gather' && w.order.node?.cls === 'bldg').length;
@@ -346,7 +349,7 @@ class AI {
     if (!hall) { // rebuild the hall if we still have workers
       if (ws.length && g.canPay(s, BUILDINGS[B.hall].cost)) this.place(B.hall, ws.slice(0, 3)); return; }
     // free money trickle by difficulty, so the AI keeps up without micro
-    const tr = [0.6, 1.2, 1.8, 2.6][diff]; for (const k of ['a', 'b', 'c']) g.res[s][k] += tr * 1.5;
+    const tr = [0.5, 0.9, 1.4, 2.1][diff]; for (const k of ['a', 'b', 'c']) g.res[s][k] += tr * 1.5;
     if (ws.length < 6 + diff * 2 && !hall.queue.length) g.train(hall, F === 'army' ? 'engineer' : 'mole');
     const have = t => bl.filter(b => b.type === t).length, building = bl.some(b => b.built < 1);
     if (!building && ws.length) { const w = ws.filter(x => x.order?.t !== 'build').slice(0, 2);
@@ -376,7 +379,7 @@ class AI {
     aiTricks(g, this, army, ws, hall, diff);
     this.ferry(army, diff);
     // attack waves
-    if (!g.quest?.calm) this.waveT -= 1.5; if (this.waveT <= 0) { this.wave++; this.waveT = [200, 150, 115, 90][diff] * (g.L.goal === 'survive' ? 0.65 : 1); const idle = army.filter(u => !u.order || u.order.t === 'hold').sort((a, b) => a.d.pop - b.d.pop); if (this.ready?.length) { let n = 8; for (let i = idle.length - 1; i >= 0 && n; i--) if (g.rides(idle[i])) { idle.splice(i, 1); n--; } } const size = Math.min(idle.length, 3 + (this.wave + (g.L.wave || 0)) * (1 + diff));
+    if (!g.quest?.calm) this.waveT -= 1.5; if (this.waveT <= 0) { this.wave++; this.waveT = [210, 175, 145, 110][diff] * (g.L.goal === 'survive' ? 0.65 : 1); const idle = army.filter(u => !u.order || u.order.t === 'hold').sort((a, b) => a.d.pop - b.d.pop); if (this.ready?.length) { let n = 8; for (let i = idle.length - 1; i >= 0 && n; i--) if (g.rides(idle[i])) { idle.splice(i, 1); n--; } } const size = Math.min(idle.length, 3 + (this.wave + (g.L.wave || 0)) * (1 + diff));
       if (size >= 3) { const tgt = g.bldgs('p')[0] || g.units('p')[0]; if (tgt) { g.formation.e = ['wedge', 'line', 'box', 'flankL', 'flankR'][this.wave % 5]; g.order(idle.slice(0, size), 'amove', { x: cx(tgt), y: cy(tgt) }); g.hooks.wave?.(this.wave, tgt); } } }
     // survive levels: extra raiders arrive from the map edge
     if (g.L.goal === 'survive' && (this.raid = (this.raid || 0) - 1.5) <= 0) { this.raid = 60 - diff * 10; const n = 2 + Math.floor(g.time / 90) + diff; const M = g.map, ex = M.eBase.x, ey = 2; const pool = F === 'army' ? ['rifleman', 'gunner', 'rifleman', 'rocket'] : ['slothcat', 'grey', 'slothcat', 'toad'];

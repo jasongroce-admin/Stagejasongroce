@@ -1,11 +1,14 @@
 // Missions in stages. A battle's file lists them under `stages`, and they are played in order:
-//   take    clear a place and hold it. guards wait there, a counterattack may come. Until it is taken the enemy base sleeps.
+//   take    clear a place and hold it. guards wait there, a counterattack may come. Until it is taken the enemy base sleeps
+//           and every bridge is barricaded, so nobody can walk round the place to the enemy base.
 //   camp    workers arrive and supplies lie around. Build the main building.
 //   army    gather n fighting units, and reach base level lvl if it is given
 //   smash   destroy every enemy building of one type
 //   finish  the battle's own goal, from levels/index.js
-// No drawing here. The battle can always be won early by reaching its own goal.
+// No drawing here. Once the place is taken, the battle can be won early by reaching its own goal.
 import { BUILDINGS, SIDES, UNITS } from './data.js';
+import { T } from './map.js';
+import { cx, cy, edgeDist } from './game.js';
 
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), ZONE = 6.5, HOLD = 20, LOOT = [{ b: 70 }, { a: 70 }, { c: 45 }];
 const list = u => Array.isArray(u) ? u : Object.entries(u || {}).flatMap(([k, n]) => Array(n).fill(k));
@@ -28,7 +31,18 @@ export function landing(M) { const p = M.pBase, e = M.eBase, far = D(p, e); let 
 export class Quest {
   constructor(g, from) { this.g = g; this.list = g.L.stages; this.i = 0; this.t = 0; this.hold = 0; this.crates = []; const p = g.map.pBase, s = this.list[0]; this.from = from; this.zone = { x: p.x, y: p.y, r: ZONE, name: s.name };
     for (const k of s.guard?.bldg || []) { let b = null; for (let r = 3; r < 7 && !b; r++) for (let a = 0; a < 16 && !b; a++) { const w = Math.atan2(from.y - p.y, from.x - p.x) + a * 2.4, x = Math.round(p.x + Math.cos(w) * r) - 1, y = Math.round(p.y + Math.sin(w) * r) - 1; if (!g.siteProblem(k, 'e', x, y)) b = g.addBldg(k, 'e', x, y, true); } }
-    const us = list(s.guard?.units), at = g.map.spread(p.x, p.y, us.length * 3); this.guards = us.map((t, i) => { const q = at[i * 3 % at.length]; return g.addUnit(t, 'e', q.x, q.y); }); }
+    const us = list(s.guard?.units), at = g.map.spread(p.x, p.y, us.length * 3); this.guards = us.map((t, i) => { const q = at[i * 3 % at.length]; return g.addUnit(t, 'e', q.x, q.y); }); this.close(); }
+  // a row of walls across every bridge, in the enemy's own style. They belong to nobody, so nothing can shoot them down
+  close() { const g = this.g, M = g.map, type = g.fac.e === 'army' ? 'sandbags' : 'fence'; this.gates = []; if (!this.asleep) return;
+    for (const b of M.bridges) { const o = Math.floor((b.a + b.b) / 2); for (let k = 0; k < 3; k++) { const x = b.vert ? b.s + k : o, y = b.vert ? o : b.s + k; if (M.walk(x, y)) this.gates.push(g.addBldg(type, 'n', x, y, true)); } }
+    // the ground on our side of the river, trees and houses included
+    const N = M.n, near = this.near = new Uint8Array(N * N), todo = [Math.floor(this.zone.y) * N + Math.floor(this.zone.x)]; near[todo[0]] = 1;
+    while (todo.length) { const c = todo.pop(), x = c % N, y = (c / N) | 0; for (const [a, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (y + d) * N + x + a; if (M.in(x + a, y + d) && !near[k] && M.t[k] !== T.WATER && M.block[k] !== 4) { near[k] = 1; todo.push(k); } } } }
+  /** Is this spot behind the barricades? */
+  shut(p) { return !!p && this.gates.length > 0 && this.g.map.in(Math.floor(p.x), Math.floor(p.y)) && !this.near[Math.floor(p.y) * this.g.map.n + Math.floor(p.x)]; }
+  /** Do the barricades keep these two apart? Then only a shot across the river will do, and nobody goes looking for a way round. */
+  parted(u, e) { return this.gates.length > 0 && this.shut(u) !== this.shut({ x: cx(e), y: cy(e) }) && edgeDist(u, e) > u.d.w.range; }
+  unlock() { const g = this.g; for (const b of this.gates) { b.gone = true; g.map.mark(b.x, b.y, b.d.size, 0, -1); g.sel = g.sel.filter(s => s !== b); g.fx.push({ k: 'salvage', x: b.x + 0.5, y: b.y + 0.5, t: 0, T: 0.6, ent: b }); } this.gates = []; }
   get now() { return this.list[this.i]; }
   get asleep() { return this.now.t === 'take'; }                       // the enemy base waits until the place is taken
   get calm() { return this.asleep || this.now.t === 'camp' && this.t < 240; } // no attack waves while the camp goes up
@@ -42,7 +56,7 @@ export class Quest {
     else if (s.t === 'camp') done = g.bldgs('p').some(b => b.d.hall && b.built >= 1);
     else if (s.t === 'army') done = this.count >= s.n && g.level.p >= (s.lvl || 1);
     else if (s.t === 'smash') done = !g.bldgs('e').some(b => b.type === s.type);
-    if (done && this.i < this.list.length - 1) { this.i++; this.t = 0; this.begin(this.now); g.hooks.stage?.(this.i, this.now); } }
+    if (done && this.i < this.list.length - 1) { this.i++; this.t = 0; if (!this.asleep) this.unlock(); this.begin(this.now); g.hooks.stage?.(this.i, this.now); } }
   // the enemy comes back for the place along the road from its base
   counter(units) { this.countered = true; const g = this.g, z = this.zone, R = g.map.roads.map(r => r.pts.find(p => { const d = Math.hypot(p[0] - z.x, p[1] - z.y); return d > 17 && d < 22 && !g.map.seen('p', p[0], p[1]); })).filter(Boolean)[0], a = Math.atan2(g.map.eBase.y - z.y, g.map.eBase.x - z.x), q = R ? { x: R[0], y: R[1] } : { x: z.x + Math.cos(a) * 19, y: z.y + Math.sin(a) * 19 };
     const us = list(units), at = g.map.spread(q.x, q.y, us.length), all = us.map((t, i) => g.addUnit(t, 'e', (at[i] || q).x, (at[i] || q).y)); g.order(all, 'amove', { x: z.x, y: z.y }); g.hooks.wave?.(-1, z); }

@@ -8,8 +8,8 @@ export default {
   start: { res: { a: 700, b: 1300, c: 500 }, units: { grey: 12, slothcat: 10, toad: 3, octopus: 1, jelly: 2, vael: 1 }, bldg: [] },
   // played in stages, see js/quest.js
   stages: [
-    { t: 'take', name: 'the burned crossroads', say: 'Clear the crossroads. Everything you build will stand on it.', guard: { units: { rifleman: 7, gunner: 2, rocket: 1 }, bldg: ['tower', 'tent'] }, counter: { rifleman: 3, bike: 3 } },
-    { t: 'camp', say: 'Gold moles and a Nordic are on their way. Collect the crates.', help: { mole: 6, nordic: 1 }, crates: 15 },
+    { t: 'take', name: 'the burned crossroads', say: 'Clear the crossroads. Everything you build will stand on it. The bridges stay blocked until you hold it.', guard: { units: { rifleman: 7, gunner: 2, rocket: 1 }, bldg: ['tower', 'tent'] }, counter: { rifleman: 3, bike: 3 } },
+    { t: 'camp', say: 'The bridges are open. Gold moles and a Nordic are on their way. Collect the crates.', help: { mole: 6, nordic: 1 }, crates: 15 },
     { t: 'army', n: 40, lvl: 2, say: 'Dig in, build up and get ready for their attacks.' },
     { t: 'smash', type: 'motor', say: 'The Motor Pool builds their tanks. Break it first.' },
     { t: 'finish', say: 'No more tanks. Leave nothing standing.' },
