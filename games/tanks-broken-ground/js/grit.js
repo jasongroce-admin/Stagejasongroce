@@ -10,7 +10,7 @@ import {G} from './weapons.js';
 import {weld,tube} from './vehicles.js';
 const PI=Math.PI,hyp=Math.hypot;
 // Battles after August 1943 against German infantry. The Panzerfaust did not exist before that.
-const FAUST=new Set(['hill112','nijmegen','troisponts','bastogne','cologne','remagen','zossen']);
+const FAUST=new Set(['hill112','villers','arracourt','nijmegen','troisponts','bastogne','cologne','remagen','zossen']);
 const FAUSTW={...E.rocket,R:2.3,depth:.6,dmg:13,g:.35,id:''};
 // What breaks, how long the crew needs to patch it up alone, and what it does meanwhile.
 export const BREAK={track:{t:13,name:'Track hit',say:'Track hit. The tank crawls until it is fixed.'},engine:{t:20,name:'Engine hit',say:'Engine hit. Half speed until it is fixed.'},turret:{t:17,name:'Turret jammed',say:'Turret jammed. It turns slowly until it is fixed.'}};

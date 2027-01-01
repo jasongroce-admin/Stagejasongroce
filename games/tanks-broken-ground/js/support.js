@@ -13,6 +13,10 @@ const hyp=Math.hypot,PI=Math.PI,M=new THREE.Matrix4();
 const ROCKET={...E.rocket,R:2.4,depth:.6,dmg:34,g:.35},BOMB={R:3.7,depth:1.2,dmg:24,v:1,g:1};
 // kind, what the radio says, and options. at: the hand-held anti-tank weapon of the men it brings.
 const UNITS={
+arras:[['carrier','Bren carriers are scouting ahead for you.'],['team','Infantry with anti-tank rifles are moving up.']],
+villers:[['team','Men of the Queen’s have found you with a PIAT.',{at:'piat'}],['carrier','A carrier is bringing up another PIAT.',{at:'piat'}]],
+arracourt:[['m3','Armored infantry coming up the ridge road.',{at:'bazooka'}],['mortar','Mortars are in place behind the ridge.']],
+sanmanuel:[['team','A bazooka team is crawling up to you.',{at:'bazooka'}],['mortar','Mortars behind the line are ready.'],['m3gmc','A 75 mm gun on a half-track is coming up.']],
 raseiniai:[['mortar','A mortar team is setting up behind you.'],['riders','A KV is coming up with riflemen on its back.']],
 stalingrad:[['riders','A T-34 straight from the works, with infantry riding on it.'],['mortar','Mortars from the factory yard will cover you.']],
 alamein:[['carrier','Bren carriers are coming up through the gap.'],['mortar','A mortar team is digging in behind you.']],

@@ -52,7 +52,7 @@ export class Battle extends Chase{
   // A jeep that scouts beside you. No armor and only a machine gun, but it is quick.
   scout(x,z){const u=this.ally(x,z,'jeep');u.scout=true;u.name='Jeep';u.base=11.5;u.hp=u.max=95;u.crush=d=>this.hurt(u,d*.2,null,true);return u;}
   ally(x,z,car){const i=this.allyN++,name=CALL[i%CALL.length];if(!this.flat)[x,z]=this.spot(clamp(x,-145,240),clamp(z,this.zone[0]+5,this.zone[1]-4));
-    const v=build(V.paint(...this.map.me.paint,.6,this.dirt()),car||this.map.me.wing||this.map.me.kind,car?this.map.jeep:this.map.me.mark),u=this.make('ally',x,v,{hp:save.level===2?150:180,speed:9.6,name,high:60},this.flat?0:z);
+    const v=build(V.paint(...this.map.me.paint,.6,this.dirt()),car||this.map.me.wing||this.map.me.kind,car?this.map.jeep||this.map.me.mark:this.map.me.mark),u=this.make('ally',x,v,{hp:save.level===2?150:180,speed:9.6,name,high:60},this.flat?0:z);
     u.ally=true;u.crush=d=>this.hurt(u,d*.2,null,true);u.slot=i;u.base=9.6;u.h=0;u.face=1;u.cool=rand(2,4);u.tt=0;u.mgT=0;this.pose(u,0);return u;}
   // Enemies go after you first, but a friendly tank close by is fair game.
   aimAt(u){const p=this.player;if(!p||p.dead)return p;if(u.tg&&!u.tg.dead&&this.time<u.tgT)return u.tg;let b=p,bd=Math.hypot(p.x-u.x,this.flat?0:p.z-u.z);

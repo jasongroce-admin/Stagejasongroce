@@ -36,6 +36,19 @@ export const GUNS={
     sol({id:'us-ap',name:'T33 solid shot',v:1.42,p:190,rated:193,dmg:98,reload:2.7,text:'Hardened steel that beats sloped plate.'}),
     core({id:'us-core',name:'T30E16 tungsten core',v:1.7,p:270,rated:278,dmg:88,reload:2.7,text:'Goes through any plate on the field. Very scarce.'}),
     wp({id:'us-wp',name:'M313 white phosphorus',v:1.36,text:'Burning white smoke. Blinds crews and lights fires.'})]}};
+Object.assign(GUNS,{
+  matilda:{gun:'2-pounder gun',shells:[
+    sol({id:'uk-ap',name:'2-pounder solid shot',ammo:INF,reload:1.25,v:1.3,p:64,rated:52,dmg:56,R:1,text:'The only shell you have. No burst, so hit what you aim at.'}),
+    smk({id:'uk-smk',name:'Smoke launcher',v:.7,ammo:8,text:'Two tubes on the turret. Gunners cannot shoot at what they cannot see.'})]},
+  firefly:{gun:'17-pounder gun',shells:[
+    sol({id:'uk-ap',name:'Mk VIII capped shot',short:'APCBC',ammo:INF,reload:2.5,v:1.47,p:152,rated:163,dmg:112,pierce:4,text:'The one shell here that goes through the front of a Tiger.'}),
+    hx({id:'uk-he',name:'17-pounder high explosive',v:1.45,dmg:50,R:4.2,reload:2.5,text:'A small charge. Good enough for guns and trucks.'}),
+    smk({id:'uk-smk',name:'Smoke launcher',v:.7,ammo:6,text:'Break their aim, then move to another corner.'})]},
+  hellcat:{gun:'76 mm gun M1A1',shells:[
+    apc({id:'us-apc',name:'M62 armor-piercing',v:1.32,p:118,rated:93,dmg:92,reload:1.9,text:'Capped shot that bursts inside. Aim for the side of a Panther.'}),
+    hx({id:'us-he',name:'M42 high explosive',v:1.33,R:4,dmg:50,reload:1.9,text:'For guns, trucks and houses.'}),
+    core({id:'us-core',name:'T4 tungsten core',v:1.7,p:172,rated:157,dmg:84,reload:1.9,ammo:6,text:'Brand new and very scarce. Goes through most things up close.'}),
+    smk({id:'us-smk',name:'M88 smoke',v:.85,text:'Hide and move. You have speed and no armor.'})]}});
 // The same guns with the shells of an earlier year, or in another tank.
 GUNS.jumbo=GUNS.sherman;
 GUNS['t34-42']={gun:GUNS.t34.gun,shells:GUNS.t34.shells.filter(s=>s.type!=='core')};

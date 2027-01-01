@@ -4,7 +4,8 @@ Static files, no build step. Copy this folder to a new path on the site, for exa
 - `js/chase.js` holds driving, aiming, spotting, enemy behaviour and the four cameras (`VIEWS`: first person, third person, high, top down). `js/game.js` holds the shared rules.
 - `js/overlay.js` draws the markers, sight and radar, and the labels of the briefing flight.
 - `js/shells.js` holds the exotic and outrageous shells.
-- `js/maps.js` holds the thirteen battles: ground, buildings, forces, waves and the history shown before and after.
+- `js/maps.js` holds the seventeen battles: ground, buildings, forces, waves and the history shown before and after.
+- `js/fields.js` holds the rules that only some battles use: the convoy (Arras), the Tiger hunt (Villers-Bocage), the race for a ridge and fog that lifts (Arracourt), star shells at night (San Manuel), and how thick-skinned or fast a tank is (`tough`, `pace` in `maps.js`).
 - `js/dem.js` holds real elevation for each site (Terrain Tiles by Mapzen on AWS), packed as 16-bit heights.
 - `js/streets.js` holds the real street plans (Overture Maps, © OpenStreetMap contributors, ODbL) and where the houses stand. `town()` in `js/maps.js` builds them; `lead` in each battle lists the checkpoints of the first half of the field.
 - `js/weapons.js` holds shell, enemy and difficulty numbers.

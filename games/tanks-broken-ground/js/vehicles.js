@@ -105,7 +105,7 @@ const PATH=[[-2.5,.06],[-1.2,.05],[0,.05],[1.2,.05],[2.4,.07],[3.1,.42],[3.38,.8
 const star=(r,x,y,z,ry=0,rx=0)=>{const s=new THREE.Shape();for(let i=0;i<10;i++){const a=i*Math.PI/5+Math.PI/2,q=i%2?r*.4:r;i?s.lineTo(Math.cos(a)*q,Math.sin(a)*q):s.moveTo(Math.cos(a)*q,Math.sin(a)*q);}return strip(new THREE.ShapeGeometry(s).rotateX(rx).rotateY(ry).translate(x,y,z));};
 const WHITE=new THREE.MeshStandardMaterial({color:0xe6e4da,roughness:.8,side:2}),RED=new THREE.MeshStandardMaterial({color:0xb3281c,roughness:.8,side:2}),BLACK=new THREE.MeshStandardMaterial({color:0x17171a,roughness:.8,side:2});
 // A mark on both sides of the turret: a white or red star, or the plain German cross.
-const badge=(v,t,kind,x,y,z,r=.3)=>{for(const s of[-1,1]){if(kind==='cross'){v.add(t,WHITE,[box(r*2,r*.62,.02,x,y,s*z),box(r*.62,r*2,.02,x,y,s*z)]);v.add(t,BLACK,[box(r*1.8,r*.36,.03,x,y,s*z),box(r*.36,r*1.8,.03,x,y,s*z)]);}else v.add(t,kind==='red'?RED:WHITE,[star(r,x,y,s*(z+.015),s<0?Math.PI:0)]);}};
+const badge=(v,t,kind,x,y,z,r=.3)=>{if(kind==='none')return;for(const s of[-1,1]){if(kind==='cross'){v.add(t,WHITE,[box(r*2,r*.62,.02,x,y,s*z),box(r*.62,r*2,.02,x,y,s*z)]);v.add(t,BLACK,[box(r*1.8,r*.36,.03,x,y,s*z),box(r*.36,r*1.8,.03,x,y,s*z)]);}else v.add(t,kind==='red'?RED:WHITE,[star(r,x,y,s*(z+.015),s<0?Math.PI:0)]);}};
 const lathe=(pts,sx=1,sz=1)=>strip(new THREE.LatheGeometry(pts.map(a=>new THREE.Vector2(...a)).reverse(),26).scale(sx,1,sz));
 const brake=(L,r=.17)=>[cylX(r,r,.16,L-.34),cylX(r,r,.16,L),cylX(r*.6,r*.6,.5,L-.36)];
 const hatch=(x,y,z)=>[cylY(.4,.38,.24,x,y,z),cylY(.3,.3,.06,x,y+.24,z)],aerial=(x,y,z)=>{const g=cylY(.03,.015,2,x,y,z,6);g.whip=[x,y,z];return g;};

@@ -10,7 +10,7 @@ const PI=Math.PI,TAU=PI*2;
 // cost: how much of the air raid bar each kind uses up. R: size of the marking ring.
 export const KINDS=[{id:'bomber',name:'Bomber',cost:1},{id:'strike',name:'Strike',long:'Strike group',cost:.7,R:12,c:[.95,.3,.04]},{id:'fight',name:'Fighters',long:'Fighters',cost:.4,R:17,c:[.4,.12,.55]}];
 // Which planes come: [strike group, fighters]
-const WING={raseiniai:['il2','i16'],stalingrad:['il2','yak'],prokhorovka:['il2','yak'],zossen:['il2','yak'],alamein:['hurricane','p40'],kasserine:['hurricane','p40'],hill112:['typhoon','spitfire'],nijmegen:['typhoon','spitfire'],peleliu:['f4u','f6f']};
+const WING={raseiniai:['il2','i16'],stalingrad:['il2','yak'],prokhorovka:['il2','yak'],zossen:['il2','yak'],alamein:['hurricane','p40'],kasserine:['hurricane','p40'],hill112:['typhoon','spitfire'],nijmegen:['typhoon','spitfire'],peleliu:['f4u','f6f'],arras:['hurricane','hurricane'],villers:['typhoon','spitfire']};
 export const planesFor=m=>WING[m.id]||['p47','p51'];
 const NAME={il2:'Il-2',i16:'I-16',yak:'Yak',hurricane:'Hurricane',p40:'Kittyhawk',typhoon:'Typhoon',spitfire:'Spitfire',f4u:'Corsair',f6f:'Hellcat',p47:'Thunderbolt',p51:'Mustang'};
 export const planeName=k=>NAME[k];
