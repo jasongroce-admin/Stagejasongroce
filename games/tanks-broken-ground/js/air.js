@@ -15,7 +15,7 @@ export const KINDS=[{id:'bomber',name:'Bomber',cost:1},{id:'strike',name:'Strike
 // Which planes come: [strike group, fighters]
 const WING={raseiniai:['il2','i16'],stalingrad:['il2','yak'],prokhorovka:['il2','yak'],zossen:['il2','yak'],alamein:['hurricane','p40'],kasserine:['hurricane','p40'],hill112:['typhoon','spitfire'],nijmegen:['typhoon','spitfire'],peleliu:['f4u','f6f'],arras:['hurricane','hurricane'],villers:['typhoon','spitfire']};
 export const planesFor=m=>WING[m.id]||['p47','p51'];
-Object.assign(WING,pull('wing'));
+Object.assign(WING,pull('wing',WING));
 // ---- shapes ----
 // A skin stretched over oval ribs: [x, height, half height, half width]
 function loft(ribs,n=12){const p=[],ix=[];for(const[x,y,a,b]of ribs)for(let i=0;i<n;i++){const t=i/n*TAU;p.push(x,y+Math.cos(t)*a,Math.sin(t)*b);}

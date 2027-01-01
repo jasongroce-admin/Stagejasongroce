@@ -154,6 +154,6 @@ export class Endless extends Command{
     const w=this.phase==='rest'||!this.plan?`Wave ${this.waveI+1} in ${Math.max(0,Math.ceil(this.waveT))} s`:`Wave ${n}: ${this.plan.name}, ${left} left`;
     if(q&&this.cps[0]){const c=this.cps[0],d=Math.round(Math.hypot(c.x-p.x,c.z-p.z));return[`${q.text}, ${d} m`,q.id==='gun'?1-clamp(q.u.hp/q.u.max):q.k,w];}
     return[w,this.phase==='fight'?1-clamp(left/Math.max(1,this.wave0)):null];}
-  finish(win,why){const live=this.state==='play';super.finish(win,why);if(!live||!this.endless||!this.result)return;const id=this.map.id,R=this.result,b=save.high[id]||0;R.run={tasks:this.doneTasks,aces:this.aces,perks:Object.entries(this.perks).map(([k,n])=>PERKS.find(q=>q.id===k).name+(n>1?' ×'+n:'')),best:save.best[id],high:Math.max(b,R.score),fresh:R.score>b&&b>0,daily:this.daily?.date};save.high[id]=Math.max(b,R.score);
+  finish(win,why){const live=this.state==='play';super.finish(win,why);if(!live||!this.endless||!this.result)return;const id=this.map.id,R=this.result,b=save.high[id]||0;R.run={tasks:this.doneTasks,aces:this.aces,perks:Object.entries(this.perks).map(([k,n])=>PERKS.find(q=>q.id===k).name+(n>1?' ×'+n:'')),best:save.best[id]||R.wave,high:Math.max(b,R.score),fresh:R.score>b&&b>0,daily:this.daily?.date};if(!this.map.made)save.high[id]=Math.max(b,R.score);
     if(this.daily){const o=save.daily;if(o.d!==this.daily.date){o.d=this.daily.date;o.score=0;o.wave=0;}o.score=Math.max(o.score,R.score);o.wave=Math.max(o.wave,R.wave);R.run.dayBest=o.score;}store();}
 }

@@ -55,3 +55,11 @@ Khalkhin Gol, Piotrków, Kunlun Pass, Honkaniemi, Stonne, Bir el Gubi, Cape Enda
 - `js/lay.js`: how each town is built along its streets.
 - `js/fields.js` also holds: a count of tanks to knock out (`tally`), lightning (`bolts`) and a hunt for any kind of tank (`huntKind`).
 - National signs are kept plain. Finnish and German aircraft fly without tail signs, Italian ones with a plain circle.
+
+## Random maps
+- `js/forge.js` makes a battle from a code of eight letters and numbers. The code holds what was picked from the switches (26 bits) and the seed of the land (14 bits). The same code always gives the same land, sides and goal. What the enemy does still changes every time, as in the other battles.
+- `GROUPS` lists the switches, `PAIRS` who can fight whom and when, `MIX` the enemy vehicles of each year, `LAND` the look of each landscape, `heaven()` the weather and the time of day. Codes count positions in these lists, so add new entries at the end, or old codes will give other maps.
+- `plot()` lays out the roads first, then the villages, farms, guns and water along them. `reach()` floods the field from the start and checks that every checkpoint, gun battery, hidden tank and truck road can be reached. A layout that fails is thrown away and grown again from the next number.
+- `enroll(map)` in `js/nations.js` gives the map its place in the tables for events, briefings, helpers, props, planes and the horizon.
+- A random map is not in `MAPS`, so the daily run, the order of the battles and the medals are untouched. In `main.js` it is `made`, with `sel=-1`.
+- `index.html#map=CODE` opens the game with that map.

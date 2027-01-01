@@ -29,7 +29,7 @@ bastogne:[['drop','C-47s, right overhead! Supplies for Bastogne.'],['veil','Fog 
 cologne:[['fall','The front of that block is coming down!'],['burst','Tank in the shop front!'],['veil','Dust from the ruins. You can hardly see the street.',{haze:.014,tint:[1,.97,.92]}],['mines','They have mined the street!'],['air','One of theirs is hit. It is coming down over the city!'],['join','Another Pershing turns in behind you.']],
 remagen:[['mines','They are blowing the road in front of you!'],['burst','Tank behind the shutters!'],['guns','Guns on the far bank are firing at you!',{foe:1}],['air','Dive bomber hit! It is going into the valley.'],['men','Riflemen of the 27th Armored are right behind you.'],['veil','White phosphorus. The bank is covered in smoke.',{haze:.015,tint:[1,1,1]}]],
 zossen:[['train','A train is leaving with ammunition. Stop it!',{z:-72}],['burst','That house was a bunker!'],['guns','Katyushas on the camp!',{rocket:1}],['veil','Forest fire. Smoke between the trees.',{haze:.014,tint:[1.02,.94,.84]}],['mines','Mines among the pines!'],['join','Another T-34 has broken through to you.']]};
-Object.assign(EVENTS,pull('events'));
+Object.assign(EVENTS,pull('events',EVENTS));
 export class Story extends Wrecks{
   reset(){super.reset();if(this.rail)this.scene.remove(this.rail.g);this.rail=null;for(const q of this.falls||[])this.scene.remove(q.g);this.falls=[];this.mined=[];this.veil=null;this.mood=null;}
   begin(m,...a){super.begin(m,...a);this.wasThere=false;this.deck=null;this.nextE=rand(18,32);this.plume=0;if(!this.endless&&EVENTS[m.id]){const D=EVENTS[m.id].map(e=>({k:e[0],say:e[1],...e[2]}));for(let i=D.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[D[i],D[j]]=[D[j],D[i]];}this.deck=D;}}

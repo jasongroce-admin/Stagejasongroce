@@ -31,7 +31,7 @@ bastogne:[['m3','The 53rd Armored Infantry is coming up in half-tracks.',{at:'ba
 cologne:[['m3','Armored infantry coming up the street in a half-track.',{at:'bazooka'}],['mortar','Mortars are in place in the ruins.']],
 remagen:[['m3','The 27th Armored Infantry is coming down in half-tracks.',{at:'bazooka'}],['mortar','Mortars set up above the river.'],['m3','Another half-track is coming down the hill.']],
 zossen:[['riders','A T-34 with submachine gunners on the back is joining you.'],['mortar','Mortars are in place behind you.'],['riders','More tank riders are breaking through.']]};
-Object.assign(UNITS,pull('units'));
+Object.assign(UNITS,pull('units',UNITS));
 const ARMED=new Set(['m3gmc','ab41','p178','lancia90','ba10']);// these stay and fight
 const NAMES={m3:'Half-track',m3gmc:'Gun half-track',carrier:'Carrier',ab41:'Armored car',p178:'Panhard',lancia90:'90 mm gun truck',kurogane:'Scout car',tks:'Tankette',cv33:'Tankette',tk94:'Tankette'},SEATS=[[-1.9,.95],[-1.9,-.95],[-2.9,.55],[-2.9,-.55]];
 export class Support extends Story{

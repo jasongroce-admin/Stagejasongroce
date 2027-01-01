@@ -59,7 +59,7 @@ bastogne:{hills:22,near:[46,'stone'],towns:[[340,20,70,130,'stone',2],[-60,-190,
 cologne:{hills:0,near:[150,'ruin'],towns:[[-60,190,130,150,'ruin',4],[-60,-190,130,150,'ruin',4],[-250,0,70,100,'ruin',4],[470,40,60,90,'ruin',4],[470,-150,60,60,'ruin',4]],marks:[['steel',318,-64,1,0],['twin',60,-165,2,.4],['twin',-40,160,2,.2],['church',150,165,2.1,.6],['twin',-160,-160,1.7,1],['works',480,130,1.5,1.4],['stack',-220,120,1.4,0],['stack',460,-60,1.6,0]],smoke:[[480,-40],[120,240],[-120,-250]]},
 remagen:{hills:GFX.far?62:95,near:[54,'plaster'],towns:[[30,160,50,50,'plaster',2],[20,-165,60,44,'plaster',2],[290,-140,50,44,'plaster',2]],marks:[['twin',-60,-160,1.7,.4],['church',30,150,1.4,.2],['castle',290,120,1.7,.4],['church',285,-150,1.3,1]],smoke:[[260,-200],[330,40]]},
 zossen:{hills:12,near:[46,'brick'],towns:[[-180,150,50,60,'brick',2],[340,-20,60,50,'plaster',2],[60,-190,50,30,'plaster',2]],marks:[['church',-190,140,1.5,.3],['mast',90,-160,1.6,0],['mast',130,-168,1.6,0],['tank',310,60,1.4,0],['works',350,-120,1.3,.4],['stack',-140,-150,1.2,0]],smoke:[[400,-60],[420,60],[300,-240]]}};
-Object.assign(PLAN,pull('vista'));
+Object.assign(PLAN,pull('vista',PLAN));
 export const smokeOf=m=>PLAN[m.id]?.smoke||[];
 export const hillsOf=m=>PLAN[m.id]?.hills||0;
 let mat;
@@ -108,7 +108,7 @@ export function horizon(m,at){const V=PLAN[m.id];if(!V)return null;const s=new S
   const g=s.mesh(material());g.frustumCulled=false;return g;}
 // ---- more homes on the field itself ----
 const STONE=[[.95,.9,.82],[.86,.82,.76],[1,.94,.86]],MORE={arras:[26,L.BRICKWIN,L.ROOF,.3],villers:[20,L.STONEWIN,L.SLATE,.6],arracourt:[14,L.PLASTERWIN,L.ROOF,.35],sanmanuel:[16,L.LOGWIN,L.THATCH,0],raseiniai:[30,L.LOGWIN,L.THATCH,0],alamein:[20,L.PLASTERWIN,0,0],kasserine:[22,L.PLASTERWIN,0,.2],prokhorovka:[34,L.LOGWIN,L.THATCH,0],hill112:[28,L.STONEWIN,L.SLATE,.6],troisponts:[30,L.STONEWIN,L.SLATE,.65],bastogne:[26,L.STONEWIN,L.SLATE,.6],remagen:[36,L.PLASTERWIN,L.SLATE,.75],zossen:[24,L.BRICKWIN,L.ROOF,.5],stalingrad:[16,L.BRICKWIN,L.ROOF,.4],peleliu:[18,L.CONCRETE,0,.3]};
-Object.assign(MORE,pull('more'));
+Object.assign(MORE,pull('more',MORE));
 export function dense(m,t,list,add){const M=MORE[m.id];if(!M)return;const[n,wall,roof,two]=M,r=seeded(m.seed+977),keep=[[...(m.start||[22,5]),18],...m.silos.map(q=>[...q,8]),...(m.turrets||[]).map(q=>[...q,10]),...(m.launchers||[]).map(q=>[...q,11]),...[...m.lead||[],...m.route||[]].map(q=>[q[0],q[1],10])],flat=!roof;
   const fits=(x,z,w,d)=>{if(x<-150||x+w>244||z<-101||z+d>101)return false;const X=x+w/2,Z=z+d/2;if(keep.some(q=>Math.hypot(q[0]-X,q[1]-Z)<q[2]+w*.4))return false;if(list.some(s=>x<s.x+s.nx+3.5&&x+w>s.x-3.5&&z<s.z+s.nz+3.5&&z+d>s.z-3.5))return false;let a=1e9,b=-1e9;for(let i=0;i<=3;i++)for(let j=0;j<=2;j++){const px=x-1.5+(w+3)*i/3,pz=z-1.5+(d+3)*j/2,h=t.at(px,pz);if(t.onRoad(px,pz)||m.clear?.(px,pz)||m.water&&h<m.water.y+1.5)return false;a=Math.min(a,h);b=Math.max(b,h);}return b-a<2.8;};
   const R=t.roads.filter(q=>q.w>1.3&&q.w<7);let left=n;const put=(x,z,kind)=>{const w=kind==='barn'?12:r()<.35?12:r()<.5?7:9,d=kind==='barn'?8:6;if(!fits(x-w/2,z-d/2,w,d))return false;x=Math.round(x-w/2);z=Math.round(z-d/2);const y=t.at(x+w/2,z+d/2),k=.85+r()*.25,c=STONE[r()*3|0].map(v=>v*k);t.pad(x-.8,x+w+.8,z-.8,z+d+.8,y,4);add(kind==='barn'?B.barn(x,y,z,[c[0]*.66,c[1]*.6,c[2]*.54],roof||undefined):B.house(x,y,z,w,6,r()<two?2:1,wall,c,{roof:roof||undefined,flat,ruin:r()<(m.war||.2)*.4?.35+r()*.5:0}));left--;return true;};
