@@ -13,11 +13,11 @@ export class Map {
     this.occ = new Int32Array(N * N).fill(-1); // id of what blocks a tile
     const nz = noise2(r), nz2 = noise2(r);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; this.v[i] = (r() * 255) | 0; const k = nz(x / 7, y / 7); if (k > 0.72) this.t[i] = T.DIRT; }
-    // bases: player bottom-left, enemy top-right
-    this.pBase = { x: Math.round(N * 0.18), y: Math.round(N * 0.8) }; this.eBase = { x: Math.round(N * 0.8), y: Math.round(N * 0.2) };
+    // bases: player bottom-left, enemy top-right, unless the battle says otherwise
+    const spot = ([x, y]) => ({ x: Math.round(N * x), y: Math.round(N * y) }); this.pBase = spot(opt.home || [0.18, 0.8]); this.eBase = spot(opt.foe || [0.8, 0.2]);
     // river across the map, from one edge to the other, with bridges where the roads cross. path: its middle, wid: half its width, both in tiles
     this.bridges = []; this.roads = [];
-    if (opt.river !== false) { const vert = r() < 0.5; let p = N * (0.42 + r() * 0.16), path = [], wid = [];
+    if (opt.river !== false) { const toss = r() < 0.5, vert = opt.vert ?? toss; let p = N * (0.42 + r() * 0.16), path = [], wid = [];
       for (let s = 0; s < N; s++) { p += (r() - 0.5) * 2.2 + (N / 2 - p) * 0.03; path.push(p); wid.push(1.25 + nz2(s / 9, 3) * 1.0); }
       const blur = a => a.map((_, i) => { let t = 0, n = 0; for (let k = -4; k <= 4; k++) if (a[i + k] !== undefined) { t += a[i + k]; n++; } return t / n; }); path = blur(blur(path)); wid = blur(wid);
       const each = f => { for (let s = 0; s < N; s++) for (let o = Math.floor(path[s] - 5); o <= Math.ceil(path[s] + 5); o++) { const x = vert ? o : s, y = vert ? s : o; if (this.in(x, y)) f(y * N + x, Math.abs(o + 0.5 - path[s]) - wid[s], x, y); } };
@@ -35,6 +35,11 @@ export class Map {
     const ends = b => { const m = b.s + 1.5, e = [b.a - 1.5, b.b + 1.5].map(o => b.vert ? { x: m, y: o } : { x: o, y: m }), v = this.river.vert, near = v ? this.pBase.x < N / 2 : this.pBase.y < N / 2; if (!near) e.reverse(); e[0].straight = 1; return e; };
     const P = { x: this.pBase.x, y: this.pBase.y }, E = { x: this.eBase.x, y: this.eBase.y };
     if (this.bridges.length) this.bridges.forEach((b, i) => lay([P, ...ends(b), E], i === 1)); else lay([P, { x: N / 2, y: N / 2 }, E], true);
+    // a road of its own for a convoy, over one of the bridges and on to the edge of the map. Nothing may be built on it
+    if (opt.exit) { const b = this.bridges[opt.by ?? 1], way = [P, ...(b ? ends(b) : []), ...opt.exit.map(spot)]; lay(way, true); this.track = this.roads[this.roads.length - 1].pts; this.keep = new Uint8Array(N * N); for (const [x, y] of this.track) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (this.in(Math.floor(x) + i, Math.floor(y) + j)) this.keep[(Math.floor(y) + j) * N + Math.floor(x) + i] = 1; }
+    for (const q of opt.roads || []) lay(q.map(spot), false);
+    // blown bridges: the roads still lead to them, but there is no way over. bank: which side of the river each tile is on
+    if (opt.blown) { this.blown = this.bridges; this.bridges = []; for (const b of this.blown) for (const i of b.tiles) this.t[i] = T.WATER; const B = this.bank = new Uint8Array(N * N); [this.pBase, this.eBase].forEach((c, k) => { const todo = [c.y * N + c.x]; while (todo.length) { const i = todo.pop(), x = i % N; if (B[i] || this.t[i] === T.WATER) continue; B[i] = k + 1; if (x) todo.push(i - 1); if (x < N - 1) todo.push(i + 1); if (i >= N) todo.push(i - N); if (i < N * N - N) todo.push(i + N); } }); }
     // farms beside the roads: homes, barns and at times a church. They stand in the way until something knocks them down
     this.houses = []; const clear = (x, y, w, h, pad) => { for (let j = -pad; j < h + pad; j++) for (let i = -pad; i < w + pad; i++) { if (!this.in(x + i, y + j)) return false; const c = (y + j) * N + x + i; if (this.block[c] || (this.t[c] !== T.GRASS && this.t[c] !== T.DIRT && !(this.t[c] === T.ROAD && (i < 0 || j < 0 || i >= w || j >= h)))) return false; } return true; };
     const want = Math.round(N / 11); let church = N > 58; for (let k = 0; k < 500 && this.houses.length < want; k++) { const R = this.roads[(r() * this.roads.length) | 0].pts, q = R[(r() * R.length) | 0], a = r() * 6.283, d = 3.5 + r() * 4, kind = church && this.houses.length === 2 ? 'church' : r() < 0.3 ? 'barn' : 'house', [w, h] = { church: [5, 3], barn: [4, 3], house: [3, 2] }[kind], x = Math.round(q[0] + Math.cos(a) * d - w / 2), y = Math.round(q[1] + Math.sin(a) * d - h / 2);
@@ -69,7 +74,7 @@ export class Map {
   // can a boat float on this tile? Boats fit under the bridges.
   float(x, y) { if (!this.in(x, y)) return false; const t = this.t[y * this.n + x]; return t === T.WATER || t === T.BRIDGE; }
   can(x, y, w) { return w ? this.float(x, y) : this.walk(x, y); }
-  buildable(x, y) { if (!this.in(x, y)) return false; const i = y * this.n + x, t = this.t[i]; return (t === T.GRASS || t === T.DIRT || t === T.SAND || t === T.ROAD) && !this.block[i]; }
+  buildable(x, y) { if (!this.in(x, y)) return false; const i = y * this.n + x, t = this.t[i]; return !this.keep?.[i] && (t === T.GRASS || t === T.DIRT || t === T.SAND || t === T.ROAD) && !this.block[i]; }
   canPlace(x, y, s, ignoreUnits) { for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (!this.buildable(x + i, y + j)) return false; return true; }
   mark(x, y, s, v, id) { for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (this.in(x + i, y + j)) { const k = (y + j) * this.n + x + i; this.block[k] = v; this.occ[k] = v ? id : -1; } }
 
@@ -102,6 +107,12 @@ export class Map {
   nearestWalk(gx, gy, sx, sy, w) { for (let r = 1; r < (w ? 60 : 14); r++) { let best = null, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const x = gx + i, y = gy + j; if (this.can(x, y, w)) { const d = Math.hypot(x - sx, y - sy) * 0.05 + Math.hypot(i, j); if (d < bd) { bd = d; best = { x, y }; } } } if (best) return best; } return null; }
   // free tiles around a spot, for spreading a group out at its destination
   spread(x, y, n, w) { const out = [], used = new Set(); for (let r = 0; r < 12 && out.length < n; r++) for (let j = -r; j <= r && out.length < n; j++) for (let i = -r; i <= r && out.length < n; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const tx = Math.floor(x) + i, ty = Math.floor(y) + j, k = ty * this.n + tx; if (this.can(tx, ty, w) && !used.has(k)) { used.add(k); out.push({ x: tx + 0.5, y: ty + 0.5 }); } } return out; }
+  /** Lay a blown bridge again. From then on there is a way round for everyone. */
+  mend(i) { const b = this.blown[i]; for (const k of b.tiles) this.t[k] = T.BRIDGE; this.bridges.push(b); this.bank = null; return b; }
+  /** Which side of a river without bridges a spot is on. 0 when there is always a way round. */
+  side(x, y) { return this.bank && this.in(Math.floor(x), Math.floor(y)) ? this.bank[Math.floor(y) * this.n + Math.floor(x)] : 0; }
+  /** The open ground closest to a spot across the river, on the side of someone standing at x, y. */
+  shore(x, y, gx, gy) { const s = this.side(x, y); gx = Math.floor(gx); gy = Math.floor(gy); for (let r = 1; r < this.n; r++) { let best = null, bd = 1e9; for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i += Math.abs(j) === r ? 1 : 2 * r) { const X = gx + i, Y = gy + j, d = i * i + j * j; if (d < bd && this.walk(X, Y) && this.bank[Y * this.n + X] === s) { bd = d; best = { x: X + 0.5, y: Y + 0.5 }; } } if (best) return best; } return { x, y }; }
   // fog of war
   reveal(side, x, y, r, add) { const N = this.n, V = this.vis[side], F = this.fog[side], r2 = r * r; for (let j = Math.floor(y - r); j <= y + r; j++) for (let i = Math.floor(x - r); i <= x + r; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const dx = i + 0.5 - x, dy = j + 0.5 - y; if (dx * dx + dy * dy > r2) continue; const k = j * N + i; V[k] += add; if (add > 0) F[k] = 2; else if (V[k] === 0) F[k] = 1; } }
   seen(side, x, y) { const i = Math.floor(y) * this.n + Math.floor(x); return this.in(Math.floor(x), Math.floor(y)) && this.vis[side][i] > 0; }

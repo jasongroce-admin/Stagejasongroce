@@ -1,6 +1,7 @@
 // Every battle, in the order it is played. The start page reads only this list. A battle's own file is loaded when it is played.
 // To add a battle: add a line here, and put a file beside it named after the side and its number, such as army-7.js.
-// goal: 'destroy' (every enemy building), 'survive' (time in seconds) or 'kill' (every building of the target type). size: tiles along each edge of the map.
+// goal: 'destroy' (every enemy building), 'survive' (time in seconds) 'kill' (every building of the target type) or 'mission' (its last stage). size: tiles along each edge of the map.
+// note: what the battle is about, in a few words, for the list of battles.
 // stages: how many steps the mission has. The steps themselves are in the battle's own file, and js/quest.js says what they can be.
 export const LEVELS = {
   army: [
@@ -10,6 +11,9 @@ export const LEVELS = {
     { name: "Breaker's Yard", place: 'Old rail yard', goal: 'destroy', size: 108 },
     { name: 'Iron Spearhead', place: 'Burned forest', goal: 'destroy', size: 120, stages: 5 },
     { name: 'Field Promotion', place: 'The Mothership crater', goal: 'kill', target: 'ark', size: 136 },
+    { name: 'The Ones We Left', place: 'Blackwater Woods', goal: 'mission', size: 96, stages: 2, note: 'Night raid, no base' },
+    { name: 'The Road Out', place: 'Harlan road', goal: 'mission', size: 112, stages: 2, note: 'Escort a convoy' },
+    { name: 'Lift-Off', place: 'The launch field', goal: 'mission', target: 'ark', size: 112, stages: 2, note: 'Hold out, then strike back' },
   ],
   aliens: [
     { name: 'First Landing', place: 'Harlan Valley', goal: 'destroy', size: 64 },
@@ -18,6 +22,9 @@ export const LEVELS = {
     { name: 'Steel and Fire', place: 'Old rail yard', goal: 'destroy', size: 108 },
     { name: 'The Long Shadow', place: 'Burned forest', goal: 'destroy', size: 120, stages: 5 },
     { name: 'The Last Fort', place: 'Harlan Fort', goal: 'kill', target: 'hq', size: 136 },
+    { name: 'No Bridges', place: 'Harlan river', goal: 'kill', target: 'hq', size: 108, stages: 3, note: 'Cross the river' },
+    { name: 'Before It Flies', place: 'The launch field at night', goal: 'mission', size: 112, stages: 3, note: 'Night raid against the clock' },
+    { name: 'The Full Hold', place: 'The gold meadows', goal: 'mission', size: 124, stages: 3, note: 'Fill the ark under fire' },
   ],
 };
 

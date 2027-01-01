@@ -16,7 +16,7 @@ export const TEXT = {
 };
 export const CAMP = { army: ['mess', 'wrench', 'patch', 'plans'], aliens: ['haul', 'watch', 'cow', 'vats'] };
 // a battlefield's own picture carries the battle's name and the first line of its story
-export const PLACE = { 'Harlan Valley farms': 'valley', 'Harlan Valley': 'valley', 'Mill Road crossing': 'mill', 'Valley woods': 'mill', 'Quarry ridge': 'quarry', 'Old rail yard': 'yard', 'Burned forest': 'burnt', 'The Mothership crater': 'crater', 'Harlan Fort': 'fort' };
+export const PLACE = { 'Harlan Valley farms': 'valley', 'Harlan Valley': 'valley', 'Mill Road crossing': 'mill', 'Valley woods': 'mill', 'Quarry ridge': 'quarry', 'Old rail yard': 'yard', 'Burned forest': 'burnt', 'The Mothership crater': 'crater', 'Harlan Fort': 'fort', 'Blackwater Woods': 'woods', 'Harlan road': 'road', 'The launch field': 'launch', 'Harlan river': 'river', 'The launch field at night': 'pad', 'The gold meadows': 'meadow' };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The pictures for one battle: the place first, then life in your own camp with a look at the other side. */

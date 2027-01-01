@@ -12,4 +12,5 @@ export default {
     'Their Landing Ark commands every alien on the planet, and something very tall walks beside it. Build a Launch Site and put a strike satellite in orbit.',
     'This is it, Lieutenant. End it, and the medal is yours.',
   ],
+  won: 'The Mothership crater is quiet. The general pins the medal on you himself: Captain, now. A true field promotion. Then the roll call comes up short.',
 };

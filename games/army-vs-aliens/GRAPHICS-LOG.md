@@ -230,3 +230,14 @@ The version before this is commit `6b12ea9` on stage and `df003a4` on live.
 
 - **Switch** (`ease` in `js/render.js`): High that stays under 20 pictures a second for a few seconds changes to Low. It happens once; a player who picks High again keeps it (`ava.eased`).
 - **Note** (`#note` in `play.html` and `style.css`, `r.eased` in `js/play.js`): a small message in the top right corner for 7 seconds.
+
+## 2027-01-01: battles 7 to 9 for both sides
+
+The version before this is commit `3bc1c2a` on stage. The first twelve battles and survival end exactly as before, compared game by game with the same dice.
+
+- **Battles** (`levels/army-7.js` to `army-9.js`, `levels/aliens-7.js` to `aliens-9.js`): a night rescue with no base, a convoy, a launch site held from two sides, a river with its bridges blown, a night raid against the clock, and an ark filled under fire.
+- **New kinds of steps** (`js/errands.js`): go somewhere, free prisoners, escort, hold a place, bring something home, smash something. `js/quest.js` says how a battle uses them.
+- **Maps** (`js/map.js`): a battle can say where the bases are, which way the river runs, which bridges are down and where the convoy road goes.
+- **Night** (`js/looks.js`, `L.night` in `js/game.js`): troops see less far in the dark. Brightness is `power`, `amb` and `ex` in the looks `night` and `plain`.
+- **On screen** (`js/render.js`, `js/ui.js`): yellow rings with names show where to go, an arrow at the edge points there, and a clock counts down when there is one.
+- **Loading pictures**: six more in `stills/`, made from the game itself.

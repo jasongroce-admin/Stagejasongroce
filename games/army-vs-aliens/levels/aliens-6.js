@@ -12,4 +12,5 @@ export default {
     'Its Command Post is the heart of the human resistance.',
     'Break it, and every ounce of gold on Earth is yours.',
   ],
+  won: 'The last fort is silent, and the gold is yours. Almost all of it. Behind the smoke, their army has slipped away over the river.',
 };
