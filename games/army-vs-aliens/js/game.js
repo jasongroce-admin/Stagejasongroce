@@ -1,6 +1,6 @@
 // Game simulation: units, buildings, resources, orders, combat, research and the enemy AI.
 // No drawing here, so it also runs in Node for tests.
-import { UNITS, BUILDINGS, TECH, NODES, SIDES, POWERS, PADS, PORTAL, SALVAGE, gap, REFUND, RANKS, reaches } from './data.js';
+import { UNITS, BUILDINGS, TECH, NODES, SIDES, POWERS, PADS, PORTAL, SALVAGE, gap, REFUND, RANKS, reaches, held, OPENS } from './data.js';
 import { Map, T, rng } from './map.js';
 import { tricks, job, isJob, wreck, salvage, capture, captureWhy, flip, placeSites, aiTricks } from './tricks.js';
 import { Survival, plain } from './survival.js';
@@ -81,6 +81,7 @@ export class Game {
   why(side, kind, key) {
     const d = kind === 'unit' ? UNITS[key] : kind === 'bldg' ? BUILDINGS[key] : TECH[key], fac = SIDES[this.fac[side]], names = SIDES[this.fac[side]].res;
     if (kind === 'bldg' && side === 'p' && this.quest?.now.t === 'camp' && !d.hall) return `Set up your ${BUILDINGS[fac.hall].name} first`;
+    if (held(key, this.L.battle)) return `Opens in battle ${OPENS[key]}`;
     if (d.lvl && this.level[side] < d.lvl) return `Needs ${fac.levels[d.lvl - 1]}. Upgrade your ${BUILDINGS[fac.hall].name}`;
     if (kind === 'tech') { if (this.tech[side].has(key)) return 'Done'; if (d.level && this.level[side] >= d.level) return 'Done'; if (d.level && this.level[side] < d.level - 1) return 'Upgrade the step before first';
       if (this.bldgs(side).some(b => b.queue.some(q => q.tech === key))) return 'Already researching'; for (const n of d.need || []) if (!this.has(side, n)) return `Needs a ${BUILDINGS[n].name}`; }
@@ -359,7 +360,7 @@ class AI {
       else if (!have(B.farm)) this.place(B.farm, w); else if (!have(B.inf)) this.place(B.inf, w);
       else if (have(B.tow) < 1 + diff && this.t > 60) this.place(B.tow, w, true);
       else if (g.level[s] >= 2 && !have(B.veh)) this.place(B.veh, w); else if (!have(B.up) && this.t > 150) this.place(B.up, w);
-      else if (have(B.inf) < 2 && this.t > 240) this.place(B.inf, w); else if (diff && this.t > 480 - diff * 80 && g.level[s] >= 2 && !have(B.air)) this.place(B.air, w); }
+      else if (have(B.inf) < 2 && this.t > 240) this.place(B.inf, w); else if (diff && this.t > 480 - diff * 80 && g.level[s] >= 2 && !held(B.heli, g.L.battle) && !have(B.air)) this.place(B.air, w); }
     // upgrade the hall over time
     if (g.level[s] < 3 && this.t > (g.level[s] === 1 ? 300 : 600) / (1 + diff * 0.3) && !hall.queue.length) g.train(hall, `lvl${g.level[s] + 1}_${F}`);
     // production

@@ -145,6 +145,14 @@ export const BUILD_MENU = {
   aliens: ['ark', 'habitat', 'vats', 'smelter', 'genelab', 'works', 'splicer', 'mast', 'archer', 'burrow', 'aviary', 'tidepool', 'caller', 'fence'],
 };
 
+// The campaign holds a few things back at first, the same for both sides: the battle where each one opens. Everything else is open from battle 1, and survival holds nothing back.
+export const OPENS = {
+  gunship: 2, hunter: 2, tank: 2, belts: 2, lvl3_army: 2, howitzer: 3, stealth: 3, launch: 3, orbital: 3,
+  lancebill: 2, strangler: 2, tortoise: 2, collar: 2, lvl3_aliens: 2, quillback: 3, bat: 3, giant: 3, nordic: 3, caller: 3, meteor: 3,
+};
+/** Is this unit, building or research held back in this battle? Battles count from 1. */
+export const held = (key, battle) => !!battle && OPENS[key] > battle;
+
 // Main building upgrades and research. Hall upgrades are researched at the hall.
 export const TECH = {
   lvl2_army: { side: 'army', name: 'Upgrade to Field Base', desc: 'Unlocks the Motor Pool, Airfield, Flak Guns, Boathouse, Bunkers, Rocket Troopers, Snipers and Medics', cost: { a: 200, b: 300, c: 100 }, time: 60, at: 'hq', level: 2 },

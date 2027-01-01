@@ -24,5 +24,5 @@ export const LEVELS = {
 /** Load one battle. units may be a list, or counts such as { rifleman: 9 }. */
 export async function loadLevel(side, i) {
   const own = (await import(`./${side}-${i + 1}.js`)).default, list = u => Array.isArray(u) ? u : Object.entries(u || {}).flatMap(([k, n]) => Array(n).fill(k)), base = s => ({ ...s, units: list(s.units) });
-  return { ...LEVELS[side][i], ...own, start: base(own.start), enemyStart: base(own.enemyStart) };
+  return { ...LEVELS[side][i], battle: i + 1, ...own, start: base(own.start), enemyStart: base(own.enemyStart) };
 }
