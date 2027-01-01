@@ -341,7 +341,7 @@ export class Game {
   bldg(b, dt) { if (b.hit > 0) b.hit -= dt; if (b.built < 1) return;
     if (b.d.farm) b.store = Math.min(200, b.store + dt * 1.2);
     if (b.queue.length) { const q = b.queue[0]; if (q.unit && this.pop(b.side) - UNITS[q.unit].pop + 0 > this.popCap(b.side) && false) return; q.t += dt * (b.side === 'p' ? this.boon.train : 1); if (q.t >= q.T) { b.queue.shift(); if (q.unit) this.spawnFrom(b, q.unit); else this.finishTech(b.side, q.tech); } }
-    if (b.d.w) { b.cd -= dt; const shots = 1; if (!this.alive(b.target) || edgeDist(b, b.target) > b.d.w.range) b.target = this.acquire({ ...b, x: cx(b), y: cy(b), d: { ...b.d, w: b.d.w } }, b.d.w.range); if (this.alive(b.target) && b.cd <= 0) { b.cd = b.d.w.cd; this.fire(b, b.target, b.d.w); } } }
+    if (b.d.w && !b.dark) { b.cd -= dt; const shots = 1; if (!this.alive(b.target) || edgeDist(b, b.target) > b.d.w.range) b.target = this.acquire({ ...b, x: cx(b), y: cy(b), d: { ...b.d, w: b.d.w } }, b.d.w.range); if (this.alive(b.target) && b.cd <= 0) { b.cd = b.d.w.cd; this.fire(b, b.target, b.d.w); } } }
   spawnFrom(b, type) { const D = UNITS[type], n = D.squad || 1, W = D.naval && this.map.nearestWalk(Math.floor(cx(b)), Math.floor(cy(b)), cx(b), cy(b), true), S = W ? [{ x: W.x + 0.5, y: W.y + 0.5 }] : this.map.spread(cx(b), b.y + b.d.size + 0.6, n), out = [];
     if (D.air && PADS[b.type]) { const i = this.freePad(b); const p = i >= 0 ? this.padAt(b, i) : { x: cx(b), y: cy(b), rot: 1.57 }, u = this.addUnit(type, b.side, p.x, p.y); u.rot = p.rot; if (i >= 0) { u.pad = { b, i }; u.landed = b; u.rest = 0; } if (b.rally) this.order([u], 'move', b.rally); this.hooks.trained?.(u); return u; }
     for (let i = 0; i < n; i++) { const s = S[i] || { x: cx(b), y: b.y + b.d.size + 0.6 }, u = this.addUnit(type, b.side, s.x, s.y); u.rot = 1.57; out.push(u); }
@@ -411,7 +411,7 @@ class AI {
       else if (n) { if (c.order?.t !== 'unload') { if (++t.tries < 3 && t.t < 150) g.unload(c, t.pt); else g.disembark(c); } }
       else { t.done = 1; go(t.us); g.order([c], 'move', t.home); g.stats[s].raids = (g.stats[s].raids || 0) + 1; } }
     this.trips = T.filter(t => !t.done); // carriers waiting for a load. A wave leaves some troops behind for them, and boats and trucks take turns
-    this.ready = diff ? g.units(s).filter(c => c.d.carry >= 8 && !c.order && c.hp > c.max * 0.5 && !this.trips.some(t => t.c === c)).sort((a, b) => (a.trip || 0) - (b.trip || 0)) : []; if (!diff || this.wave < 2 || this.t < (this.nextTrip || 0)) return;
+    this.ready = diff ? g.units(s).filter(c => c.d.carry >= 8 && !c.led && !c.order && c.hp > c.max * 0.5 && !this.trips.some(t => t.c === c)).sort((a, b) => (a.trip || 0) - (b.trip || 0)) : []; if (!diff || this.wave < 2 || this.t < (this.nextTrip || 0)) return;
     for (const c of this.ready) { const us = army.filter(u => g.rides(u) && !u.order && !g.alive(u.target) && dist(u, c) < 62).sort((a, b) => dist(a, c) - dist(b, c)).slice(0, c.d.carry); if (us.length < 4) continue;
       c.trip = this.t; this.nextTrip = this.t + [0, 110, 80, 60][diff]; const pt = c.d.naval ? this.landing(c, hall) : this.flank(c, hall); if (!pt) { this.nextTrip = this.t + 12; continue; } if (c.d.naval) for (const u of us) { u.order = { t: 'board', e: c }; u.target = null; g.go(u, c.x, c.y); } else g.board(us, c); // a boat waits at its own bank
       this.trips.push({ c, us, pt, load: true, t: 0, tries: 0, home: { x: c.x, y: c.y } }); return; } }

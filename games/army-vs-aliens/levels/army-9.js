@@ -20,5 +20,5 @@ export default {
     'The launch field is open on both sides. They know what it is, and they are coming for it from west and east.',
     'Hold it until lift-off. After that the sky is on our side.',
   ],
-  won: 'Something burns up high over the valley, slow and gold, like a second sunset. The radio stays quiet for a long time. Then somebody laughs. It is over, Major.',
+  won: 'Something burns up high over the valley, slow and gold, like a second sunset. The radio stays quiet for a long time. Then somebody laughs. It is over, Major. Or so everyone says, until the snow starts to glow.',
 };

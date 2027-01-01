@@ -15,6 +15,9 @@ export const RECIPES = {
   strike: [sweep(0.35, 900, 90, 0.9, 2, 0.05), noise(2.4, 0.9, -450, 0.5), sweep(1.6, 70, 24, 1.3, 0, 0.45), noise(1.6, 1.8, -190, 0.6)],
   acid: [noise(0.7, 0.16, 700, 0.01), [0.7, 0, 420, 0.01, 0.02, 0.16, 0, 1, -4, 0, 0, 0, 0, 0, 38], noise(0.6, 0.2, -900, 0.03)],
   flame: [noise(1.3, 0.34, -900, 0.05, 0.1), noise(0.35, 0.3, 700, 0.04, 0.08), sweep(0.6, 90, 55, 0.35, 0, 0.04)],
+  rail: [noise(0.9, 0.05, 2000), [0.8, 0, 1500, 0.002, 0.02, 0.32, 2, 1.6, -8, 0, 0, 0, 0, 0, 0], noise(1.6, 0.25, -800), sweep(1.3, 110, 30, 0.5), noise(0.9, 1, -260, 0.05)],
+  snap: [noise(1.5, 0.04, 1500), sweep(1.1, 520, 60, 0.12), noise(1.7, 0.2, -900, 0.01), sweep(1.1, 90, 34, 0.5, 0, 0.02), noise(0.8, 0.9, -300, 0.05)],
+  laser: [[0.35, 0, 620, 0.04, 0.3, 0.12, 2, 1, 0.3, 0, 0, 0, 0, 0, 55, 0, 0, 1, 0, 0, -2200], [0.3, 0, 124, 0.03, 0.3, 0.14, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, -900]],
   pulse: [[0.6, 0, 980, 0.002, 0.01, 0.12, 2, 1.8, -7, 0, 0, 0, 0, 0, 0], noise(0.35, 0.06, 1600), sweep(0.5, 240, 70, 0.1)],
   zap: [noise(1.1, 0.05, 2200), [0.7, 0, 95, 0.002, 0.06, 0.22, 2, 0.6, 0, 0, 0, 0, 0, 6, 0, 0.3], noise(0.8, 0.3, 1400, 0.01), noise(0.8, 0.7, -320, 0.03)],
   sonic: [[0.7, 0, 1900, 0.02, 0.12, 0.25, 1, 0.8, -3, 0, 0, 0, 0, 0, 32], [0.4, 0, 1240, 0.02, 0.12, 0.3, 1, 0.8, -2, 0, 0, 0, 0, 0, 27], noise(0.5, 0.4, -500, 0.05)],
@@ -25,7 +28,7 @@ export const RECIPES = {
   enter: [noise(0.7, 0.05, -1400), noise(0.4, 0.09, -900, 0.07), sweep(0.4, 140, 80, 0.06)],
   die: [[0.8, 0, 210, 0.02, 0.06, 0.28, 2, 1.3, -0.8, 0, 0, 0, 0, 0.02, 24, 0, 0, 1, 0, 0, -800], noise(0.4, 0.25, -700, 0.05)],
 };
-const LOUD = { flame: 0.3, bullet: 0.42, melee: 0.4, acid: 0.4, pulse: 0.36, zap: 0.55, sonic: 0.4, beam: 0.34, die: 0.36, portal: 0.5, warp: 0.5, enter: 0.35, rocket: 0.6, flak: 0.5, salvo: 0.65, shell: 0.85, impact: 0.7, collapse: 0.85, boomBig: 0.95, strike: 1 };
+const LOUD = { flame: 0.3, rail: 0.8, snap: 0.7, laser: 0.2, bullet: 0.42, melee: 0.4, acid: 0.4, pulse: 0.36, zap: 0.55, sonic: 0.4, beam: 0.34, die: 0.36, portal: 0.5, warp: 0.5, enter: 0.35, rocket: 0.6, flak: 0.5, salvo: 0.65, shell: 0.85, impact: 0.7, collapse: 0.85, boomBig: 0.95, strike: 1 };
 /** Mix one sound's layers to samples. pitch shifts it slightly, so repeated shots are not identical. */
 export function mix(build, rate, k, pitch = 1) { const L = RECIPES[k].map(p => { const q = [...p]; q[2] *= pitch; return build(...q); }), n = Math.max(...L.map(l => l.length)), out = new Float32Array(n); for (const l of L) for (let i = 0; i < l.length; i++) out[i] += l[i];
   let top = 0; for (let i = 0; i < n; i++) { out[i] = Math.tanh(out[i] * 1.2); top = Math.max(top, Math.abs(out[i])); } const g = LOUD[k] / (top || 1), end = Math.min(n, rate * 0.02); for (let i = 0; i < n; i++) out[i] *= g * Math.min(1, (n - i) / end); return out; }

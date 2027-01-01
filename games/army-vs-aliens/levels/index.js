@@ -14,6 +14,9 @@ export const LEVELS = {
     { name: 'The Ones We Left', place: 'Blackwater Woods', goal: 'mission', size: 96, stages: 2, note: 'Night raid, no base' },
     { name: 'The Road Out', place: 'Harlan road', goal: 'mission', size: 112, stages: 2, note: 'Escort a convoy' },
     { name: 'Lift-Off', place: 'The launch field', goal: 'mission', target: 'ark', size: 112, stages: 2, note: 'Hold out, then strike back' },
+    { name: 'Cold Front', place: 'Harlan Pass', goal: 'mission', target: 'ark', size: 112, stages: 2, note: 'Long guns in the snow' },
+    { name: 'Black Gold', place: 'The Coldwater oil field', goal: 'mission', size: 112, stages: 2, note: 'Pump the fuel, then drive it out' },
+    { name: 'Cut the Line', place: 'Harlan Pass at night', goal: 'mission', size: 104, stages: 2, note: 'Night column against the clock' },
   ],
   aliens: [
     { name: 'First Landing', place: 'Harlan Valley', goal: 'destroy', size: 64 },
@@ -25,6 +28,9 @@ export const LEVELS = {
     { name: 'No Bridges', place: 'Harlan river', goal: 'kill', target: 'hq', size: 108, stages: 3, note: 'Cross the river' },
     { name: 'Before It Flies', place: 'The launch field at night', goal: 'mission', size: 112, stages: 3, note: 'Night raid against the clock' },
     { name: 'The Full Hold', place: 'The gold meadows', goal: 'mission', size: 124, stages: 3, note: 'Fill the ark under fire' },
+    { name: 'Nothing Gets Out', place: 'The Rust Flats', goal: 'mission', target: 'hq', size: 112, stages: 2, note: 'Ambush three convoys' },
+    { name: 'The Nursery', place: 'The blue lagoon', goal: 'mission', target: 'hq', size: 112, stages: 2, note: 'Guard three pools at once' },
+    { name: 'Lights Out', place: 'The Rust Flats at night', goal: 'mission', target: 'hq', size: 116, stages: 2, note: 'Cut the power to a laser fort' },
   ],
 };
 

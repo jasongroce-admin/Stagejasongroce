@@ -2,6 +2,13 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2027-01-01: battles 10 to 12, and the weapons that open with them
+
+- **Six battles** in `levels/`: Cold Front, Black Gold and Cut the Line for the Army; Nothing Gets Out, The Nursery and Lights Out for the aliens. New kinds of stages in `js/errands.js`: stopping enemy trucks (`stop`) and looking after several outposts at once (`guard`), and lasers that go dark when their generator falls (`grid`).
+- **New places** in `js/looks.js`: a pass in the snow by day and by night, an oil field at dusk, a red world by day and by night, and a lagoon with palms. Six new pictures in `stills/`.
+- **Fixed**: trucks, tanks and boats tipped over for half a second when they first appeared. They now stand level at once (`js/render.js`).
+- **New for the Army**: Rail Cannon, Laser Turret, Reactive Armour. **New for the aliens**: Pistol Shrimp, Prism Coral, Molting Shells. Models in **`arsenal/ten.vhc`** (121 KB, loaded only from battle 10 on).
+
 ## 2027-01-01: new weapons from battle 7
 
 The version before this is commit `afbf69d` on stage.

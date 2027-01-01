@@ -4,8 +4,9 @@
 //   camp    workers arrive and supplies lie around. Build the main building.
 //   army    gather n fighting units, and reach base level lvl if it is given
 //   smash   destroy every enemy building of one type
-//   go, free, escort, hold, haul and smash with a tag: see js/errands.js
+//   go, free, escort, hold, haul, stop, guard and smash with a tag: see js/errands.js
 //   finish  the battle's own goal, from levels/index.js
+// Any stage can have arrive: { at, units }, friends who join you when it begins.
 // Any stage can have mend: which of the blown bridges is laid again when it begins.
 // No drawing here. Once the place is taken, the battle can be won early by reaching its own goal. A battle whose goal is 'mission' is won with its last stage.
 import { BUILDINGS, SIDES, UNITS } from './data.js';
@@ -57,7 +58,7 @@ export class Quest {
   /** The places the stage is about, for the rings on the ground and on the small map. */
   spots() { const k = kind(this.now); return k ? k.spots(this, this.now) : []; }
   get part() { return this.hold / HOLD; }
-  step(dt) { this.t += dt; this.loot(); if (this.now.t === 'escort') this.convoy.drive(dt); if ((this.tick = (this.tick || 0) - dt) > 0) return; this.tick = 0.25; const g = this.g, s = this.now, z = this.zone; let done = false;
+  step(dt) { this.t += dt; this.loot(); if (this.now.t === 'escort') this.convoy.drive(dt); if (this.now.t === 'stop') this.run.drive(dt); if ((this.tick = (this.tick || 0) - dt) > 0) return; this.tick = 0.25; const g = this.g, s = this.now, z = this.zone; let done = false;
     watch(this); if (g.over) return; if (kind(s)) done = kind(s).step(this, s); else if (s.t === 'take') { this.inside = g.units('p').some(u => fights(u) && !u.air && !u.inside0 && D(u, z) < z.r); this.foe = g.units('e').some(u => !u.air && D(u, z) < z.r + 2) || g.bldgs('e').some(b => !b.d.site && D({ x: b.x + b.d.size / 2, y: b.y + b.d.size / 2 }, z) < z.r + 1.5);
       if (this.inside && !this.foe) this.hold += 0.25; if (s.counter && !this.countered && this.hold > HOLD * 0.35) this.counter(s.counter); done = this.hold >= HOLD; }
     else if (s.t === 'camp') done = g.bldgs('p').some(b => b.d.hall && b.built >= 1);
@@ -67,7 +68,7 @@ export class Quest {
   // the enemy comes back for the place along the road from its base
   counter(units) { this.countered = true; const g = this.g, z = this.zone, R = g.map.roads.map(r => r.pts.find(p => { const d = Math.hypot(p[0] - z.x, p[1] - z.y); return d > 17 && d < 22 && !g.map.seen('p', p[0], p[1]); })).filter(Boolean)[0], a = Math.atan2(g.map.eBase.y - z.y, g.map.eBase.x - z.x), q = R ? { x: R[0], y: R[1] } : { x: z.x + Math.cos(a) * 19, y: z.y + Math.sin(a) * 19 };
     const us = list(units), at = g.map.spread(q.x, q.y, us.length), all = us.map((t, i) => g.addUnit(t, 'e', (at[i] || q).x, (at[i] || q).y)); g.order(all, 'amove', { x: z.x, y: z.y }); g.hooks.wave?.(-1, z); }
-  begin(s) { const g = this.g, z = this.zone; if (s.mend !== undefined && g.map.blown) { const b = g.map.mend(s.mend); g.hooks.mended?.(b); } kind(s)?.begin?.(this, s); if (s.t !== 'camp') return; const want = [];
+  begin(s) { const g = this.g, z = this.zone; if (s.arrive) { const p = place(g, s.arrive.at), us = list(s.arrive.units), at = g.map.spread(p.x, p.y, us.length); us.forEach((t, i) => { const q = at[i] || p; g.addUnit(t, 'p', q.x, q.y); }); } if (s.mend !== undefined && g.map.blown) { const b = g.map.mend(s.mend); g.hooks.mended?.(b); } kind(s)?.begin?.(this, s); if (s.t !== 'camp') return; const want = [];
     for (let i = 0; i < (s.crates || 0); i++) { const a = i * 2.4, r = 4 + (i % 3) * 2.4, p = g.map.spread(z.x + Math.cos(a) * r, z.y + Math.sin(a) * r, 1)[0]; if (p && !this.crates.some(c => D(c, p) < 1.2)) this.crates.push({ id: g.id++, x: p.x, y: p.y, give: LOOT[i % 3] }); }
     const w = Math.atan2(this.from.y - z.y, this.from.x - z.x); for (const t of list(s.help)) want.push(t); const at = g.map.spread(z.x + Math.cos(w) * 12, z.y + Math.sin(w) * 12, want.length), us = want.map((t, i) => { const p = at[i] || z; return g.addUnit(t, 'p', p.x, p.y); }); if (us.length) g.order(us, 'move', { x: z.x, y: z.y + 2 }); this.sent = us; }
   // anyone on the ground picks up supplies by walking over them

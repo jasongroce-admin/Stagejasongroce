@@ -26,5 +26,5 @@ export default {
     'Fill the hold. They will come from the north and the south, and their Flak Guns by the river keep the ark on the ground.',
     'Gold first, then the guns, then home. Do not be late, Vael.',
   ],
-  won: 'The ark lifts, heavy and slow, and the valley gets small. The holds are full at last. Vael looks up. There are other worlds.',
+  won: 'The ark lifts, heavy and slow, and the valley gets small. The holds are full at last. Vael looks up. There are other worlds, and the nearest one is red.',
 };
