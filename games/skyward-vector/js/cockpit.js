@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import {AIR,airU,quality} from './air.js';
 import {geometry,PAINT,palette} from './models.js';
+import {HEROV,HEROF} from './hero.js';
 import {Springs,softGLSL,pinMask,calm} from './softbody.js';
 import {cl} from './game.js';
 export class Cockpit{
-  constructor(L,tx){this.scene=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(60,1,.03,30);this.rot=new THREE.Matrix3();this.sunL=new THREE.Vector3();this.sm=new THREE.Matrix4();const sh=quality.cockpitShadow;
+  constructor(L,tx,hero){this.scene=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(60,1,.03,30);this.rot=new THREE.Matrix3();this.sunL=new THREE.Vector3();this.sm=new THREE.Matrix4();const sh=quality.cockpitShadow;
     if(sh){this.rt=new THREE.WebGLRenderTarget(1024,1024,{depthTexture:new THREE.DepthTexture(1024,1024,THREE.UnsignedIntType),depthBuffer:true});this.rt.depthTexture.minFilter=this.rt.depthTexture.magFilter=THREE.NearestFilter;this.sc=new THREE.OrthographicCamera(-1.5,1.5,1.5,-1.5,.1,8);this.dm=new THREE.ShaderMaterial({side:THREE.DoubleSide,vertexShader:'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'void main(){gl_FragColor=vec4(1.);}'});}
     const pal=palette(L,true);pal[0].set(.27,.285,.31);pal[1].set(.06,.065,.074);pal[5].set(.030,.032,.036);this.U={...airU,...tx,pal:{value:pal},glowC:{value:new THREE.Vector3(1,.34,.06)},scale:{value:1.7},rot:{value:this.rot},sl:{value:this.sunL},tS:{value:sh?this.rt.depthTexture:null},sm:{value:this.sm},lit:{value:1}};
     const mk=(k,o={})=>{const m=new THREE.ShaderMaterial({defines:sh?{SH:1}:{},uniforms:{...this.U,...o},vertexShader:`attribute vec2 e;varying vec3 p,n,v;varying vec2 k;varying vec4 sp;uniform mat4 sm;void main(){p=position;k=e;vec4 w=modelMatrix*vec4(position,1.);v=w.xyz;n=mat3(modelMatrix)*normal;sp=sm*w;gl_Position=projectionMatrix*viewMatrix*w;}`,
@@ -20,8 +21,13 @@ export class Cockpit{
 #include <colorspace_fragment>
 }`});const q=new THREE.Mesh(geometry(k),m);q.frustumCulled=false;return q;};
     this.main=mk('cockpit');this.nose=mk('nose',{scale:{value:.35}});{const pl=palette(L,true);pl[0].set(.56,.585,.62);this.nose.material.uniforms.pal={value:pl};}this.stick=mk('stick');this.thr=mk('throttle');this.stick.position.set(0,-.66,-.44);this.thr.position.set(-.57,-.43,-.30);this.scene.add(this.main,this.nose,this.stick,this.thr);
+    // the new ship's own hull, seen from the seat
+    if(hero){const m=new THREE.ShaderMaterial({uniforms:{...this.U,tB:hero.tB,tO:hero.tO,tN:hero.tN,tE:hero.tE},vertexShader:`${HEROV}void main(){p=position;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;n=normal;t=tangent.xyz;b=tangent.w;v=uv;k=kind;gl_Position=projectionMatrix*viewMatrix*q;}`,fragmentShader:`${AIR}${PAINT}uniform mat3 rot;uniform vec3 sl;${HEROF}void main(){vec3 alb,N,e;float ro,me,ao;hero(alb,ro,me,ao,N,e);vec3 V=normalize(-w);vec3 R=rot*reflect(-V,N),wn=rot*N;vec3 am=ambC*(.55+.45*wn.y)*1.2+horC*.10;for(int i=0;i<4;i++)am+=fC[i]*.05/(1.+distance(fP[i].xyz,cam)/fP[i].w);am+=vec3(.5,.6,.95)*bolt*.5;vec3 c=shadeM(alb,ro,me,N,V,sl,sunC,.30+.70*smoothstep(.15,.75,ao),ao*(.6+.4*ao),am,skyCol(R)*(.35+.65*smoothstep(-.3,.3,R.y)));gl_FragColor=vec4(c+e*.8,1.);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`});this.nose2=new THREE.Mesh(hero.nose,m);this.nose2.frustumCulled=false;this.nose2.position.set(0,-1.35-.14,2.2);}
     // three screens
-    this.scr=[];for(const [x,y,z,w,h,rz] of [[0,-.385,-.742,.235,.175,0],[-.305,-.392,-.722,.235,.165,.26],[.305,-.392,-.722,.235,.165,-.26]]){const c=document.createElement('canvas');c.width=256;c.height=w===.235&&h===.175?192:180;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.ShaderMaterial({uniforms:{t:{value:t}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform sampler2D t;varying vec2 u;void main(){vec3 c=texture2D(t,u).rgb;float s=.86+.14*sin(u.y*560.);gl_FragColor=vec4(c*1.25*s+vec3(.004,.010,.013),1.);
+    if(this.nose2)this.scene.add(this.nose2);this.scr=[];for(const [x,y,z,w,h,rz] of [[0,-.385,-.742,.235,.175,0],[-.305,-.392,-.722,.235,.165,.26],[.305,-.392,-.722,.235,.165,-.26]]){const c=document.createElement('canvas');c.width=256;c.height=w===.235&&h===.175?192:180;const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.ShaderMaterial({uniforms:{t:{value:t}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform sampler2D t;varying vec2 u;void main(){vec3 c=texture2D(t,u).rgb;float s=.86+.14*sin(u.y*560.);gl_FragColor=vec4(c*1.25*s+vec3(.004,.010,.013),1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`}));m.position.set(x,y,z+.004);m.rotation.order='YXZ';m.rotation.set(-.20,rz,0);this.scene.add(m);this.scr.push({c,x:c.getContext('2d'),t});}
@@ -37,6 +43,7 @@ export class Cockpit{
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`}));tag.position.set(-.515,.215,-.60);tag.frustumCulled=false;this.scene.add(tag);this.tag=tag;this.lv=[0,0];this.tick=0;}
+  classic(c){this.nose.visible=c||!this.nose2;if(this.nose2)this.nose2.visible=!c;}
   update(g,cam,dt,I){const p=g.p,c=this.cam;c.fov=cam.fov;c.aspect=cam.aspect;c.updateProjectionMatrix();const s=g.shake*g.shake,T=airU.T.value;c.position.set(Math.sin(T*47)*s*.008+p.vu*-.00005,Math.sin(T*53)*s*.008-p.vy*.00008,cl((p.sp-185)/77,-1,1)*.012);
     this.rot.setFromMatrix4(cam.matrixWorld);const m=this.rot.clone().transpose();this.sunL.copy(airU.sun.value).applyMatrix3(m);
     const dv=(p.vu-this.lv[0]),dh=(p.vy-this.lv[1]);this.lv=[p.vu,p.vy];this.sp.shove([cl(-dv*.02+p.roll*dt*-1.2,-.12,.12),cl(-dh*.006,-.05,.05),cl(s*.05,-.05,.05)]);this.sp.advance(dt);this.stick.rotation.set((I.ay||0)*-.16,0,(I.ax||0)*-.2);this.thr.position.z=-.30-cl((p.sp-185)/77,-.8,1)*.06;
