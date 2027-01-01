@@ -79,7 +79,7 @@ export const UNITS = {
   giant: { side: 'aliens', name: 'The Giant', role: 'Eight metres of starved muscle. Slams everything in reach. It crushes what it falls on', cost: { a: 260, b: 100, c: 220 }, pop: 6, hp: 1050, armor: 5, speed: 1.6, sight: 9, w: { dmg: 75, range: 2, cd: 3, kind: 'melee', sweep: 2.2, vsBldg: 1.5 }, build: 65, from: 'works', key: 'G', big: true, lvl: 3 },
   newt: { side: 'aliens', name: 'Ember Newt', role: 'Spits burning oil at short range and cooks troops inside bunkers. Weak against armour', cost: { a: 90, b: 20, c: 25 }, pop: 1, hp: 125, armor: 1, speed: 2.3, sight: 7, w: { dmg: 9, range: 3.6, cd: 0.3, kind: 'flame', splash: 0.7, vsBig: 0.45, vsBldg: 2.6, burn: 2.5 }, build: 24, from: 'genelab', key: 'F', lvl: 2 },
   shrimp: { side: 'aliens', name: 'Pistol Shrimp', role: 'Snaps its claw and the shock goes through everything in a line. Made for tanks. Keep troops in front of it', cost: { a: 80, b: 130, c: 120 }, pop: 3, hp: 260, armor: 3, speed: 2.25, sight: 9, w: { dmg: 165, range: 11, cd: 4.6, kind: 'snap', line: true, vsSmall: 0.32, vsBldg: 0.6 }, build: 42, from: 'works', key: 'P', big: true, lvl: 3 },
-  mammoth: { side: 'aliens', name: 'War Mammoth', role: 'Brought back from the ice with a cannon on each side. It treads on what gets close. Aircraft can hunt it', cost: { a: 240, b: 140, c: 220 }, pop: 6, hp: 1380, armor: 5, speed: 1.75, sight: 9, w: { dmg: 58, range: 7.5, cd: 1.9, kind: 'shell', splash: 1 }, tread: { dmg: 26, r: 1.5, cd: 1.1 }, build: 65, from: 'works', key: 'M', big: true, lvl: 3 },
+  mammoth: { side: 'aliens', name: 'War Mammoth', role: 'Brought back from the ice with a cannon on each side. It treads on what gets close. Aircraft can hunt it', cost: { a: 240, b: 140, c: 220 }, pop: 6, hp: 1320, armor: 5, speed: 1.75, sight: 9, w: { dmg: 58, range: 7.5, cd: 1.9, kind: 'shell', splash: 1 }, tread: { dmg: 26, r: 1.5, cd: 1.1 }, build: 65, from: 'works', key: 'M', big: true, lvl: 3 },
   bat: { side: 'aliens', name: 'Screech Bat', role: 'Flies over walls. Its scream hits a whole squad', cost: { a: 80, b: 100, c: 200 }, pop: 3, hp: 240, armor: 2, speed: 5.8, sight: 10, w: { dmg: 36, range: 5.5, cd: 2.3, kind: 'sonic', splash: 1.1 }, build: 40, from: 'aviary', key: 'B', air: true, big: true, lvl: 3 },
   lancebill: { side: 'aliens', name: 'Lancebill', role: 'Giant hummingbird. Hovers and stabs with a beam of light. Flak brings it down', cost: { a: 80, b: 60, c: 130 }, pop: 3, hp: 270, armor: 3, speed: 5, sight: 9, w: { dmg: 32, range: 6.5, cd: 1, kind: 'beam', vsBig: 1.4, vsBldg: 0.6 }, build: 34, from: 'aviary', key: 'L', air: true, big: true, lvl: 2 },
   owl: { side: 'aliens', name: 'Spy Owl', role: 'Unarmed scout. Send it to a spot or give it a route. It comes home to roost', cost: { a: 30, c: 40 }, pop: 1, hp: 90, armor: 0, speed: 6.3, sight: 13, build: 18, from: 'aviary', key: 'O', air: true, big: true, scout: true },
@@ -168,7 +168,7 @@ export const OPENS = {
   titan: 13, shield: 13, plasma: 13, mammoth: 13, nautilus: 13, starvenom: 13,
 };
 // Still being built: nobody gets these yet, in survival either.
-export const SOON = new Set(['titan', 'shield', 'plasma', 'mammoth', 'nautilus', 'starvenom']);
+export const SOON = new Set();
 /** Is this unit, building or research held back in this battle? Battles count from 1. */
 export const held = (key, battle) => SOON.has(key) || !!battle && OPENS[key] > battle;
 /** The newer weapons stay off the menus until the battle where they open. */

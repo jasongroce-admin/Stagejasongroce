@@ -6,12 +6,15 @@
 //   haul    bring home n of supply k while waves come in
 //   smash   destroy the buildings of the camps with this tag
 //   stop    stop the enemy's trucks on their road (map.track in the battle's file). runs: when each convoy sets out, and who is in it. max: how many may get away
+//   race    destroy the buildings of the camps with this tag before each one's own clock runs out (times, one for each). max: how many may get away
 //   guard   keep at least `need` of your outposts (`posts` in the battle's file) standing for so many seconds while waves go for each of them
+// A camp can also have hp, how much its first building can take.
 // A place is [x, y] as shares of the map, so [0.5, 0.5] is the middle. No drawing here.
 // The battle's own file can also set:
 //   camps    outposts that stand there from the start: { at, bldg, units, tag, name, held, answer }. The first building is the one that counts. held: who is locked up inside. answer: who comes when it falls
 //   patrols  small groups that walk a round: { units, way }
 //   squad    no base and no workers: lost when nobody is left. need: how many of your own have to live
+//   drops    on a camp: { first, every, units }. As long as its first building stands it keeps sending attacks, each a little bigger
 //   posts    your own outposts that stand there from the start: { at, bldg, hp, name, units }
 //   grid     on a camp: when its first building falls, every laser on the map with that grid goes dark
 //   limit    seconds until it is too late, with `late` to say why and `clock` to name it. keep: a building type you may not lose, and keepHp how much it can take
@@ -32,7 +35,7 @@ const strike = (g, units, p, to) => { const us = land(g, 'e', many(g, units), p)
 
 // ---------- what stands and walks there from the start ----------
 export function settle(q) { const g = q.g, L = g.L; q.pens = []; q.camps = []; q.rounds = []; q.foes = [];
-  for (const c of L.camps || []) { const p = place(g, c.at), bs = list(c.bldg).map(t => site(g, t, 'e', p)).filter(Boolean); if (bs[0]) bs[0].tag = c.tag; for (const b of bs) b.post = true; q.camps.push({ c, p, bs });
+  for (const c of L.camps || []) { const p = place(g, c.at), bs = list(c.bldg).map(t => site(g, t, 'e', p)).filter(Boolean); if (bs[0]) { bs[0].tag = c.tag; if (c.hp) bs[0].hp = bs[0].max = c.hp; } for (const b of bs) b.post = true; q.camps.push({ c, p, bs });
     if (c.held && bs[0]) { const b = bs[0]; b.pen = c.name; for (const t of list(c.held)) { const u = g.addUnit(t, 'p', cx(b), cy(b)); u.held = true; u.inside0 = b; b.inside.push(u); } q.pens.push({ b, c, p: mid(b), us: b.inside.slice() }); }
     land(g, 'e', many(g, c.units), p); }
   q.posts = (L.posts || []).map(o => { const p = place(g, o.at), bs = list(o.bldg).map(t => site(g, t, 'p', p)).filter(Boolean); if (o.hp && bs[0]) bs[0].hp = bs[0].max = o.hp; land(g, 'p', o.units, p); return { o, b: bs[0], p: bs[0] ? mid(bs[0]) : p }; });
@@ -47,6 +50,8 @@ export function watch(q) { const g = q.g, L = g.L;
   for (const r of q.rounds) { const us = r.us = r.us.filter(u => g.alive(u)); if (us.length && us.every(u => !u.order && !g.alive(u.target)) && (r.wait = (r.wait ?? 2) - 0.25) <= 0) { r.wait = 3; r.i = (r.i + 1) % r.way.length; g.order(us, 'amove', r.way[r.i]); } }
   // doors broken open
   for (const p of q.pens) if (!p.open && !p.us.some(u => u.inside0 && q.g.alive(u))) { p.open = true; for (const u of p.us) { u.held = false; u.show = 1; } g.map.reveal('p', p.p.x, p.p.y, 5, 1); const alive = p.us.filter(u => g.alive(u)).length; g.hooks.freed?.(p.c.name, alive, p.p); if (p.c.answer) { q.foes.push(...strike(g, p.c.answer.units, place(g, p.c.answer.from), p.p)); g.hooks.wave?.(-1, null); } }
+  // landers keep sending more
+  for (const c of q.camps) { const d = c.c.drops; if (!d || !c.bs[0] || !g.alive(c.bs[0]) || c.bs[0].side !== 'e') continue; c.dt = (c.dt ?? d.first) - 0.25; if (c.dt > 0) continue; c.dt = d.every * [1.25, 1, 0.9][g.diff]; const n = c.dn = (c.dn || 0) + 1, us = list(d.units), t = aim(q); if (t && q.foes.length < 40) { q.foes.push(...strike(g, us.concat(us.slice(0, Math.min(us.length, Math.floor((n - 1) * 1.5)))), c.p, t)); g.hooks.incoming?.(c.p, t); } }
   // an outpost that falls can bring others running, or buy time
   for (const c of q.camps) if (!c.down && c.bs.length && !c.c.held && !(g.alive(c.bs[0]) && c.bs[0].side === 'e')) { c.down = true; if (c.c.grid) dark(q, c.c.grid); if (c.c.more && q.clock) { q.clock += c.c.more; g.hooks.toast?.('p', c.c.say || `${clock(c.c.more)} more on the clock`); } if (c.c.answer) q.foes.push(...strike(g, c.c.answer.units, place(g, c.c.answer.from), c.p)); }
   // attackers who lost their way go on
@@ -98,6 +103,10 @@ export const KINDS = {
     step(q, s) { waves(q, s); q.left -= 0.25; if (s.type && !q.g.has('p', s.type)) q.g.lose(`You lost the ${BUILDINGS[s.type].name}.`); if (q.left > 0) return false; if (s.gift && !q.g.tech.p.has(s.gift)) q.g.finishTech('p', s.gift); return true; }, text: (q, s) => `${s.goal || `Hold ${s.name}`}: ${clock(Math.max(0, q.left))}`, spots: q => [q.spot] },
   haul: { goal: (s, side) => `Bring ${s.n} ${SIDES[side].res[s.k].toLowerCase()} home`, begin(q, s) { q.had = q.g.brought.p[s.k]; q.wt = undefined; q.wi = undefined; }, step(q, s) { waves(q, s); return q.g.brought.p[s.k] - q.had >= s.n; }, text: (q, s, t) => `${t}: ${Math.min(s.n, Math.floor(q.g.brought.p[s.k] - q.had))} of ${s.n}`, spots: () => [] },
   stop: { goal: s => s.goal, begin(q, s) { q.run = new Run(q, s); }, step: q => q.run.think(), text: (q, s, t) => { const r = q.run; return `${t}: ${r.stopped} of ${r.all} stopped, ${r.away} got away (${s.max} may)`; }, spots: q => { const r = q.run, e = r.at(r.end), seen = r.trucks.filter(t => q.g.map.seen('p', t.u.x, t.u.y)); return [...seen.slice(0, 1).map(t => ({ x: t.u.x, y: t.u.y, r: 2.6, name: 'Convoy' })), { x: e.x, y: e.y, r: 4, name: 'Their way out' }]; } },
+  race: { goal: s => s.goal, begin(q, s) { q.race = q.camps.filter(c => c.c.tag === s.tag).map((c, i) => ({ c, b: c.bs[0], left: s.times[i] * [1.2, 1, 0.9][q.g.diff], gone: false })); },
+    step(q, s) { const g = q.g; for (const r of q.race) if (!r.gone && g.alive(r.b) && (r.left -= 0.25) <= 0) { r.gone = true; g.fx.push({ k: 'burst', x: r.c.p.x, y: r.c.p.y, r: 4, t: 0, T: 0.7, side: 'e' }); g.hooks.sound?.('strike', r.b); g.hooks.toast?.('p', s.late); } if (q.race.filter(r => r.gone).length > s.max) g.lose(s.lost); return q.race.every(r => r.gone || !g.alive(r.b)); },
+    text: (q, s, t) => { const on = q.race.filter(r => !r.gone && q.g.alive(r.b)).sort((a, b) => a.left - b.left); return `${t}: ${q.race.filter(r => !r.gone && !q.g.alive(r.b)).length} of ${q.race.length}${on.length ? `. Next one leaves in ${clock(Math.max(0, on[0].left))}` : ''}`; },
+    spots: q => q.race.filter(r => !r.gone && q.g.alive(r.b)).map(r => ({ ...mid(r.b), r: r.b.d.size * 0.75 + 0.8, name: `${r.c.c.name} ${clock(Math.max(0, r.left))}` })) },
   guard: { goal: s => s.goal, begin(q, s) { q.left = s.time; q.wt = s.waves.first; q.wi = -1; },
     step(q, s) { const g = q.g, up = upright(q); if ((q.wt -= 0.25) <= 0 && q.left > 40) { const w = s.waves, i = ++q.wi, k = [0, 1, 2, 1, 0, 2][i % 6] % q.posts.length, to = q.posts[k], from = (w.from[k] || w.from[0]), t = up.includes(to) ? to : up[0]; q.wt = w.every * [1.2, 1, 0.9][g.diff]; if (t) { const p = place(g, from); q.foes.push(...strike(g, w.mix[Math.min(i, w.mix.length - 1)], p, { x: t.p.x, y: t.p.y + 2 })); g.hooks.incoming?.(p, t.p); } }
       if (up.length < s.need) g.lose(s.lost); q.left -= 0.25; return q.left <= 0; },

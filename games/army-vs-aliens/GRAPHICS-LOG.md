@@ -2,6 +2,12 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2027-01-01: battles 13 to 15, and the end of the story
+
+- **Six battles** in `levels/`: Heavy Steps, Shut the Doors and The Last Ark for the Army; Old Bones, Three Clocks and Everyone Comes Home for the aliens. New in `js/errands.js`: landers that keep sending troops (`drops`) and targets with a countdown each (`race`).
+- **New places** in `js/looks.js`: thawing fields, autumn orchards, the valley at sunrise and at dusk, a white moon and salt flats. Six new pictures in `stills/`.
+- **New for the Army**: Titan Walker, Shield Generator, Plasma Rounds. **New for the aliens**: War Mammoth, Nautilus Dome, Star Venom. Models in **`arsenal/thirteen.vhc`** (120 KB, loaded only from battle 13 on and in survival), domes of light in **`js/domes.js`**.
+
 ## 2027-01-01: battles 10 to 12, and the weapons that open with them
 
 - **Six battles** in `levels/`: Cold Front, Black Gold and Cut the Line for the Army; Nothing Gets Out, The Nursery and Lights Out for the aliens. New kinds of stages in `js/errands.js`: stopping enemy trucks (`stop`) and looking after several outposts at once (`guard`), and lasers that go dark when their generator falls (`grid`).

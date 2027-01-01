@@ -6,7 +6,7 @@ import { flesh, enroll, mat as LIVING } from './skin.js';
 import { match } from './shell.js';
 import { box, unzig } from './crate.js';
 
-const SETS = [['seven', 7], ['ten', 10]], FILES = {}, HOME = {}, H = THREE.DataUtils.toHalfFloat;
+const SETS = [['seven', 7], ['ten', 10], ['thirteen', 13]], FILES = {}, HOME = {}, H = THREE.DataUtils.toHalfFloat;
 /** Is there a model for it yet? */
 export const armed = key => !!HOME[key];
 /** Fetches what this battle can show. Survival has no number and gets everything. */

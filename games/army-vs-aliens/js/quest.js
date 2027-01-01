@@ -4,7 +4,7 @@
 //   camp    workers arrive and supplies lie around. Build the main building.
 //   army    gather n fighting units, and reach base level lvl if it is given
 //   smash   destroy every enemy building of one type
-//   go, free, escort, hold, haul, stop, guard and smash with a tag: see js/errands.js
+//   go, free, escort, hold, haul, stop, race, guard and smash with a tag: see js/errands.js
 //   finish  the battle's own goal, from levels/index.js
 // Any stage can have arrive: { at, units }, friends who join you when it begins.
 // Any stage can have mend: which of the blown bridges is laid again when it begins.
