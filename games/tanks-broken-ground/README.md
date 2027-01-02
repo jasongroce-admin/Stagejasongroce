@@ -12,6 +12,8 @@ Static files, no build step. Copy this folder to a new path on the site, for exa
 - `js/structures.js` holds the building blueprints and the collapse rules. Buildings near you are drawn block by block; the rest use one light merged shape each (`World.focus`).
 - Progress is saved only in the player's browser.
 
+The title screen loops twelve action pictures from `art/title/` behind the menu, with a slow pan toward each shot. Choosing a map does not restart them. They hide when a battle starts and come back on the menu. Open the game with `?slides=0` to keep the old live 3D backdrop.
+
 Uses three.js 0.180.0 (MIT, licence in `lib/`). Fonts load from Google Fonts.
 
 - `js/brief.js`: the briefing flight before a battle and its texts, bonus tasks, kill streaks and ranks.
@@ -62,4 +64,5 @@ Khalkhin Gol, Piotrków, Kunlun Pass, Honkaniemi, Stonne, Bir el Gubi, Cape Enda
 - `plot()` lays out the roads first, then the villages, farms, guns and water along them. `reach()` floods the field from the start and checks that every checkpoint, gun battery, hidden tank and truck road can be reached. A layout that fails is thrown away and grown again from the next number.
 - `enroll(map)` in `js/nations.js` gives the map its place in the tables for events, briefings, helpers, props, planes and the horizon.
 - A random map is not in `MAPS`, so the daily run, the order of the battles and the medals are untouched. In `main.js` it is `made`, with `sel=-1`.
+- On the front screen, **27 battles** and **Random map** are a mode switch. Battles shows the 27 real cards. Random map hides those cards and shows **New random map**, a code field with **Load**, **Switches**, **Copy link** and the current code. Each mode keeps its last map, and the mode is stored with the other preferences.
 - `index.html#map=CODE` opens the game with that map.

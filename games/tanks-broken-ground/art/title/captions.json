@@ -1,0 +1,113 @@
+{
+  "note": "Optional overlay captions and Ken Burns focal points (percent of width/height). Images are 1920x1080. The title screen's opaque map deck covers roughly the bottom 45%, and the white title sits top-left, so focal points are in the upper half.",
+  "images": [
+    {
+      "file": "tanks-action-01.webp",
+      "caption": "Open fire",
+      "description": "Cologne: Sherman fires down a ruined brick street and hits a Panther",
+      "focal": {
+        "x": 62,
+        "y": 36
+      }
+    },
+    {
+      "file": "tanks-action-02.webp",
+      "caption": "Bring the house down",
+      "description": "Remagen: a half-timbered house blown apart into flying timber and brick",
+      "focal": {
+        "x": 52,
+        "y": 34
+      }
+    },
+    {
+      "file": "tanks-action-03.webp",
+      "caption": "Bombers inbound",
+      "description": "Bastogne: bombers carpet-bomb a snowy village street",
+      "focal": {
+        "x": 55,
+        "y": 40
+      }
+    },
+    {
+      "file": "tanks-action-04.webp",
+      "caption": "Call in the artillery",
+      "description": "Road to Bastogne: artillery barrage tears through snowy houses and enemy armor",
+      "focal": {
+        "x": 50,
+        "y": 32
+      }
+    },
+    {
+      "file": "tanks-action-05.webp",
+      "caption": "Duel through the smoke",
+      "description": "Stalingrad: two tanks trade fire across the Tractor Factory yard",
+      "focal": {
+        "x": 50,
+        "y": 46
+      }
+    },
+    {
+      "file": "tanks-action-06.webp",
+      "caption": "Ambush in the ruins",
+      "description": "Cologne: enemy tank destroyer fires from behind a broken brick wall",
+      "focal": {
+        "x": 55,
+        "y": 38
+      }
+    },
+    {
+      "file": "tanks-action-07.webp",
+      "caption": "Cross under fire",
+      "description": "Trois-Ponts: Sherman crosses a snowy bridge as shells burst on both sides",
+      "focal": {
+        "x": 50,
+        "y": 40
+      }
+    },
+    {
+      "file": "tanks-action-08.webp",
+      "caption": "Night fight",
+      "description": "San Manuel: night battle in a palm-lined village lit by burning huts",
+      "focal": {
+        "x": 55,
+        "y": 36
+      }
+    },
+    {
+      "file": "tanks-action-09.webp",
+      "caption": "Patch it up under fire",
+      "description": "Cologne: engineers repair a Sherman while shells burst around them",
+      "focal": {
+        "x": 58,
+        "y": 45
+      }
+    },
+    {
+      "file": "tanks-action-10.webp",
+      "caption": "Advance with the infantry",
+      "description": "Nijmegen: riflemen push forward alongside a Sherman",
+      "focal": {
+        "x": 50,
+        "y": 45
+      }
+    },
+    {
+      "file": "tanks-action-11.webp",
+      "caption": "Target destroyed",
+      "description": "Remagen: knocked-out Panther burns in a half-timbered street",
+      "focal": {
+        "x": 55,
+        "y": 34
+      }
+    },
+    {
+      "file": "tanks-action-12.webp",
+      "caption": "Take the bridge",
+      "description": "Remagen: victory at the Rhine bridge at sunset, crew and infantry cheering",
+      "focal": {
+        "x": 52,
+        "y": 45
+      }
+    }
+  ]
+}
