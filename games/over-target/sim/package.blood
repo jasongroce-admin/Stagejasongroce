@@ -1,0 +1,8 @@
+Package {
+    name: "otsim"
+    version: "0.1.0"
+    src: "."
+    entry: "otsim.main"
+    caps: []
+    ffi: Ffi { symbols: ["sim_*"] }
+}

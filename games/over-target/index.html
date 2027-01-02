@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Over Target | Jason Groce</title>
+<meta name="description" content="Fly a Stuka, a B-17, an A-10 or a stealth wing over a river valley. Spot the targets, drop in several passes, and watch the buildings come apart.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body data-s="title">
+<canvas id="view"></canvas>
+<canvas id="sight" hidden></canvas>
+<div id="hud" hidden>
+  <div id="top">
+    <div class="plate"><b id="craftName"></b><span id="obj"></span></div>
+    <div class="plate" id="spd"></div>
+    <button type="button" id="pz" aria-label="Pause">Pause</button>
+  </div>
+  <p id="toast"></p>
+  <div id="bombsight" hidden>
+    <p id="sightMsg">Line up the row.</p>
+    <p id="nordenSet" hidden><span id="nordenRead">Alt · speed · drift</span><br>[ ] altitude · − = airspeed · , . drift</p>
+    <div>
+      <button type="button" id="sightBack">Back</button>
+      <button type="button" id="dropBtn">Drop</button>
+    </div>
+  </div>
+  <div id="replayBar" hidden>
+    <p>Destruction replay</p>
+    <button type="button" id="skipReplay">Skip</button>
+  </div>
+  <p id="hint">Fly any heading · B sight · mouse or A/D steer · Space drop · M mode · L laser · X dive brakes · T trim · H assist · V camera · P pause</p>
+</div>
+
+<section id="title" class="sheet">
+  <a class="home" href="../index.html">All games</a>
+  <h1>Over<br>Target</h1>
+  <p class="lead">Pick an aircraft and fly the valley towns. Each one bombs the way the real aircraft did. Line up, open the sight, and drop in several passes.</p>
+  <div id="craftPick" class="cards"></div>
+  <div class="row">
+    <button type="button" id="go" class="main">Fly</button>
+    <label>Graphics <select id="qsel"><option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+    <label><input type="checkbox" id="assist" checked> Easy assist</label>
+    <label><input type="checkbox" id="siren"> Stuka siren</label>
+  </div>
+  <div class="row small">
+    <button type="button" id="howBtn">How to fly</button>
+    <button type="button" id="credBtn">Credits</button>
+  </div>
+</section>
+
+<section id="how" class="sheet" hidden>
+  <h2>How to fly</h2>
+  <p>Fly any direction. Shift and C set the throttle. The aircraft carries its speed, bleeds energy in a turn, and stalls if it gets too slow. T holds trim. H turns easy assist on or off.</p>
+  <p>B opens the sight for the aircraft you are flying. The B-17 uses a Norden-style bombsight like the Tanks bomber seat: the ground slides past, a ladder of rings shows the stick, and mouse or A/D steers the run. Space or Drop releases. The Stuka dives with the brakes out. The A-10 uses CCIP, CCRP, the targeting pod, or the gun pipper. The Wraith uses the sensor pod and a glide bomb. After the drop the sight watches the bombs in, then a short film shows the hit. Esc skips it and puts you back in the view you had before the run.</p>
+  <p>V cycles chase, cockpit, side and far views. The mouse wheel zooms the chase and far views. G fires guns. Damage, fire and smoke stay for the next pass. Flight numbers are in design/flight-and-bombing.md.</p>
+  <p>A game controller works: left stick flies, right trigger drops, A fires, Start pauses.</p>
+  <button type="button" class="back">Back</button>
+</section>
+
+<section id="credits" class="sheet" hidden>
+  <h2>Credits</h2>
+  <div id="credBody"></div>
+  <button type="button" class="back">Back</button>
+</section>
+
+<section id="pause" class="sheet" hidden>
+  <h2>Paused</h2>
+  <button type="button" id="resume" class="main">Resume</button>
+  <button type="button" id="retry">Restart run</button>
+  <button type="button" id="quit">Leave</button>
+</section>
+
+<section id="result" class="sheet" hidden>
+  <h2 id="rt"></h2>
+  <p id="rw"></p>
+  <dl id="rs"></dl>
+  <button type="button" id="again" class="main">Fly again</button>
+  <button type="button" id="toTitle">Aircraft</button>
+</section>
+
+<p id="load">Building the valley</p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
