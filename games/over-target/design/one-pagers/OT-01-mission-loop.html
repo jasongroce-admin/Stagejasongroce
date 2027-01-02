@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OT-01 Can a player finish a strike in several passes?</title>
+<style>
+  :root { --ink:#1b1812; --paper:#f4efe4; --line:#8a7d66; --hot:#b33a1a; --ok:#2c6b45; }
+  body { margin:0; background:#2a261e; color:var(--ink); font:15px/1.35 "Segoe UI",sans-serif; }
+  main { width:1100px; margin:16px auto; background:var(--paper); padding:22px 26px 18px; box-shadow:0 8px 30px #0006; }
+  header { display:flex; justify-content:space-between; border-bottom:2px solid var(--ink); padding-bottom:8px; }
+  h1 { margin:8px 0 4px; font-size:26px; }
+  .meta { color:#5c5346; font-size:13px; }
+  .flow { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin:14px 0; }
+  .box { border:1.5px solid var(--ink); padding:8px; min-height:92px; background:#fffaf0; }
+  .box b { display:block; margin-bottom:4px; }
+  .arrow { text-align:center; font-size:22px; align-self:center; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  td,th { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+  .note { margin-top:10px; font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <header><div class="meta">PLAYER · 2027-01-02 · V.01</div><div class="meta">OT-01 · core loop</div></header>
+  <h1>Can a player finish a strike in several passes?</h1>
+  <p>One reader: the player. One decision: stay for another run, or leave when the primaries are down or the aircraft is lost.</p>
+  <div class="flow">
+    <div class="box"><b>1 Title</b>Pick era and aircraft. Stuka, A-10, or Wraith Wing.</div>
+    <div class="box"><b>2 Approach</b>Map is 4.2 km. Targets start unknown. Fly in and spot them.</div>
+    <div class="box"><b>3 Pass</b>Bombsight or pod. Drop a salvo. Payload remains for later runs.</div>
+    <div class="box"><b>4 Follow</b>Watch bombs fall and hit. Then a skippable replay.</div>
+    <div class="box"><b>5 Persist</b>Damage, fire, smoke, craters stay. Turn back for another pass.</div>
+    <div class="box"><b>6 Result</b>Win if bridge, depot and rail yard are down. Lose if shot down.</div>
+  </div>
+  <table>
+    <tr><th>Aircraft</th><th>Speed</th><th>Turn</th><th>Payload</th><th>Weapons</th></tr>
+    <tr><td>Ju 87 Stuka</td><td>38–118 m/s</td><td>tight</td><td>4 × 250 kg</td><td>dumb bombs, 2 MG</td></tr>
+    <tr><td>A-10 Strike</td><td>72–188 m/s</td><td>steady</td><td>4 guided + 8 rockets</td><td>GAU-8, rockets, guided bombs</td></tr>
+    <tr><td>Wraith Wing</td><td>88–230 m/s</td><td>wide</td><td>6 guided</td><td>guided bombs, stealth</td></tr>
+  </table>
+  <p class="note">Checks: drop one bomb, keep the rest; fly out past 1.5 km and return; a collapsed warehouse is still rubble on the next pass; skip replay with Esc. Unknowns: none for the prototype.</p>
+</main>
+</body>
+</html>

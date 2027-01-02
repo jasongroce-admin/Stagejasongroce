@@ -1,0 +1,186 @@
+// Over Target simulation kernel. Bombs, debris, particles and replay live here.
+// JavaScript owns drawing. One call per fixed step. Blood 0.0.30.
+namespace otsim
+
+pub const BOMB: u64 = 10
+pub const DEBRIS: u64 = 12
+pub const PART: u64 = 12
+pub const G: f32 = 9.81
+
+fn idx(n: u64, stride: u64, i: u64) -> u64 { n * stride + i }
+
+fn sample_h(heights: [f32], n: u64, half: f32, x: f32, z: f32) -> f32 {
+    if n < 2 || heights.len() < n * n { 0.0 } else {
+        let u = std.f32.clamp((x + half) / (half * 2.0), 0.0, 0.999) * (n - 1).to_f32()
+        let v = std.f32.clamp((z + half) / (half * 2.0), 0.0, 0.999) * (n - 1).to_f32()
+        let x0 = u.to_u64()
+        let z0 = v.to_u64()
+        let x1 = if x0 + 1 < n { x0 + 1 } else { x0 }
+        let z1 = if z0 + 1 < n { z0 + 1 } else { z0 }
+        let fx = u - x0.to_f32()
+        let fz = v - z0.to_f32()
+        let h00 = heights[z0 * n + x0]
+        let h10 = heights[z0 * n + x1]
+        let h01 = heights[z1 * n + x0]
+        let h11 = heights[z1 * n + x1]
+        std.f32.lerp(std.f32.lerp(h00, h10, fx), std.f32.lerp(h01, h11, fx), fz)
+    }
+}
+
+/// Bomb layout, 10 f32: x y z vx vy vz life kind guided alive
+pub fn step_bombs(mut bombs: [f32], heights: [f32], n: u64, half: f32, dt: f32, windx: f32, windz: f32) -> u32 {
+    let count = bombs.len() / BOMB
+    let hits: u32 = 0
+    for i in 0..count {
+        let o = i * BOMB
+        if bombs[o + 9] > 0.5 {
+            let drag = if bombs[o + 7] > 0.5 { 0.08 } else { 0.18 }
+            bombs[o + 3] += (windx - bombs[o + 3]) * drag * dt
+            bombs[o + 5] += (windz - bombs[o + 5]) * drag * dt
+            bombs[o + 4] -= G * dt
+            if bombs[o + 8] > 0.5 {
+                bombs[o + 3] *= 1.0 - 0.35 * dt
+                bombs[o + 5] *= 1.0 - 0.35 * dt
+            }
+            bombs[o] += bombs[o + 3] * dt
+            bombs[o + 1] += bombs[o + 4] * dt
+            bombs[o + 2] += bombs[o + 5] * dt
+            bombs[o + 6] += dt
+            let ground = sample_h(heights, n, half, bombs[o], bombs[o + 2])
+            if bombs[o + 1] <= ground + 0.6 || bombs[o + 6] > 28.0 {
+                bombs[o + 1] = ground + 0.4
+                bombs[o + 9] = 0.0
+                hits += 1
+            }
+        }
+    }
+    hits
+}
+
+/// Debris layout, 12 f32: x y z vx vy vz rx ry rz sx sleep alive
+pub fn step_debris(mut debris: [f32], heights: [f32], n: u64, half: f32, dt: f32) {
+    let count = debris.len() / DEBRIS
+    for i in 0..count {
+        let o = i * DEBRIS
+        if debris[o + 11] > 0.5 && debris[o + 10] < 5.5 {
+            debris[o + 4] -= 17.0 * dt
+            debris[o] += debris[o + 3] * dt
+            debris[o + 1] += debris[o + 4] * dt
+            debris[o + 2] += debris[o + 5] * dt
+            debris[o + 6] += debris[o + 7] * dt
+            debris[o + 8] += 2.4 * dt
+            let ground = sample_h(heights, n, half, debris[o], debris[o + 2]) + debris[o + 9] * 0.35
+            if debris[o + 1] < ground {
+                debris[o + 1] = ground
+                debris[o + 4] = std.f32.abs(debris[o + 4]) * 0.18
+                debris[o + 3] *= 0.52
+                debris[o + 5] *= 0.52
+                debris[o + 7] *= 0.45
+                let sp = std.f32.sqrt(debris[o + 3] * debris[o + 3] + debris[o + 4] * debris[o + 4] + debris[o + 5] * debris[o + 5])
+                if sp < 1.4 { debris[o + 10] += 1.0 }
+            }
+        }
+    }
+}
+
+/// Particle layout, 12 f32: x y z vx vy vz life max size kind drag alive
+pub fn step_parts(mut parts: [f32], dt: f32, windx: f32, windz: f32) {
+    let count = parts.len() / PART
+    for i in 0..count {
+        let o = i * PART
+        if parts[o + 11] > 0.5 {
+            parts[o + 6] += dt
+            if parts[o + 6] >= parts[o + 7] {
+                parts[o + 11] = 0.0
+            } else {
+                let damp = std.f32.max(0.0, 1.0 - parts[o + 10] * dt)
+                parts[o + 3] = parts[o + 3] * damp + windx * dt * 0.35
+                parts[o + 5] = parts[o + 5] * damp + windz * dt * 0.35
+                if parts[o + 9] > 2.5 { parts[o + 4] -= 16.0 * dt }
+                parts[o] += parts[o + 3] * dt
+                parts[o + 1] += parts[o + 4] * dt
+                parts[o + 2] += parts[o + 5] * dt
+            }
+        }
+    }
+}
+
+/// Predict a dumb-bomb impact. Writes x,y,z into out[0..3]. Returns flight time.
+pub fn predict(heights: [f32], n: u64, half: f32, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, windx: f32, windz: f32, mut out: [f32]) -> f32 {
+    let px = x
+    let py = y
+    let pz = z
+    let pvx = vx
+    let pvy = vy
+    let pvz = vz
+    let t: f32 = 0.0
+    let dt: f32 = 0.05
+    loop (k: u64 = 0) {
+        if k >= 400 || py <= sample_h(heights, n, half, px, pz) + 0.6 {
+            if out.len() >= 3 {
+                out[0] = px
+                out[1] = py
+                out[2] = pz
+            }
+            t
+        } else {
+            pvx += (windx - pvx) * 0.18 * dt
+            pvz += (windz - pvz) * 0.18 * dt
+            pvy -= G * dt
+            px += pvx * dt
+            py += pvy * dt
+            pz += pvz * dt
+            t += dt
+            continue(k + 1)
+        }
+    }
+}
+
+@export("sim_step_bombs")
+pub fn sim_step_bombs(mut bombs: [f32], heights: [f32], n: u32, half: f32, dt: f32, windx: f32, windz: f32) -> u32 {
+    step_bombs(mut bombs, heights, n.to_u64(), half, dt, windx, windz)
+}
+
+@export("sim_step_debris")
+pub fn sim_step_debris(mut debris: [f32], heights: [f32], n: u32, half: f32, dt: f32) {
+    step_debris(mut debris, heights, n.to_u64(), half, dt)
+}
+
+@export("sim_step_parts")
+pub fn sim_step_parts(mut parts: [f32], dt: f32, windx: f32, windz: f32) {
+    step_parts(mut parts, dt, windx, windz)
+}
+
+@export("sim_predict")
+pub fn sim_predict(heights: [f32], n: u32, half: f32, x: f32, y: f32, z: f32, vx: f32, vy: f32, vz: f32, windx: f32, windz: f32, mut out: [f32]) -> f32 {
+    predict(heights, n.to_u64(), half, x, y, z, vx, vy, vz, windx, windz, mut out)
+}
+
+@export("sim_height")
+pub fn sim_height(heights: [f32], n: u32, half: f32, x: f32, z: f32) -> f32 {
+    sample_h(heights, n.to_u64(), half, x, z)
+}
+
+pub fn main() -> u8 { 0 }
+
+test "a bomb falls and hits the ground" {
+    let h: Vec<f32> = Vec.filled(16, 0.0)
+    let b: Vec<f32> = [0.0, 40.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]
+    let hits: u32 = 0
+    loop (i: u64 = 0) {
+        if i >= 240 { hits } else {
+            hits += step_bombs(mut b, h.view_of(), 4, 50.0, 0.016, 0.0, 0.0)
+            continue(i + 1)
+        }
+    }
+    assert hits >= 1
+    assert b[9] == 0.0
+}
+
+test "predict lands ahead of the drop" {
+    let h: Vec<f32> = Vec.filled(16, 0.0)
+    let out: Vec<f32> = [0.0, 0.0, 0.0]
+    let t = predict(h.view_of(), 4, 50.0, 0.0, 80.0, 0.0, 60.0, 0.0, 0.0, 0.0, 0.0, mut out)
+    assert t > 1.0
+    assert out[0] > 40.0
+}

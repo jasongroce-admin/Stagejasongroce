@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Over Target | Jason Groce</title>
+<meta name="description" content="Fly a Stuka, an A-10 or a stealth wing over a river valley. Spot the targets, drop in several passes, and watch the buildings come apart.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body data-s="title">
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="top">
+    <div class="plate"><b id="craftName"></b><span id="obj"></span></div>
+    <div class="plate" id="spd"></div>
+    <button type="button" id="pz" aria-label="Pause">Pause</button>
+  </div>
+  <p id="toast"></p>
+  <div id="bombsight" hidden>
+    <p id="sightMsg">Line up the pipper. Space drops one bomb.</p>
+    <button type="button" id="dropBtn">Drop</button>
+    <button type="button" id="sightBack">Leave sight</button>
+  </div>
+  <div id="replayBar" hidden>
+    <p>Destruction replay</p>
+    <button type="button" id="skipReplay">Skip</button>
+  </div>
+  <p id="hint">W/S throttle · A/D or mouse turn · B bombsight · Space drop · G guns · V camera · P pause</p>
+</div>
+
+<section id="title" class="sheet">
+  <a class="home" href="../index.html">All games</a>
+  <h1>Over<br>Target</h1>
+  <p class="lead">Pick an aircraft and fly the valley. Targets stay hidden until you spot them. Drop in several passes.</p>
+  <div id="craftPick" class="cards"></div>
+  <div class="row">
+    <button type="button" id="go" class="main">Fly</button>
+    <label>Graphics <select id="qsel"><option value="light">Light</option><option value="balanced" selected>Balanced</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+  </div>
+  <div class="row small">
+    <button type="button" id="howBtn">How to fly</button>
+    <button type="button" id="credBtn">Credits</button>
+  </div>
+</section>
+
+<section id="how" class="sheet" hidden>
+  <h2>How to fly</h2>
+  <p>Mouse or A/D turns. W and S change speed. B opens the bombsight or targeting pod. Space drops one bomb, so the rest stay for another pass. G fires guns. Right click or R fires a rocket or guided bomb on the A-10 and the drone.</p>
+  <p>After a drop you can watch the bombs fall. Then a short replay shows the hit. Esc skips it. Damage, fire and smoke stay for the next pass.</p>
+  <p>A game controller works: left stick flies, right trigger drops, A fires, Start pauses.</p>
+  <button type="button" class="back">Back</button>
+</section>
+
+<section id="credits" class="sheet" hidden>
+  <h2>Credits</h2>
+  <div id="credBody"></div>
+  <button type="button" class="back">Back</button>
+</section>
+
+<section id="pause" class="sheet" hidden>
+  <h2>Paused</h2>
+  <button type="button" id="resume" class="main">Resume</button>
+  <button type="button" id="retry">Restart run</button>
+  <button type="button" id="quit">Leave</button>
+</section>
+
+<section id="result" class="sheet" hidden>
+  <h2 id="rt"></h2>
+  <p id="rw"></p>
+  <dl id="rs"></dl>
+  <button type="button" id="again" class="main">Fly again</button>
+  <button type="button" id="toTitle">Aircraft</button>
+</section>
+
+<p id="load">Building the valley</p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
