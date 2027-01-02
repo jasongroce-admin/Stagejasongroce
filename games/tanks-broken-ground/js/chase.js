@@ -22,9 +22,11 @@ export class Chase extends Game{
   begin(m,endless){super.begin(m,endless);if(this.flat)return;const p=this.player;p.x=m.start?.[0]??22;p.z=m.start?.[1]??5.5;p.y=this.world.floor(p.x,60,p.z);p.h=0;for(const u of this.units)if(u.foe)u.h=PI;p.speed*=1.18;p.gy=0;p.ge=.02;p.om=p.lean=0;this.pose(p,0);
     if(this.bridge&&!endless)this.bridge.hp=this.bridge.hp.map(v=>v*2.3);
     this.piers=m.goal==='bridge'&&!endless?[.3,.68].map(k=>({x:this.bridge.x+Math.floor(this.bridge.nx*k)+1,y:this.bridge.top-4,z:0,ht:3,pier:true})):[];this.control(p,.001);}
-  // An arrowhead on the ground ahead of the hull, so the front of the tank is always clear.
-  nose(){let m=this.arrow;if(!m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([2.6,0,0,-.5,0,1.9,.4,0,0,2.6,0,0,.4,0,0,-.5,0,-1.9],3));m=this.arrow=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:2,depthWrite:false,fog:false}));m.renderOrder=5;m.rotation.order='YXZ';this.scene.add(m);}
-    const p=this.player,on=this.chasing&&this.state==='play'&&!p.dead&&!save.cockpit&&!this.ctl.zoom;m.visible=on;if(!on)return;const c=Math.cos(p.h),s=Math.sin(p.h),at=d=>this.ter.at(p.x+c*d,p.z+s*d),a=at(7),b=at(10);m.position.set(p.x+c*7.6,Math.max(a,b,at(8.5))+.4,p.z+s*7.6);m.rotation.set(0,-p.h,Math.atan2(b-a,3));m.material.opacity=this.ctl.face?1:.6;}
+  // A white arrow above the tank, pointing at the next checkpoint. Hidden when there is none.
+  nose(dt=0){let m=this.arrow;if(!m){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([2.6,0,0,-.5,0,1.9,.4,0,0,2.6,0,0,.4,0,0,-.5,0,-1.9],3));m=this.arrow=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.6,side:2,depthWrite:false,fog:false}));m.renderOrder=5;m.rotation.order='YXZ';this.scene.add(m);}
+    const p=this.player,c=this.cp,on=!!c&&this.chasing&&this.state==='play'&&!p.dead&&!save.cockpit&&!this.ctl.zoom;m.visible=on;if(!on){this.arrowH=undefined;return;}
+    const want=Math.atan2(c.z-p.z,c.x-p.x);this.arrowH=this.arrowH===undefined?want:dampAng(this.arrowH,want,10,dt||.016);
+    m.position.set(p.x,p.y+(p.ht||3)+.85,p.z);m.rotation.set(0,-this.arrowH,0);m.material.opacity=this.ctl.face?1:.6;}
   get chasing(){return!this.flat&&this.state!=='menu'&&!!this.player;}
   // An open patch of ground near a line across the field.
   spot(x,z){const[a,b]=this.zone,L=this.world.list;for(let i=0;i<30;i++){const X=x+(i?rand(-5,5):0),pz=this.player?.z||0,Z=i||z===undefined?rand(Math.max(a+5,pz-38),Math.min(b-4,pz+38)):z;if(L.some(s=>X>s.x-4&&X<s.x+s.nx+4&&Z>s.z-3&&Z<s.z+s.nz+3))continue;const h=this.ter.at(X,Z);if(Math.abs(this.ter.at(X+3,Z)-h)+Math.abs(this.ter.at(X,Z+3)-h)>3||this.map.water&&h<this.map.water.y+.5||this.map.clear?.(X,Z))continue;return[X,Z];}return[x,z??2];}
@@ -200,7 +202,7 @@ export class Chase extends Game{
     {const s=way&&this.hail(way!=='ahead'?way:other);if(s&&this.waveI>0){this.ui.toast(s);this.warned=true;}}
     if(this.waveI>0){this.sfx.alarm();if(p.hp<p.max){const r=Math.min(18,p.max-p.hp);p.hp+=r;this.say(p,6,'Field repair +'+Math.ceil(r),'#d8f0c0',1.1);}}}
   // ---- camera ----
-  frame(real){this.nose();if(this.state==='play'&&this.player)this.spotting(real);this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}
+  frame(real){this.nose(real);if(this.state==='play'&&this.player)this.spotting(real);this.hitT=Math.max(0,(this.hitT||0)-real);super.frame(real);}
   scope(d){const c=this.ctl,z=clamp(c.zoom+d,0,ZOOMS.length-1);if(z!==c.zoom){const A=this.sol?.A,far=A&&Math.hypot(A.x-this.player.x,A.z-this.player.z)>8,in_=!z!==!c.zoom;c.zoom=z;if(in_&&far)this.repoint(A);if(in_)c.dist=null;this.sfx.click();}}
   look(dx,dy){const c=this.ctl;if(this.state!=='play')return;if(Math.abs(dx)+Math.abs(dy)>.0005)c.quiet=0;if(save.assist&&c.lock&&!c.hard&&!c.touch){const s=Math.hypot(dx,dy)<.03?.62:1;dx*=s;dy*=s;}if(this.top){const k=46;c.tz+=dx*k;c.tx-=dy*k;this.rein();return;}const k=(c.fov||50)/50;c.cam=wrap(c.cam+dx*k);c.pitch=clamp(c.pitch-dy*k,VIEWS[c.zoom?0:save.view].low,.62);}
   camera(cam,real,asp){if(this.flat||this.state==='menu'||!this.player){CUT.uCa.value.w=0;if(this.player)this.player.v.g.visible=true;return super.camera(cam,real,asp);}
