@@ -86,6 +86,7 @@ function undoPaint() {
  $('message').textContent = 'Last paint action undone.';
 }
 function resetPainting() {
+ viewGeneration++;
  let saved=true;
  try { localStorage.removeItem(storageKey(current.id)); } catch { saved=false; }
  painted=[];
@@ -184,13 +185,14 @@ function centerRegion(index) {
  const canvas=$('canvas').getBoundingClientRect();
  viewport.scrollLeft+=canvas.left+point.x/400*canvas.width-(frame.left+viewport.clientWidth/2);
  viewport.scrollTop+=canvas.top+point.y/400*canvas.height-(frame.top+viewport.clientHeight/2);
+ lastCenter=viewportPoint();
  return point.clearance*canvas.width/400<22;
 }
 async function findNext() {
  const page=current;
- const color=selected;
+ const color=selected, generation=++viewGeneration;
  try { await analyzePage(page); } catch {}
- if(current!==page || selected!==color || $('studio').hidden)return;
+ if(generation!==viewGeneration || current!==page || selected!==color || $('studio').hidden)return;
  const order=page.shapes.map((s,i)=>s.n===selected&&!painted.includes(i)?i:-1).filter(i=>i>=0);
  if(!order.length){$('message').textContent='This color is complete. Choose another.';return}
  hintIndex=order.find(i=>i>findCursor)??order[0];
@@ -255,8 +257,9 @@ function preparePage(page) {
  studioSettings.resume=page.id;
  rememberStudio();
  refreshStudioControls();
+ const generation=viewGeneration;
  analyzePage(page).then(()=>{
-  if(current===page&&!$('studio').hidden)render();
+  if(current===page&&!$('studio').hidden&&generation===viewGeneration)render();
  }).catch(()=>{});
 }
 function refreshBookResume() {
@@ -329,7 +332,7 @@ function setupStudio() {
  $('open-book').onclick=()=>{
   $('book-cover').hidden=true;
   $('gallery').hidden=false;
-  refreshBookResume();
+  gallery();refreshBookResume();
   $('gallery').classList.add('turn-page');
   $('contents-title').focus({preventScroll:true});
   window.scrollTo(0,0);

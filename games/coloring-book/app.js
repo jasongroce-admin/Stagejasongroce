@@ -97,13 +97,13 @@ function gallery(){
 }
 $('gallery-search').addEventListener('input',gallery);
 const placeLinks=[['artist-point','https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm'],['bryce-sunrise-point','https://www.nps.gov/places/sunrise-point.htm'],['mather-point','https://www.nps.gov/places/000/mather-point.htm'],['fire-wave','https://parks.nv.gov/parks/valley-of-fire']];
-function openPage(p){zoom=1;document.body.classList.add('studio-active');current=p;painted=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];selected=Number(pageSettings(p).selected)||1;if(!p.shapes.some(s=>s.n===selected)||!p.shapes.some((s,i)=>s.n===selected&&!painted.includes(i)))selected=p.shapes.find((s,i)=>!painted.includes(i))?.n||p.shapes[0].n;hintIndex=-1;$('message').textContent='Choose a numbered color or tap Find Next.';$('gallery').hidden=true;$('studio').hidden=false;$('studio').classList.add('turn-page');$('studio-title').textContent=p.title;let place=placeLinks.find(([id])=>p.id.startsWith(id+'-'));$('place-link').hidden=!place;if(place)$('place-link').href=place[1];$('studio-category').textContent=p.category+' / '+difficulty(p);preparePage(p);render();window.scrollTo(0,0);sizeCanvas();document.querySelector('.canvas-wrap').scrollTo(0,0)}
+function openPage(p){viewGeneration++;libraryScroll=window.scrollY;lastFit=lastCenter=null;zoom=1;document.body.classList.add('studio-active');current=p;painted=[...new Set(load(p.id).filter(i=>Number.isInteger(i)&&i>=0&&i<p.shapes.length))];selected=Number(pageSettings(p).selected)||1;if(!p.shapes.some(s=>s.n===selected)||!p.shapes.some((s,i)=>s.n===selected&&!painted.includes(i)))selected=p.shapes.find((s,i)=>!painted.includes(i))?.n||p.shapes[0].n;hintIndex=-1;$('message').textContent='Choose a numbered color or tap Find Next.';$('gallery').hidden=true;$('studio').hidden=false;$('studio').classList.add('turn-page');$('studio-title').textContent=p.title;let place=placeLinks.find(([id])=>p.id.startsWith(id+'-'));$('place-link').hidden=!place;if(place)$('place-link').href=place[1];$('studio-category').textContent=p.category+' / '+difficulty(p);preparePage(p);render();window.scrollTo(0,0);sizeCanvas();document.querySelector('.canvas-wrap').scrollTo(0,0)}
 function remaining(n){let used=new Set(painted);return current.shapes.reduce((total,shape,i)=>total+(shape.n===n&&!used.has(i)?1:0),0)}
 function updateSwatch(n){let b=$('palette').querySelector(`[data-color="${n}"]`);if(!b)return;let left=remaining(n);b.classList.toggle('done',left===0);b.querySelector('.swatch-count').textContent=left===0?'✓':left;b.setAttribute('aria-label',left===0?`Color ${n}, complete`:`Color ${n}, ${left} ${left===1?'space':'spaces'} left`);b.title=left===0?`Color ${n} complete`:`Color ${n}: ${left} left`}
-function render(){refreshStudioControls();let canvas=$('canvas');canvas.replaceChildren(svg(current));let palette=$('palette');const scrollX=palette.scrollLeft,scrollY=palette.scrollTop;palette.replaceChildren();let used=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);used.forEach(n=>{let b=document.createElement('button');b.className='swatch'+(selected===n?' selected':'');b.dataset.color=n;b.style.background=paintColor(current,n);let hex=paintColor(current,n).slice(1),lum=(parseInt(hex.slice(0,2),16)*299+parseInt(hex.slice(2,4),16)*587+parseInt(hex.slice(4,6),16)*114)/1000;b.style.color=lum<135?'#fff':'#292a25';b.textContent=n;let badge=document.createElement('span');badge.className='swatch-count';badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-pressed',selected===n);b.addEventListener('click',()=>{selected=n;pageSettings(current).selected=n;rememberStudio();hintIndex=-1;findCursor=-1;let left=remaining(n);$('message').textContent=left===0?'This color is complete. Choose another.':`Color ${n}: ${left} ${left===1?'space':'spaces'} left. Tap a matching space.`;render()});palette.append(b);updateSwatch(n)});palette.scrollLeft=scrollX;palette.scrollTop=scrollY;refreshPaintStatus();drawCallouts();let complete=painted.length===current.shapes.length;let pct=complete?100:Math.floor(painted.length/current.shapes.length*100);$('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;if(complete)$('message').textContent='Beautiful work! Your picture is complete.'}
+function render(){refreshStudioControls();let canvas=$('canvas');canvas.replaceChildren(svg(current));let palette=$('palette');const scrollX=palette.scrollLeft,scrollY=palette.scrollTop;palette.replaceChildren();let used=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);used.forEach(n=>{let b=document.createElement('button');b.className='swatch'+(selected===n?' selected':'');b.dataset.color=n;b.style.background=paintColor(current,n);let hex=paintColor(current,n).slice(1),lum=(parseInt(hex.slice(0,2),16)*299+parseInt(hex.slice(2,4),16)*587+parseInt(hex.slice(4,6),16)*114)/1000;b.style.color=lum<135?'#fff':'#292a25';b.textContent=n;let badge=document.createElement('span');badge.className='swatch-count';badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-pressed',selected===n);b.addEventListener('click',()=>{viewGeneration++;selected=n;pageSettings(current).selected=n;rememberStudio();hintIndex=-1;findCursor=-1;let left=remaining(n);$('message').textContent=left===0?'This color is complete. Choose another.':`Color ${n}: ${left} ${left===1?'space':'spaces'} left. Tap a matching space.`;render()});palette.append(b);updateSwatch(n)});palette.scrollLeft=scrollX;palette.scrollTop=scrollY;refreshPaintStatus();drawCallouts();let complete=painted.length===current.shapes.length;let pct=complete?100:Math.floor(painted.length/current.shapes.length*100);$('progress-label').textContent=pct+'% colored';$('progress-bar').style.width=pct+'%';$('finished-actions').hidden=!complete;if(complete)$('message').textContent='Beautiful work! Your picture is complete.'}
 function fill(i){
  if(pickingColor){
-  selected=current.shapes[i].n;
+  viewGeneration++;selected=current.shapes[i].n;
   pickingColor=false;
   pageSettings(current).selected=selected;rememberStudio();
   hintIndex=findCursor=-1;
@@ -135,7 +135,7 @@ function fill(i){
  let left=remaining(n);$('message').textContent=complete?'Beautiful work! Your picture is complete.':left===0?`Color ${n} complete! Tap Next color when ready.`:`Color ${n}: ${left} ${left===1?'space':'spaces'} left.`;
  if(complete&&!showLines&&(current.paintTexture||current.paintTextureUrl))render();
 }
-let lastFit=null;
+let lastFit=null,lastCenter=null,viewGeneration=0,libraryScroll=0;
 function viewportPoint(){
  const wrap=document.querySelector('.canvas-wrap'), art=$('canvas').getBoundingClientRect(), frame=wrap.getBoundingClientRect();
  return {x:Math.max(0,Math.min(1,(frame.left+frame.width/2-art.left)/Math.max(1,art.width))),y:Math.max(0,Math.min(1,(frame.top+frame.height/2-art.top)/Math.max(1,art.height)))};
@@ -149,20 +149,20 @@ function sizeCanvas(preserve=true){
  const wrap=document.querySelector('.canvas-wrap'),travel=$('canvas-travel'),art=$('canvas');
  let w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
  const changed=lastFit&&lastFit.page===current.id&&(lastFit.w!==w||lastFit.h!==h);
- const center=preserve!==false&&changed&&zoom>1?viewportPoint():null;
+ const center=preserve!==false&&changed&&zoom>1?(lastCenter||viewportPoint()):null;
  const base=Math.max(1,Math.floor(Math.min(w,h)-6)), side=Math.max(1,Math.round(base*zoom));
  travel.style.width=Math.max(w,side+6)+'px';travel.style.height=Math.max(h,side+6)+'px';
  art.style.width=side+'px';art.style.height=side+'px';
  lastFit={w,h,base,page:current.id};
  $('zoom-status').textContent=Math.round(zoom*100)+'%';
  if(center){const frame=wrap.getBoundingClientRect();positionPoint(center,frame.left+frame.width/2,frame.top+frame.height/2)}
- drawCallouts();
+ lastCenter=viewportPoint();drawCallouts();
 }
 function setZoom(value,clientX,clientY,point){
  const wrap=document.querySelector('.canvas-wrap'),art=$('canvas').getBoundingClientRect(),frame=wrap.getBoundingClientRect();
  clientX=clientX??frame.left+frame.width/2;clientY=clientY??frame.top+frame.height/2;
  point=point||{x:Math.max(0,Math.min(1,(clientX-art.left)/Math.max(1,art.width))),y:Math.max(0,Math.min(1,(clientY-art.top)/Math.max(1,art.height)))};
- zoom=Math.max(1,Math.min(12,value));sizeCanvas(false);positionPoint(point,clientX,clientY);
+ viewGeneration++;zoom=Math.max(1,Math.min(12,value));sizeCanvas(false);positionPoint(point,clientX,clientY);lastCenter=viewportPoint();
 }
 const studioResize=new ResizeObserver(()=>sizeCanvas());studioResize.observe(document.querySelector('.canvas-frame'));
 function nextUnfinished(){const colors=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);return colors.find(n=>n>selected&&remaining(n)>0)??colors.find(n=>n!==selected&&remaining(n)>0);}
@@ -182,6 +182,7 @@ $('zoom-fit').addEventListener('click',()=>{setZoom(1);let wrap=document.querySe
 let pinch=null,suppressTapUntil=0;
 const touchDistance=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
 const viewport=document.querySelector('.canvas-wrap');
+viewport.addEventListener('scroll',()=>{if(lastFit&&viewport.clientWidth===lastFit.w&&viewport.clientHeight===lastFit.h)lastCenter=viewportPoint();},{passive:true});
 viewport.addEventListener('touchstart',event=>{
  if(event.touches.length!==2)return;
  event.preventDefault();
@@ -204,7 +205,7 @@ viewport.addEventListener('touchcancel',()=>{pinch=null;suppressTapUntil=Date.no
 $('lines').addEventListener('change',e=>{showLines=e.target.checked;render()});
 $('outline-hints').addEventListener('change',e=>{showOutlineHints=e.target.checked;render()});
 document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{activeCategory=b.dataset.filter;document.querySelectorAll('[data-filter]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));document.querySelectorAll('[data-difficulty]').forEach(b=>b.addEventListener('click',()=>{activeDifficulty=b.dataset.difficulty;document.querySelectorAll('[data-difficulty]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',x===b)});gallery()}));
-$('library').addEventListener('click',()=>{$('studio').hidden=true;document.body.classList.remove('studio-active');$('gallery').hidden=false;gallery();window.scrollTo(0,0)});
+$('library').addEventListener('click',()=>{viewGeneration++;$('studio').hidden=true;document.body.classList.remove('studio-active');$('gallery').hidden=false;gallery();refreshBookResume();requestAnimationFrame(()=>window.scrollTo(0,libraryScroll))});
 $('hint').addEventListener('click',findNext);
 async function finishedSvg(){
  const picture=svg(current,true,showLines);
@@ -282,4 +283,4 @@ for(const page of pages){
 $('print-numbered').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
 $('print').addEventListener('click',()=>$('studio-tools').close(),{capture:true});
 setupStudio();
-gallery();
+window.coloringReady=true;
