@@ -166,7 +166,9 @@ function setZoom(value,clientX,clientY,point){
  point=point||{x:Math.max(0,Math.min(1,(clientX-art.left)/Math.max(1,art.width))),y:Math.max(0,Math.min(1,(clientY-art.top)/Math.max(1,art.height)))};
  viewGeneration++;zoom=Math.max(1,Math.min(12,value));sizeCanvas(false);positionPoint(point,clientX,clientY);lastCenter=viewportPoint();
 }
-const studioResize=new ResizeObserver(()=>sizeCanvas());studioResize.observe(document.querySelector('.canvas-frame'));
+let fitFrame=0,fitTimer=0;
+function queueFit(){cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(()=>{sizeCanvas();fitFrame=requestAnimationFrame(()=>sizeCanvas())});clearTimeout(fitTimer);fitTimer=setTimeout(()=>sizeCanvas(),170)}
+const studioResize=new ResizeObserver(queueFit);studioResize.observe(document.querySelector('.canvas-frame'));
 function nextUnfinished(){const colors=[...new Set(current.shapes.map(s=>s.n))].sort((a,b)=>a-b);return colors.find(n=>n>selected&&remaining(n)>0)??colors.find(n=>n!==selected&&remaining(n)>0);}
 function refreshPaintStatus(){
  if(studioMode==='free'){$('active-paint-chip').style.background=freeColor;$('active-paint-status').textContent='Free coloring · '+Object.keys(pageSettings(current).freePaint||{}).length+' filled';$('next-color').hidden=true;return;} $('next-color').hidden=false;
@@ -177,8 +179,8 @@ function refreshPaintStatus(){
  $('next-color').textContent=next===undefined?'All colors done':'Next '+next+' →';
 }
 $('next-color').addEventListener('click',()=>{const next=nextUnfinished();if(next===undefined)return;const button=$('palette').querySelector('[data-color="'+next+'"]');button?.click();$('palette').querySelector('[data-color="'+next+'"]')?.scrollIntoView({block:'nearest',inline:'nearest'});});
-window.addEventListener('resize',sizeCanvas);window.addEventListener('orientationchange',()=>{requestAnimationFrame(()=>requestAnimationFrame(sizeCanvas))});
-window.visualViewport?.addEventListener('resize',sizeCanvas);
+window.addEventListener('resize',queueFit);window.addEventListener('orientationchange',queueFit);
+window.visualViewport?.addEventListener('resize',queueFit);
 $('zoom-in').addEventListener('click',()=>setZoom(zoom+0.5));
 $('zoom-out').addEventListener('click',()=>setZoom(zoom-0.5));
 $('zoom-fit').addEventListener('click',()=>{setZoom(1);let wrap=document.querySelector('.canvas-wrap');wrap.scrollTo(0,0)});
@@ -430,5 +432,5 @@ function setupPremiumCore(){
 
 window.ColoringImport?.install({pages,openPage,gallery});
 setupStudio();setupPremiumCore();window.ColoringPremium?.setup();
-window.ColoringPremiumStorage?.init({getPages:()=>pages,shellFiles:['style.css?v=20270101-immersive1','studio.js?v=20270101-immersive1','app.js?v=20270101-immersive1','premium-finish.js?v=1','premium-finish.css?v=1','photo-import.js?v=2','photo-import.css?v=1','premium-storage.js?v=2','premium-storage.css?v=1'],versionMarker:'20270101-immersive1',mount:document.querySelector('.contents-actions'),onRestore:()=>location.reload()});
+window.ColoringPremiumStorage?.init({getPages:()=>pages,shellFiles:['style.css?v=20270101-immersive2','studio.js?v=20270101-immersive2','app.js?v=20270101-immersive2','premium-finish.js?v=1','premium-finish.css?v=1','photo-import.js?v=2','photo-import.css?v=1','premium-storage.js?v=2','premium-storage.css?v=1'],versionMarker:'20270101-immersive2',mount:document.querySelector('.contents-actions'),onRestore:()=>location.reload()});
 window.coloringReady=true;
