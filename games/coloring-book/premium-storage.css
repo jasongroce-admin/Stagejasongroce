@@ -1,0 +1,14 @@
+.premium-storage-dialog{width:min(100% - 24px,660px);max-height:min(92dvh,840px);overflow:auto;border:1px solid #d8c9ad;border-radius:18px;background:#fffaf0;color:#302a23;padding:clamp(14px,3vw,24px);box-shadow:0 24px 90px #20372f55;overscroll-behavior:contain}
+.premium-storage-dialog::backdrop{background:#22352b88}
+.premium-storage-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.premium-storage-head h2{font:normal 1.65rem/1.15 Georgia,serif;margin:0}
+.premium-storage-dialog h3{font:normal 1.2rem Georgia,serif;margin:1.15rem 0 .4rem;border-top:1px solid #e1d6c3;padding-top:.8rem}
+.premium-storage-dialog p{font-size:.93rem;line-height:1.5;margin:.5rem 0}
+.premium-storage-dialog button{min-height:44px;border:1px solid #b9a384;border-radius:9px;background:#efe0c6;color:#302a23;padding:7px 12px;font:600 .92rem Arial,sans-serif}
+.premium-storage-dialog button:disabled{opacity:.55}
+.premium-storage-dialog label{display:flex;align-items:center;gap:8px;margin:9px 0;min-height:44px;font-size:.92rem}
+.premium-storage-dialog input[type=radio]{width:20px;height:20px}
+.premium-storage-dialog input[type=file]{max-width:100%;font-size:16px;margin:0 0 8px}
+.premium-storage-dialog fieldset{padding:8px 12px;border:1px solid #d8c9ad;border-radius:10px;margin:12px 0}
+.premium-storage-status{font-weight:600;color:#304a3c}
+.premium-storage-actions{display:flex;gap:6px;flex-wrap:wrap}

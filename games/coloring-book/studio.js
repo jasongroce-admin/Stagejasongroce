@@ -78,14 +78,16 @@ function groupMove(index) {
  return (group || [index]).filter(i=>current.shapes[i].n===selected && !painted.includes(i));
 }
 function undoPaint() {
+ if(studioMode==='free'){undoFree();return}
  const move = moves.pop();
  if (!move) return;
  painted = painted.filter(i=>!move.includes(i));
- save();
+ selected=current.shapes[move[0]].n;pageSettings(current).selected=selected;rememberStudio();save();
  render();
  $('message').textContent = 'Last paint action undone.';
 }
 function resetPainting() {
+ if(studioMode==='free'){pageSettings(current).freePaint={};pageSettings(current).freeOrder=[];freeMoves=[];rememberStudio();$('reset-dialog').close();render();return}
  viewGeneration++;
  let saved=true;
  try { localStorage.removeItem(storageKey(current.id)); } catch { saved=false; }
@@ -169,8 +171,8 @@ function paintLabel(page,index) {
  const {x,y,clearance}=regionAnchor(page,index);
  const shape=page.shapes[index];
  const label=svgNode('text',{x,y,class:page.detail?'label detail-label':'label','data-region-label':index});
- if(shape.labelSize)label.style.fontSize=shape.labelSize+'px';
- if(page.detail&&clearance>0)label.style.fontSize=Math.max(2,Math.min(7,clearance*1.12))+'px';
+ if(shape.labelSize)label.style.fontSize='calc(var(--label-size,1) * '+shape.labelSize+'px)';
+ if(page.detail&&clearance>0)label.style.fontSize='calc(var(--label-size,1) * '+Math.max(2,Math.min(7,clearance*1.12))+'px)';
  label.textContent=shape.n;
  return label;
 }
@@ -189,6 +191,7 @@ function centerRegion(index) {
  return point.clearance*canvas.width/400<22;
 }
 async function findNext() {
+ if(studioMode==='free')return;
  const page=current;
  const color=selected, generation=++viewGeneration;
  try { await analyzePage(page); } catch {}
@@ -209,7 +212,7 @@ function drawCallouts() {
  if(!layer)return;
  layer.replaceChildren();
  $('expand-view').setAttribute('aria-pressed',expanded);
- if(!expanded||!current||$('studio').hidden)return;
+ if(!expanded||!current||$('studio').hidden||studioMode==='free')return;
  const frame=viewport.getBoundingClientRect(), art=$('canvas').getBoundingClientRect();
  const width=viewport.clientWidth,height=viewport.clientHeight;
  const points=current.shapes.flatMap((shape,index)=>{
@@ -237,15 +240,15 @@ function drawCallouts() {
   button.className='region-callout';
   button.style.left=x+'px';button.style.top=y+'px';
   button.setAttribute('aria-label','Paint region '+(p.index+1)+', color '+selected);
-  button.onclick=()=>fill(p.index);
+  button.onclick=e=>{if(!(studioSettings.pencilOnly&&(e.pointerType||lastPointerType)==='touch'))fill(p.index)};
   layer.append(button);
  });
 }
 
 function refreshStudioControls() {
  $('finish-tool').textContent = finishes[paintFinish(current)];
- $('undo-paint').disabled = !moves.length;
- $('paint-group').disabled = !handGroups[current.id];
+ $('undo-paint').disabled = studioMode==='free'?!freeMoves.length:!moves.length;
+ $('paint-group').disabled = studioMode==='free'||!handGroups[current.id];
  $('paint-group').parentElement.title=handGroups[current.id]?'Paint matching areas of this object together':'Groups have not been defined for this page';
  $('pick-color').setAttribute('aria-pressed',pickingColor);
 }

@@ -1,0 +1,17 @@
+{
+ "id": "./",
+ "name": "The Coloring Book",
+ "short_name": "Coloring Book",
+ "description": "A peaceful personal art studio and paint-by-number collection.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f7f1e7",
+ "theme_color": "#243b32",
+ "orientation": "any",
+ "icons": [
+  {"src":"coloring-icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+  {"src":"coloring-icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+  {"src":"coloring-icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}
+ ]
+}
