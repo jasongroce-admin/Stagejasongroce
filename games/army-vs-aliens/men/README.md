@@ -8,4 +8,4 @@ The `.webp` files are the faces (with dirt, stubble and tired eyes painted on) a
 - **Hand grips**: finger poses from Handcraft, copyright (c) 2026 Kevin Ngo, MIT License (`HANDCRAFT-LICENSE.txt`).
 - Uniforms, gear, weapons, medical case, log and wrench: made for this game.
 
-The player can switch back to the drawn soldiers (Soldiers: Old), and the game does it by itself on a computer that stays slow on the lightest graphics.
+If the files cannot be loaded, the game keeps the drawn soldiers of `js/troops.js` instead.

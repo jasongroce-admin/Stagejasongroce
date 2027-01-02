@@ -2,6 +2,14 @@
 
 What changed, where, and how to undo it. Newest first.
 
+## 2027-01-02: Medium and Ultra graphics, and no more old soldiers
+
+The version before this is commit `5f12855` on stage.
+
+- **Graphics buttons** are now Auto, Low, Medium, High and Ultra (`GFX` in `js/render.js`). Medium is the level Auto used as its second step. Ultra draws up to 8.3 million pixels (also more than the screen has, for smoother edges), 4096 pixel shadows, full size river reflections, and the finest models and grass from further away.
+- **Too slow for the chosen level**: the game goes one step down (Ultra, High, Medium, Low) with a note, once for each level (`ease()`).
+- **The Soldiers New/Old switch is gone**, and slow computers keep the new soldiers too. The drawn soldiers in `js/troops.js` only step in when the files cannot be loaded.
+
 ## 2027-01-01: battles 13 to 15, and the end of the story
 
 - **Six battles** in `levels/`: Heavy Steps, Shut the Doors and The Last Ark for the Army; Old Bones, Three Clocks and Everyone Comes Home for the aliens. New in `js/errands.js`: landers that keep sending troops (`drops`) and targets with a countdown each (`race`).

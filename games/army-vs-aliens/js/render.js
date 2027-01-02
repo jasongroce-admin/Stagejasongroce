@@ -9,15 +9,15 @@ import { WEATHER } from '../tbg/vehicles.js';
 import { T } from './map.js';
 import { cx, cy, hidden } from './game.js';
 import {UNITS,BUILDINGS,PORTAL,unseen} from './data.js';
-import { engine, photo, forget } from './engine.js';
+import { engine, photo } from './engine.js';
 import { Pool, levels, rigid } from './batch.js';
-import { recruit, step, KIND } from './men.js';
+import { recruit, step } from './men.js';
 import { garage } from './motor.js';
 import { herd } from './skin.js';
 import { quarry } from './house.js';
 import { armory, armed } from './arsenal.js';
 import { enlist } from './burner.js';
-import { look, sway } from './look.js';
+import { sway } from './look.js';
 import { setSway, puff } from '../tbg/sway.js';
 import {model,figure,isMan,ALIEN,variant,remodel,retire} from './models.js';
 import { deck } from './base.js';
@@ -35,6 +35,7 @@ const L = B.L;
 // how high each building stands, for growing out of the ground
 const tall = m => { if (m.tall) return m.tall; let y = 0; for (const p of m.parts) { const a = p.g.attributes.position.array; for (let i = 1; i < a.length; i += 3) if (a[i] > y) y = a[i]; } return m.tall = y * m.scale; };
 
+const GFX = { low: 0, medium: 1, high: 3, ultra: 4 };
 export class Renderer {
   constructor(cv, game, ov, prog = () => {}) { this.cv = cv; this.ov = ov; this.ox = ov.getContext('2d'); this.g = game; this.M = game.map; this.marks = []; this.floats = []; this.shake = 0; this.hover = null; this.time = 0; this.cam = { x: 0, y: 0, dist: 60, yaw: 0, pitch: 0.8 }; this.zoom = 1;
     this.E = engine(cv); this.pools = new Map(); this.extra = []; this.ruins = []; this.trails = []; this.shots = []; this.fires = new Map(); this.pv = new THREE.Matrix4(); this.tmp = V(0, 0, 0); this.q = { level: this.pref(), t: 0, n: 0, slow: 0 }; }
@@ -132,41 +133,39 @@ export class Renderer {
   toWorld(px, py) { const E = this.E, a = V(px / this.W * 2 - 1, 1 - py / this.H * 2, 0.5).unproject(E.cam), o = E.cam.position, d = a.sub(o).normalize(); let y = this.sy || 0, X = 0, Z = 0; if (d.y > -0.02) d.y = -0.02; for (let i = 0; i < 4; i++) { const k = (y - o.y) / d.y; X = o.x + d.x * k; Z = o.z + d.z * k; y = this.ground(X, Z); } return { x: (X - this.ox0) / TS, y: (Z - this.oz0) / TS }; }
 
   // ---------- graphics level ----------
+  // 0 Low, 1 Medium, 3 High, 4 Ultra. Auto moves between 0 and 3 by itself; level 2 is a step between Medium and High that only Auto uses.
   // The game watches its own speed and picks the best picture the computer can keep smooth. A player can also fix the level.
-  pref() { const v = localStorage.getItem('ava.gfx') || 'auto'; this.fixed = v !== 'auto'; return v === 'low' ? 0 : v === 'high' ? 3 : +(localStorage.getItem('ava.found') ?? (this.chip().own ? 1 : 2)); }
+  pref() { const v = localStorage.getItem('ava.gfx') || 'auto'; this.fixed = v !== 'auto'; return v in GFX ? GFX[v] : +(localStorage.getItem('ava.found') ?? (this.chip().own ? 1 : 2)); }
   // the graphics chip, and whether it is the small one built into the processor
   chip() { if (this.gpu) return this.gpu; const gl = this.E.R.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), s = String(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)), m = /ANGLE \([^,]*, (.*?)(?: \(0x| Direct3D|,|\)$)/.exec(s), name = (m ? m[1] : s).replace(/\((R|TM)\)/gi, '').replace(/[<>&]/g, '').trim(); return this.gpu = { name, own: /intel(?!.*\barc\b)|radeon(\s*\(tm\))?\s*(\d+m\s*)?graphics|vega \d+ |swiftshader|basic render|llvmpipe/i.test(s) }; }
-  report() { const c = this.chip(), n = Math.round(1000 / (this.ms || 16.7)); return `${n} pictures a second at detail ${this.q.lean ? 0 : this.q.level + 1} of 4, on ${c.name}.${c.own && n < 50 ? ' This is the small graphics chip in the processor. If the computer also has an NVIDIA or AMD card, open Windows Settings, System, Display, Graphics, choose your browser and pick High performance.' : ''}`; }
-  // Swap every foot soldier between the new and the old look, also in the middle of a battle.
-  async setMen(v) { localStorage.setItem('ava.men', v); await recruit(); if (armed('flamer')) enlist(); this.swapMen(); }
-  swapMen() { for (const k in KIND) { for (const s of ['p', 'e']) { this.pools.get(s + k)?.free(); this.pools.delete(s + k); } if (UNITS[k].side === this.g.fac.p) { forget('p:' + k); this.snap(k); } } for (const u of this.g.live) if (KIND[u.type] && u.v) Object.assign(u.v, { f: 0, from: 0, mix: 1, clip: '' }); }
+  report() { const c = this.chip(), n = Math.round(1000 / (this.ms || 16.7)); return `${n} pictures a second at detail ${this.q.lean ? 0 : this.q.level + 1} of 5, on ${c.name}.${c.own && n < 50 ? ' This is the small graphics chip in the processor. If the computer also has an NVIDIA or AMD card, open Windows Settings, System, Display, Graphics, choose your browser and pick High performance.' : ''}`; }
   setSway(v) { localStorage.setItem('ava.sway', v); this.apply(); }
   setGfx(v) { localStorage.setItem('ava.gfx', v); this.q.level = this.pref(); Object.assign(this.q, { cap: 0, lean: false, t: 0, n: 0, slow: 0, warm: 0 }); this.apply(); }
-  scale() { const d = Math.min(devicePixelRatio || 1, 2), w = this.W * this.H, lim = this.q.lean ? 0.5e6 : [0.75e6, 1.3e6, 2.2e6, 4.2e6][this.q.level]; return Math.min(d, Math.sqrt(lim / w)) * (this.q.level ? 1 : 0.95); }
-  apply() { useScans(this.q.level > 0 && !this.q.lean); setSway(sway() === 'on', this.q.level > 0 && !this.q.lean); const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072][q]; E.post.quality = [0, 1, 2, 2][q]; E.sky.lite = q < 2; { const n = this.q.lean ? 0 : q ? 4 : 2, t = E.post.rt; if (t.samples !== n) { t.dispose(); t.samples = n; } } E.flora.thick = [0.25, 0.5, 0.8, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
-  // High that stays under 20 pictures a second for a few seconds changes to Low. It does this once: a player who then picks High again keeps it.
-  ease(ms) { const q = this.q; if (q.level !== 3 || document.hidden || ms > 3000 || localStorage.getItem('ava.eased')) return; q.t += ms; q.n++; if (q.t < 1000) return; const a = q.t / q.n; q.t = q.n = 0; if ((q.warm = (q.warm || 0) + 1) < 4) return; // the first seconds are spent on setting up
-    if (a < 50) { q.slow = 0; return; } if (++q.slow < 3) return; localStorage.setItem('ava.eased', 1); this.setGfx('low'); this.eased?.(); }
+  scale() { const d = Math.min(devicePixelRatio || 1, 2), w = this.W * this.H, lim = this.q.lean ? 0.5e6 : [0.75e6, 1.3e6, 2.2e6, 4.2e6, 8.3e6][this.q.level]; return Math.min(this.q.level > 3 ? d * 1.4 : d, Math.sqrt(lim / w)) * (this.q.level ? 1 : 0.95); }
+  apply() { useScans(this.q.level > 0 && !this.q.lean); setSway(sway() === 'on', this.q.level > 0 && !this.q.lean); const E = this.E, q = this.q.level, s = E.sky.sun.shadow, z = [1024, 1536, 2048, 3072, 4096][q]; E.post.quality = [0, 1, 2, 2, 3][q]; E.flora.reach = q > 3 ? 60 : 34; E.sky.lite = q < 2; { const n = this.q.lean ? 0 : q ? 4 : 2, t = E.post.rt; if (t.samples !== n) { t.dispose(); t.samples = n; } } E.flora.thick = [0.25, 0.5, 0.8, 1, 1][q]; if (s.mapSize.x !== z) { s.mapSize.set(z, z); s.map?.dispose(); s.map = null; } E.ter.shade(q > 0); if (E.flora.grass) E.flora.grass.visible = q > 0; if (this.W) this.resize(this.W, this.H); }
+  // A level the player picked that stays under 20 pictures a second for a few seconds goes one step down. Each level does this once: a player who picks it again keeps it.
+  ease(ms) { const q = this.q, was = q.level, old = localStorage.getItem('ava.eased') || '', done = old === '1' ? '3' : old; if (!was || document.hidden || ms > 3000 || done.includes(was)) return; q.t += ms; q.n++; if (q.t < 1000) return; const a = q.t / q.n; q.t = q.n = 0; if ((q.warm = (q.warm || 0) + 1) < 4) return; // the first seconds are spent on setting up
+    if (a < 50) { q.slow = 0; return; } if (++q.slow < 3) return; const to = was > 3 ? 'high' : was > 1 ? 'medium' : 'low'; localStorage.setItem('ava.eased', done + was); this.setGfx(to); this.eased?.({ 1: 'Medium', 3: 'High', 4: 'Ultra' }[was], to[0].toUpperCase() + to.slice(1)); }
   // It aims for about 50 pictures a second or more, because a slow picture also makes the mouse feel heavy. What it finds is kept for the next battle.
   govern(ms) { const q = this.q; if (this.fixed) return this.ease(ms); if (document.hidden || ms > 3000) return; q.t += ms; q.n++; if (q.t < 1000) return; const a = q.t / q.n; q.t = q.n = 0; if (!q.warm) { q.warm = 1; return; } // the first second is spent on setting up
-    const to = (l, lean) => { q.level = l; q.lean = lean; q.slow = q.good = 0; localStorage.setItem('ava.found', l); this.apply(); if (lean && look() === 'new' && !localStorage.getItem('ava.men')) { localStorage.setItem('ava.slow', 1); this.swapMen(); } }; // still slow on the lightest picture: back to the old soldiers
+    const to = (l, lean) => { q.level = l; q.lean = lean; q.slow = q.good = 0; localStorage.setItem('ava.found', l); this.apply(); };
     if (a > 21) { q.good = 0; if (q.lean || (++q.slow < 2 && a < 33)) return; q.cap = (q.cap || 0) + 1; if (q.level > 0) to(Math.max(0, q.level - (a > 50 ? 2 : 1)), false); else to(0, true); }
     else { q.slow = 0; if (a < 17.5 && (q.level < 3 || q.lean) && (q.cap || 0) < 2) { if (++q.good >= 8) q.lean ? to(0, false) : to(q.level + 1, false); } else q.good = 0; } }
 
   // ---------- one picture ----------
   draw(dt, ui) { const { E, g } = this, now = performance.now(); if (this.last) { const ms = now - this.last; if (ms < 1000) this.ms = lerp(this.ms || ms, ms, 0.04); this.govern(ms); } this.last = now; this.time += dt; if (!this.applied) { this.applied = 1; this.apply(); } this.aim(dt || 0.016);
-    const F = this.film && this.focus, near = this.sd < 38, X = F ? F.x : this.X(this.cam.x), Z = F ? F.z : this.Z(this.cam.y); const [bx, bz] = F ? [0, 1] : this.across(0, 1); this.view = { X, Z, bx, bz, r: this.sd * 1.35 + 14 }; for (const o of [this.ring, this.wide, this.bolt, this.blob, this.pole]) o.count = 0; for (const p of this.pools.values()) p.begin();
+    const F = this.film && this.focus, near = this.sd < (this.q.level > 3 ? 70 : 38), X = F ? F.x : this.X(this.cam.x), Z = F ? F.z : this.Z(this.cam.y); const [bx, bz] = F ? [0, 1] : this.across(0, 1); this.view = { X, Z, bx, bz, r: this.sd * 1.35 + 14 }; for (const o of [this.ring, this.wide, this.bolt, this.blob, this.pole]) o.count = 0; for (const p of this.pools.values()) p.begin();
     this.fogA = (this.fogA || 0) + dt; if (this.fogA > 0.05) { this.fogStep(this.fogA); this.fogA = 0; }
     this.grow(); this.nodes(dt); for (const e of g.live) { if (e.gone) continue; if (e.cls === 'bldg') this.house(e, dt); else this.unit(e, dt); } this.wrecks(dt); this.events(dt); this.flying(dt); this.gates(dt); this.buried(dt); this.rings(); this.ghostly();
-    let load = 0; for (const p of this.pools.values()) load += p.weight(); this.crowd = load > (this.crowd ? 1.1e6 : 1.4e6); for (const p of this.pools.values()) p.end(this.crowd || !this.q.level ? 2 : near ? 0 : 1); // a great battle uses plainer copies
+    let load = 0; for (const p of this.pools.values()) load += p.weight(); this.crowd = load > (this.crowd ? 1.1e6 : 1.4e6) * (this.q.level > 3 ? 2.5 : 1); for (const p of this.pools.values()) p.end(this.crowd || !this.q.level ? 2 : near ? 0 : 1); // a great battle uses plainer copies
     for (const o of [this.ring, this.wide, this.bolt, this.blob, this.pole]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; }
-    const { flora, world, fx, sky, ter, cam } = E, w = this.m.wind[0]; for (const [e, h] of this.homes.entries()) this.homeCheck(h, dt); flora.show(this.film ? 'all' : `${Math.round(X / 3)},${Math.round(Z / 3)},${Math.round(this.sd / 3)},${Math.round((this.sr || 0) * 20)}`, (x, z) => this.film || this.shown(x, z, 20)); flora.view = cam.matrixWorldInverse; flora.near({ x: X + bx * this.sd * 0.12, z: Z + bz * this.sd * 0.12, dx: 0, dz: 0 }, cam.position.y); if (flora.grass) { flora.grass.visible = this.q.level > 0 && this.sd < 46; flora.sow(X, Z, 700); } flora.update(dt, this.time, w, fx); world.focus(X + bx * 10, Z + bz * 10, -bx, -bz); world.update(Math.min(dt, 0.04), [], { rubble: () => g.hooks.sound?.('impact'), gate: () => false, glass() {} }); fx.update(dt, cam);
+    const { flora, world, fx, sky, ter, cam } = E, w = this.m.wind[0]; for (const [e, h] of this.homes.entries()) this.homeCheck(h, dt); flora.show(this.film ? 'all' : `${Math.round(X / 3)},${Math.round(Z / 3)},${Math.round(this.sd / 3)},${Math.round((this.sr || 0) * 20)}`, (x, z) => this.film || this.shown(x, z, 20)); flora.view = cam.matrixWorldInverse; flora.near({ x: X + bx * this.sd * 0.12, z: Z + bz * this.sd * 0.12, dx: 0, dz: 0 }, cam.position.y); if (flora.grass) { flora.grass.visible = this.q.level > 0 && this.sd < (this.q.level > 3 ? 72 : 46); flora.sow(X, Z, 700); } flora.update(dt, this.time, w, fx); world.focus(X + bx * 10, Z + bz * 10, -bx, -bz); world.update(Math.min(dt, 0.04), [], { rubble: () => g.hooks.sound?.('impact'), gate: () => false, glass() {} }); fx.update(dt, cam);
     sky.follow(X - bx * this.sd * 0.1, this.sy, Math.min(100, this.sd * 1.12), this.time, Z - bz * this.sd * 0.1, Math.abs(bx)); sky.dome.position.copy(cam.position); E.water.u.uT.value = this.time; E.weather.update(this.time, P.set(X, this.sy + 8, Z).clone(), w); ter.flush();
     this.mirrored(cam); E.post.mixM.uniforms.uTm.value = this.time; { const a = E.post.aoM.uniforms; a.uRe.value = clamp(this.sd * 0.05, 1.5, 3.4); a.uFar.value = clamp(this.sd / 45, 1, 2); }
     const sm = E.R.shadowMap; this.odd = !this.odd; sm.autoUpdate = this.q.level > 0 || !!window.AVASHOT; if (!sm.autoUpdate && this.odd) sm.needsUpdate = true; // on the lightest level the shadows are redrawn every second picture
     E.R.info.reset(); E.post.render(E.scene, cam, fx, sky.dir, 1); this.overlay(dt, ui); }
   // the river mirrors the banks, only while some of it is on screen and only on the better graphics levels
-  mirrored(cam) { const E = this.E, w = E.water, R = this.M.river, k = E.post.quality > 1 && R && R.path.some((p, i) => i % 2 === 0 && this.shown(this.X(R.vert ? p : i), this.Z(R.vert ? i : p), 6)); w.u.uRk.value = k ? 1 : 0; if (!k || (this.mirrorN = (this.mirrorN || 0) + 1) % 2 === 0 && w.rf) return; const f = E.flora, hide = [E.sky.dome, f.grass, f.blades.mesh, f.pebbles.mesh, E.weather.mesh, this.ring, this.wide]; if (this.sd > 50) for (const p of this.pools.values()) if (isMan(p.model.key)) hide.push(...p.meshes); w.mirror(E.R, E.scene, cam, Math.max(2, E.post.w >> 1), Math.max(2, E.post.h >> 1), hide); }
+  mirrored(cam) { const E = this.E, w = E.water, R = this.M.river, k = E.post.quality > 1 && R && R.path.some((p, i) => i % 2 === 0 && this.shown(this.X(R.vert ? p : i), this.Z(R.vert ? i : p), 6)); w.u.uRk.value = k ? 1 : 0; if (!k || (this.mirrorN = (this.mirrorN || 0) + 1) % 2 === 0 && w.rf && this.q.level < 4) return; const f = E.flora, hide = [E.sky.dome, f.grass, f.blades.mesh, f.pebbles.mesh, E.weather.mesh, this.ring, this.wide]; if (this.sd > 50) for (const p of this.pools.values()) if (isMan(p.model.key)) hide.push(...p.meshes); w.mirror(E.R, E.scene, cam, Math.max(2, E.post.w >> (this.q.level > 3 ? 0 : 1)), Math.max(2, E.post.h >> (this.q.level > 3 ? 0 : 1)), hide); }
   pool(k, side) { const id = side + k; let p = this.pools.get(id); if (!p) this.pools.set(id, p = new Pool(this.E.scene, model(k, side))); return p; }
   // when the lab finishes an upgrade, every creature it changes is rebuilt, one pose per picture, and then swapped in
   grow() { const g = this.g; if (!this.job) { for (const u of g.live) { if (u.cls !== 'unit' || u.dead || u.gone || !u.v) continue; const v = variant(u.type, g.tech[u.side]), p = this.pools.get(u.side + u.type); if (p && (p.model.v || '') !== v && v) { this.job = { id: u.side + u.type, it: remodel(u.type, u.side, v) }; break; } } if (!this.job) return; }
