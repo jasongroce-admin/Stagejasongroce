@@ -25,6 +25,10 @@ button.main { background:#8a3418; border-color:#c45a32; font-weight:700; }
 #toast { position:absolute; left:50%; top:18%; transform:translateX(-50%); background:var(--plate); padding:8px 14px; min-height:1.2em; }
 #hint { position:absolute; left:12px; bottom:10px; color:var(--dim); font-size:13px; }
 #bombsight, #replayBar { position:absolute; left:50%; bottom:48px; transform:translateX(-50%); background:var(--plate); padding:10px 14px; pointer-events:auto; text-align:center; }
+#reticle { position:absolute; left:50%; top:50%; width:84px; height:84px; margin:-42px 0 0 -42px; border:2px solid #f3ecd2cc; border-radius:50%; box-shadow:0 0 0 1px #0008; pointer-events:none; }
+#reticle::before, #reticle::after { content:""; position:absolute; background:#f3ecd2cc; }
+#reticle::before { left:50%; top:-10px; width:2px; height:104px; margin-left:-1px; }
+#reticle::after { top:50%; left:-10px; height:2px; width:104px; margin-top:-1px; }
 #load { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); background:var(--plate); padding:12px 16px; }
 body[data-s="play"] #title, body[data-s="play"] #load { display:none; }
 body.replay #view { filter: saturate(1.05); }

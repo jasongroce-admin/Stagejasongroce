@@ -1,6 +1,6 @@
-// Large valley heightfield with Megascans splat layers, river, roads, craters and scorch.
+// Large valley heightfield with Megascans splat layers, river, roads, fields, craters and scorch.
 import * as THREE from 'three';
-import { MAP, clamp, mix } from './core.js';
+import { MAP, TOWNS, ROADS, clamp, mix } from './core.js';
 
 const hash = (x, z) => {
   const n = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
@@ -17,24 +17,41 @@ const fbm = (x, z) => {
   return a;
 };
 
+function distSeg(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  const l2 = dx * dx + dz * dz || 1;
+  const t = clamp(((px - ax) * dx + (pz - az) * dz) / l2, 0, 1);
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
+}
+
 export class Terrain {
   constructor() {
     this.craters = [];
     this.scorch = [];
     this.group = new THREE.Group();
   }
+  roadDist(x, z) {
+    let d = 1e9;
+    for (const r of ROADS) d = Math.min(d, distSeg(x, z, r[0], r[1], r[2], r[3]));
+    return d;
+  }
   height(x, z) {
-    const nx = x / 420, nz = z / 420;
-    let h = fbm(nx, nz) * 86 + fbm(nx * 2.4, nz * 2.4) * 22;
+    const nx = x / 520, nz = z / 520;
+    let h = fbm(nx, nz) * 146 + fbm(nx * 2.3, nz * 2.3) * 36;
     const ridge = Math.abs(x) / MAP.half;
-    h += ridge * ridge * 70;
-    const river = Math.exp(-(x * x) / (95 * 95));
-    h = mix(h, -7.5, river * 0.92);
-    const valley = Math.exp(-(x * x) / (520 * 520));
-    h = mix(h, h * 0.35 + 6, valley * 0.55);
-    // flatten the target basin
-    const basin = Math.exp(-(x * x + (z + 80) * (z + 80)) / (780 * 780));
-    h = mix(h, 8 + fbm(nx * 3, nz * 3) * 3, basin * 0.72);
+    h += ridge * ridge * 90;
+    const river = Math.exp(-(x * x) / (110 * 110));
+    h = mix(h, -8.2, river * 0.94);
+    const valley = Math.exp(-(x * x) / (860 * 860));
+    h = mix(h, h * 0.32 + 7, valley * 0.5);
+    h += fbm(nx * 7.0, nz * 7.0) * 5.5;
+    const rd = this.roadDist(x, z);
+    if (rd < 18) h = mix(h, h * 0.15 + 8.5, (1 - rd / 18) * 0.65);
+    for (const town of TOWNS) {
+      const d = Math.hypot(x - town.x, z - town.z);
+      const pad = 1 - Math.min(1, d / (town.r + 90));
+      if (pad > 0) h = mix(h, 9.2 + fbm(town.x * 0.01, town.z * 0.01) * 1.2, pad * pad);
+    }
     for (const c of this.craters) {
       const d = Math.hypot(x - c.x, z - c.z);
       if (d < c.r) {
@@ -46,8 +63,7 @@ export class Terrain {
   }
   normal(x, z, e = 4) {
     const hL = this.height(x - e, z), hR = this.height(x + e, z), hD = this.height(x, z - e), hU = this.height(x, z + e);
-    const n = new THREE.Vector3(hL - hR, 2 * e, hD - hU).normalize();
-    return n;
+    return new THREE.Vector3(hL - hR, 2 * e, hD - hU).normalize();
   }
   grid(n) {
     const h = new Float32Array(n * n), half = MAP.half;
@@ -102,36 +118,61 @@ export class Terrain {
     for (let i = 0; i < pos.count; i++) pos.setY(i, this.height(pos.getX(i), pos.getZ(i)));
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.02 });
-    const alb = this.alb, nrm = this.nrm;
+    const alb = this.alb;
     mat.onBeforeCompile = (s) => {
       s.uniforms.tGrass = { value: alb.grass };
       s.uniforms.tMud = { value: alb.mud };
       s.uniforms.tRubble = { value: alb.rubble };
       s.uniforms.tBurnt = { value: alb.burnt };
       s.uniforms.tRock = { value: alb.rock };
-      s.uniforms.nGrass = { value: nrm.grass };
-      s.uniforms.nRock = { value: nrm.rock };
       s.uniforms.uCraters = { value: this.craterUniform() };
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform sampler2D tGrass,tMud,tRubble,tBurnt,tRock,nGrass,nRock;
+          uniform sampler2D tGrass,tMud,tRubble,tBurnt,tRock;
           uniform vec4 uCraters[12];
-          varying vec3 vW;`)
+          varying vec3 vW;
+          varying vec3 vWN;
+          float roadMask(vec2 p, vec2 a, vec2 b) {
+            vec2 d = b - a; float l2 = max(dot(d,d), 1.0);
+            float t = clamp(dot(p-a, d) / l2, 0.0, 1.0);
+            float dist = length(p - (a + d * t));
+            return 1.0 - smoothstep(4.5, 9.0, dist);
+          }`)
         .replace('#include <map_fragment>', `
-          vec2 uv = vW.xz * 0.045;
-          float slope = 1.0 - clamp(vNormal.y, 0.0, 1.0);
-          float river = exp(-(vW.x*vW.x)/(110.0*110.0));
-          float road = exp(-pow(abs(vW.x-38.0)/9.0, 2.0)) * step(abs(vW.z), 1600.0);
-          float yard = exp(-(pow(vW.x-180.0,2.0)+pow(vW.z+40.0,2.0))/ (220.0*220.0));
-          vec3 g = texture2D(tGrass, uv).rgb;
-          vec3 m = texture2D(tMud, uv*1.3).rgb;
-          vec3 r = texture2D(tRubble, uv*1.1).rgb;
+          vec2 uv = vW.xz * 0.055;
+          float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
+          float river = exp(-(vW.x*vW.x)/(120.0*120.0));
+          float road = roadMask(vW.xz, vec2(-180.0,420.0), vec2(1680.0,-260.0));
+          road = max(road, roadMask(vW.xz, vec2(-180.0,420.0), vec2(260.0,-1880.0)));
+          road = max(road, roadMask(vW.xz, vec2(-180.0,420.0), vec2(-1760.0,980.0)));
+          road = max(road, roadMask(vW.xz, vec2(-180.0,420.0), vec2(420.0,1760.0)));
+          road = max(road, roadMask(vW.xz, vec2(1680.0,-260.0), vec2(260.0,-1880.0)));
+          road = max(road, roadMask(vW.xz, vec2(260.0,-1880.0), vec2(420.0,1760.0)));
+          vec2 cell = floor(vW.xz / 92.0);
+          float id = fract(sin(dot(cell, vec2(12.9898,78.233))) * 43758.5453);
+          float field = step(0.28, id) * (1.0 - river) * (1.0 - road);
+          float rows = 0.5 + 0.5 * sin((id > 0.6 ? vW.x : vW.z) * 0.22);
+          vec3 g = texture2D(tGrass, uv).rgb * 0.62 + texture2D(tGrass, uv * 0.31).rgb * 0.38;
+          vec3 m = texture2D(tMud, uv * 1.15).rgb;
+          vec3 r = texture2D(tRubble, uv * 1.05).rgb;
           vec3 b = texture2D(tBurnt, uv).rgb;
-          vec3 k = texture2D(tRock, vec2(vW.x, vW.y)*0.035 + vW.zy*0.02).rgb;
+          vec3 k = texture2D(tRock, vW.xz * 0.04).rgb;
+          vec3 cropA = g * vec3(0.78, 0.86, 0.42);
+          vec3 cropB = mix(m, vec3(0.55, 0.46, 0.22), 0.45);
+          vec3 cropC = g * vec3(0.62, 0.74, 0.38) + vec3(0.05, 0.04, 0.01);
+          vec3 crop = id < 0.5 ? cropA : id < 0.75 ? cropB : cropC;
+          crop *= 0.88 + 0.12 * rows;
           vec3 col = g;
-          col = mix(col, m, clamp(river*0.85 + road*0.7, 0.0, 1.0));
-          col = mix(col, r, yard*0.8);
-          col = mix(col, k, smoothstep(0.18, 0.48, slope));
+          col = mix(col, crop, field * 0.72);
+          float town = 1.0 - smoothstep(180.0, 340.0, distance(vW.xz, vec2(-180.0, 420.0)));
+          town = max(town, 1.0 - smoothstep(150.0, 280.0, distance(vW.xz, vec2(1680.0, -260.0))));
+          town = max(town, 1.0 - smoothstep(140.0, 260.0, distance(vW.xz, vec2(260.0, -1880.0))));
+          town = max(town, 1.0 - smoothstep(110.0, 210.0, distance(vW.xz, vec2(-1760.0, 980.0))));
+          town = max(town, 1.0 - smoothstep(100.0, 200.0, distance(vW.xz, vec2(420.0, 1760.0))));
+          col = mix(col, m * 0.72 + g * 0.28, town * 0.62);
+          col = mix(col, m * 0.55, clamp(river * 0.88 + road * 0.92, 0.0, 1.0));
+          col = mix(col, r * 0.45 + m * 0.25, road * 0.55);
+          col = mix(col, k, smoothstep(0.22, 0.55, slope));
           float sc = 0.0;
           for (int i=0;i<12;i++) {
             float d = distance(vW.xz, uCraters[i].xy);
@@ -141,11 +182,11 @@ export class Terrain {
           diffuseColor.rgb *= col;
         `);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vW;\nvarying vec3 vWN;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvW = (modelMatrix * vec4(transformed,1.0)).xyz;\nvWN = normalize(mat3(modelMatrix) * normal);');
       this.shader = s;
     };
-    mat.customProgramCacheKey = () => 'ot-terrain';
+    mat.customProgramCacheKey = () => 'ot-terrain-v2';
     const mesh = this.mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     mesh.castShadow = false;
@@ -169,11 +210,11 @@ export class Terrain {
     }
   }
   buildWater() {
-    const g = new THREE.PlaneGeometry(MAP.size, 220, 1, 1);
+    const g = new THREE.PlaneGeometry(260, MAP.size, 1, 1);
     g.rotateX(-Math.PI / 2);
     const m = new THREE.MeshStandardMaterial({ color: 0x2a4a58, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.86 });
     const w = new THREE.Mesh(g, m);
-    w.position.y = -6.2;
+    w.position.y = -6.4;
     w.receiveShadow = true;
     this.group.add(w);
     this.water = w;

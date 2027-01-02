@@ -13,14 +13,33 @@ export function rng(seed) {
 }
 
 export const QUALITY = {
-  // collapse is the debris thrown by one building. chunks are the pre-fractured pieces that switch in on a hard hit.
-  light:    { name: 'Light',    dpr: 1,    shadows: 0, shadowSize: 1024, particles: 420,  debris: 900,   chunks: 36,  collapse: 280,  bloom: 0, dof: 0, smoke: 18, terrain: 129, haze: 0.00018 },
-  balanced: { name: 'Balanced', dpr: 1.15, shadows: 1, shadowSize: 1536, particles: 900,  debris: 2200,  chunks: 90,  collapse: 700,  bloom: 1, dof: 0, smoke: 36, terrain: 193, haze: 0.00014 },
-  high:     { name: 'High',     dpr: 1.25, shadows: 1, shadowSize: 2048, particles: 1600, debris: 4200,  chunks: 180, collapse: 1400, bloom: 1, dof: 1, smoke: 56, terrain: 257, haze: 0.00011 },
-  ultra:    { name: 'Ultra',    dpr: 1.25, shadows: 1, shadowSize: 4096, particles: 2800, debris: 9000,  chunks: 360, collapse: 2800, bloom: 1, dof: 1, smoke: 96, terrain: 321, haze: 0.00009 },
+  // buildings is the town budget. collapse is debris from one house; large sites throw more, up to the debris cap.
+  light:    { name: 'Light',    dpr: 1,    shadows: 0, shadowSize: 1024, particles: 420,  debris: 1200,  chunks: 16, collapse: 160,  buildings: 900,  trees: 240, bloom: 0, dof: 0, smoke: 18, terrain: 129, haze: 0.00012 },
+  balanced: { name: 'Balanced', dpr: 1.1,  shadows: 1, shadowSize: 1536, particles: 900,  debris: 2800,  chunks: 28, collapse: 360,  buildings: 1800, trees: 520, bloom: 1, dof: 0, smoke: 36, terrain: 193, haze: 0.00009 },
+  high:     { name: 'High',     dpr: 1.2,  shadows: 1, shadowSize: 2048, particles: 1600, debris: 5200,  chunks: 40, collapse: 700,  buildings: 2600, trees: 800, bloom: 1, dof: 1, smoke: 56, terrain: 225, haze: 0.00007 },
+  ultra:    { name: 'Ultra',    dpr: 1.25, shadows: 1, shadowSize: 4096, particles: 2800, debris: 10000, chunks: 56, collapse: 1200, buildings: 3600, trees: 1200, bloom: 1, dof: 1, smoke: 96, terrain: 257, haze: 0.000055 },
 };
 
-export const MAP = { size: 4200, half: 2100 };
+export const MAP = { size: 9600, half: 4800 };
+
+// Town pads. Terrain flattens these, and the street grids are laid out from the same centres.
+export const TOWNS = [
+  { id: 'harwick', name: 'Harwick', x: -180, z: 420, r: 340, kind: 'town' },
+  { id: 'redmill', name: 'Redmill', x: 1680, z: -260, r: 280, kind: 'industry' },
+  { id: 'station', name: 'Low Station', x: 260, z: -1880, r: 260, kind: 'rail' },
+  { id: 'chapel', name: 'Chapel End', x: -1760, z: 980, r: 210, kind: 'village' },
+  { id: 'ford', name: 'Fordham', x: 420, z: 1760, r: 200, kind: 'village' },
+];
+
+// Roads drawn on the terrain and flattened a little under the heightfield.
+export const ROADS = [
+  [-180, 420, 1680, -260],
+  [-180, 420, 260, -1880],
+  [-180, 420, -1760, 980],
+  [-180, 420, 420, 1760],
+  [1680, -260, 260, -1880],
+  [260, -1880, 420, 1760],
+];
 
 export const CRAFT = {
   stuka: {

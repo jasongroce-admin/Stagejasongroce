@@ -1,5 +1,24 @@
 # Graphics log
 
+## 2027-01-02: town pass
+
+The valley is 9.6 km across. Harwick, Redmill, Low Station, Chapel End, and Fordham are street grids of procedural houses, shops, churches, factories, warehouses, a rail yard, water towers, a bridge, trees, fences, and parked cars. Terrain splats Megascans grass, mud, rubble, burnt ground, and rock, with roads, crop fields, a river, and town pads.
+
+Intact buildings are one instanced mesh per style. Far houses swap to a cheaper silhouette. A hit fractures a building into chunks, then a collapse throws rubble that stays, with fire and a smoke column.
+
+Bombardier mode holds heading, altitude, and speed. The target screen looks down, follows the bombs, then a skippable film shows the hit and returns the previous camera.
+
+Placed counts and wall-clock frame times, Chrome on SwiftShader. No RTX 5070 was available, so these are not 5070 frame times. Ultra is the 5070 tier.
+
+| Tier | Buildings | Trees | Cars | View | Idle frame | After a town blast |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| Light | 1101 | 312 | 90 | 1280×720 | 794 ms | 833 ms |
+| Balanced | 2197 | 664 | 87 | 1280×720 | 3055 ms | 2819 ms |
+| High | 3249 | 1008 | 93 | 1600×900 | 4325 ms | 4019 ms |
+| Ultra | 4470 | 1488 | 87 | 1920×1080 | 5814 ms | 5525 ms |
+
+A Balanced drop on Harwick collapsed a block of houses and filled the 2800 debris slots.
+
 ## 2027-01-02: first Over Target prototype
 
 - Terrain splats five Megascans layers: grass, mud, rubble, burnt ground and rock. Craters darken the ground with the burnt scan.

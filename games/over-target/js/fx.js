@@ -70,7 +70,7 @@ export class FX {
       this.add({ k: 1, x, y, z, vx: Math.cos(a) * Math.cos(e) * s * 0.7, vy: Math.sin(e) * s * 0.8 + 4, vz: Math.sin(a) * Math.cos(e) * s * 0.7, life: 0.45 + R() * 0.4, s0: s * 0.35, s1: s * 0.9, c: [1, 0.5, 0.1], a: 1, drag: 1.6 });
     }
     for (let i = 0; i < n * 0.7; i++) {
-      this.add({ k: 0, x: x + (R() - 0.5) * s, y: y + R() * s * 0.4, z: z + (R() - 0.5) * s, vx: (R() - 0.5) * s * 0.4, vy: 3 + R() * 6, vz: (R() - 0.5) * s * 0.4, life: 2.2 + R() * 1.8, s0: s * 0.4, s1: s * 1.6, c: [0.18, 0.16, 0.14], a: 0.7, drag: 0.5 });
+      this.add({ k: 0, x: x + (R() - 0.5) * s, y: y + R() * s * 0.4, z: z + (R() - 0.5) * s, vx: (R() - 0.5) * s * 0.4, vy: 3 + R() * 6, vz: (R() - 0.5) * s * 0.4, life: 2.2 + R() * 1.8, s0: s * 0.28, s1: s * 0.9, c: [0.18, 0.16, 0.14], a: 0.55, drag: 0.5 });
     }
     for (let i = 0; i < 16; i++) {
       const a = R() * 6.28;
@@ -93,13 +93,17 @@ export class FX {
     for (let i = 0; i < 5; i++) this.add({ k: 0, x, y, z, vx: (R() - 0.5) * 4, vy: 1, vz: (R() - 0.5) * 4, life: 1.4, s0: 1.2, s1: 3.4, c: [0.12, 0.11, 0.1], a: 0.65, drag: 0.8 });
     this.light(x, y, z, 6, 0.18);
   }
+  fire(x, y, z, s = 2) {
+    this.add({ k: 1, x, y, z, vx: (R() - 0.5) * 0.6, vy: 1.6 + R() * 1.4, vz: (R() - 0.5) * 0.6, life: 0.45 + R() * 0.35, s0: s * 0.7, s1: s * 1.5, c: [1, 0.45, 0.1], a: 1, drag: 0.6 });
+    if (R() < 0.45) this.add({ k: 0, x, y: y + 1.2, z, vx: (R() - 0.5), vy: 2.2, vz: (R() - 0.5), life: 1.6, s0: s, s1: s * 2.4, c: [0.12, 0.11, 0.1], a: 0.5, drag: 0.4 });
+  }
   dust(x, y, z, s = 2) {
     this.add({ k: 0, x, y, z, vx: (R() - 0.5) * 2, vy: 1.4, vz: (R() - 0.5) * 2, life: 1.1, s0: s, s1: s * 2.2, c: [0.4, 0.34, 0.26], a: 0.5, drag: 1.1 });
   }
   dustBurst(x, y, z, s, n) {
     for (let i = 0; i < n; i++) {
       const a = R() * 6.28, r = R() * s;
-      this.add({ k: 0, x: x + Math.cos(a) * r, y: y + R() * 2, z: z + Math.sin(a) * r, vx: Math.cos(a) * (2 + R() * 6), vy: 1.5 + R() * 4, vz: Math.sin(a) * (2 + R() * 6), life: 2.4 + R() * 2.2, s0: s * 0.25, s1: s * (0.8 + R()), c: [0.46, 0.38, 0.28], a: 0.62, drag: 0.7 });
+      this.add({ k: 0, x: x + Math.cos(a) * r, y: y + R() * 2, z: z + Math.sin(a) * r, vx: Math.cos(a) * (2 + R() * 6), vy: 1.5 + R() * 4, vz: Math.sin(a) * (2 + R() * 6), life: 2.4 + R() * 2.2, s0: s * 0.16, s1: s * (0.4 + R() * 0.25), c: [0.46, 0.38, 0.28], a: 0.48, drag: 0.7 });
     }
   }
   update(dt, wind) {
