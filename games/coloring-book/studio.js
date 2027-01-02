@@ -394,19 +394,37 @@ function setupStudio() {
  tint.oninput=opacity.oninput=updateTint;
  outline.addEventListener('change',updateTint);
  viewport.addEventListener('scroll',drawCallouts,{passive:true});
- let drag=null;
+ let drag=null,spaceHeld=false;
+ const stopDrag=()=>{drag=null;viewport.classList.remove('is-panning')};
+ const releaseSpace=()=>{spaceHeld=false;viewport.classList.remove('space-pan')};
+ document.addEventListener('keydown',e=>{
+  if($('studio').hidden||e.code!=='Space'||e.repeat||e.target.matches?.('input,select,textarea,button,[contenteditable=true]'))return;
+  if(e.target.closest?.('.region'))return;
+  spaceHeld=true;viewport.classList.add('space-pan');e.preventDefault();
+ });
+ document.addEventListener('keyup',e=>{if(e.code==='Space')releaseSpace()});
+ window.addEventListener('blur',()=>{stopDrag();releaseSpace()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){stopDrag();releaseSpace()}});
  viewport.addEventListener('pointerdown',event=>{
-  if(event.pointerType==='touch'||event.button!==0||zoom===1)return;
-  drag={x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop,id:event.pointerId};
+  if(event.pointerType==='touch'||(![0,1].includes(event.button))||zoom===1)return;
+  if(drag&&drag.id!==event.pointerId)stopDrag();
+  const immediate=spaceHeld||event.button===1;
+  drag={x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop,id:event.pointerId,moved:immediate,button:event.button};
+  const capture=immediate?viewport:event.target;
+  try{capture.setPointerCapture(event.pointerId)}catch{}
+  if(immediate){event.preventDefault();viewport.classList.add('is-panning');suppressTapUntil=Date.now()+350}
  });
  viewport.addEventListener('pointermove',event=>{
-  if(!drag||!event.buttons)return;
+  if(!drag||drag.id!==event.pointerId||!event.buttons)return;
   const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
-  if(Math.hypot(dx,dy)<6)return;
-  viewport.setPointerCapture(drag.id);
-  viewport.scrollLeft=drag.left-dx;
-  viewport.scrollTop=drag.top-dy;
-  suppressTapUntil=Date.now()+250;
+  if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+  if(!drag.moved){drag.moved=true;try{viewport.setPointerCapture(drag.id)}catch{}viewport.classList.add('is-panning')}
+  event.preventDefault();
+  viewport.scrollLeft=drag.left-dx;viewport.scrollTop=drag.top-dy;suppressTapUntil=Date.now()+350;
  });
- for(const event of ['pointerup','pointercancel','lostpointercapture'])viewport.addEventListener(event,()=>{drag=null});
+ viewport.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId){if(drag.moved)suppressTapUntil=Date.now()+350;stopDrag()}});
+ viewport.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId){suppressTapUntil=Date.now()+350;stopDrag()}});
+ viewport.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId&&e.target===viewport)stopDrag()});
+ viewport.addEventListener('wheel',e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY*.003),e.clientX,e.clientY)},{passive:false});
+ viewport.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault()});
 }

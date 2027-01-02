@@ -430,5 +430,5 @@ function setupPremiumCore(){
 
 window.ColoringImport?.install({pages,openPage,gallery});
 setupStudio();setupPremiumCore();window.ColoringPremium?.setup();
-window.ColoringPremiumStorage?.init({getPages:()=>pages,shellFiles:['style.css?v=20270101-premium2','studio.js?v=20270101-premium2','app.js?v=20270101-premium2','premium-finish.js?v=1','premium-finish.css?v=1','photo-import.js?v=2','photo-import.css?v=1','premium-storage.js?v=2','premium-storage.css?v=1'],versionMarker:'20270101-premium2',mount:document.querySelector('.contents-actions'),onRestore:()=>location.reload()});
+window.ColoringPremiumStorage?.init({getPages:()=>pages,shellFiles:['style.css?v=20270101-immersive1','studio.js?v=20270101-immersive1','app.js?v=20270101-immersive1','premium-finish.js?v=1','premium-finish.css?v=1','photo-import.js?v=2','photo-import.css?v=1','premium-storage.js?v=2','premium-storage.css?v=1'],versionMarker:'20270101-immersive1',mount:document.querySelector('.contents-actions'),onRestore:()=>location.reload()});
 window.coloringReady=true;
