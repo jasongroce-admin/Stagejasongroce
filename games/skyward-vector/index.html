@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Skyward Vector | Jason Groce</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=3d1">
-<link rel="stylesheet" href="./style.css?v=1">
+<link rel="stylesheet" href="./style.css?v=flight1">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -22,9 +22,9 @@
 <div id="touch" hidden>
   <div id="stick"><i></i></div>
   <button id="tFire" type="button">Fire</button><button id="tBomb" type="button">Bomb</button>
-  <button id="tFast" type="button" aria-label="Faster">Fast</button><button id="tSlow" type="button" aria-label="Slower">Slow</button>
+  <button id="tFast" type="button" aria-label="Hold to boost">Boost</button><button id="tSlow" type="button" aria-label="Toggle precision flight" aria-pressed="false">Precision</button>
 </div>
-<div id="corner" hidden><button id="bView" type="button" title="Change view (V)">View</button><button id="bPause" type="button" title="Pause (P)">Pause</button></div>
+<div id="corner" hidden><div class="flight-tools"><button id="bPrecision" type="button" title="Toggle precision flight (C)" aria-pressed="false">Precision <kbd>C</kbd></button><button id="bView" type="button" title="Change camera (V)">Camera <kbd>V</kbd></button><button id="bPause" type="button" title="Pause (P)">Pause <kbd>P</kbd></button></div><span id="flightMode" role="status" aria-live="polite">CRUISE FLIGHT</span></div>
 <main id="menu">
   <section id="title" class="sheet">
     <a class="home" href="/">Jason Groce</a>
@@ -37,8 +37,8 @@
     <p id="best"></p>
   </section>
   <section id="how" class="sheet" hidden><h2>How to fly</h2>
-    <dl class="keys"><dt>Steer and aim</dt><dd>Mouse, or WASD and arrows</dd><dt>Guns, for aircraft</dt><dd>Left click, or Space</dd><dt>Bombs, for the ground</dt><dd>Right click, or X</dd><dt>Faster, slower</dt><dd>Shift, C, or the mouse wheel</dd><dt>Roll, shrugs off shots</dt><dd>Q and E</dd><dt>Change view</dt><dd>V</dd><dt>Pause</dt><dd>P or Esc</dd></dl>
-    <p>On a phone, steer with your left thumb. The guns fire by themselves when something is in your sights, so your right thumb is free for bombs. A game controller works too.</p>
+    <dl class="keys"><dt>Steer and aim</dt><dd>Mouse, or WASD and arrows</dd><dt>Guns, for aircraft</dt><dd>Left click, or Space</dd><dt>Bombs, for the ground</dt><dd>Right click, or X</dd><dt>Boost</dt><dd>Hold Shift; on a phone hold Boost</dd><dt>Precision flight</dt><dd>Tap C or Precision to toggle steadier, slower flight. Hold Shift to temporarily boost.</dd><dt>Adjust cruise</dt><dd>Mouse wheel up/down</dd><dt>Roll, shrugs off shots</dt><dd>Q and E</dd><dt>Change view</dt><dd>V</dd><dt>Pause</dt><dd>P or Esc</dd></dl>
+    <p>On a phone, steer with your left thumb. The guns fire by themselves when something is in your sights, so your right thumb is free for bombs. Use Precision to toggle slower, steadier flight and hold Boost for speed. A game controller works too: LB holds precision, RB boosts.</p>
     <p>When the gold ring lights up, a target is under it. Let the bomb go.</p><p class="small">Ground and metal use Quixel Megascans. Blasts are Freesound recordings, free to use. Built on three.js.</p><button class="back" type="button">Back</button></section>
   <section id="set" class="sheet" hidden><h2>Settings</h2>
     <label>Graphics <select id="sQ"><option value="light">Light</option><option value="balanced">Balanced</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
@@ -54,6 +54,6 @@
 </main>
 <div id="load"><b>Skyward Vector</b><span><i></i></span><em>Loading</em></div>
 <noscript><p style="color:#fff;padding:2rem">Skyward Vector needs JavaScript.</p></noscript>
-<script type="module" src="./js/main.js?v=2"></script>
+<script type="module" src="./js/main.js?v=flight1"></script>
 </body>
 </html>

@@ -33,3 +33,20 @@ dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:7px 18px}dt{color:va
 @media (max-width:640px){.sheet{width:100%;background:linear-gradient(rgba(3,13,20,.55),rgba(3,13,20,.88) 40%);padding-left:max(22px,env(safe-area-inset-left));padding-right:22px}h1{font-size:54px}}
 @media (max-height:520px){.sheet{justify-content:flex-start;width:min(560px,100%)}h1{font-size:38px}h1 br{display:none}#sectors{grid-template-columns:repeat(4,1fr)}#sectors button{height:54px}.lead{display:none}#tFast{bottom:calc(24px + env(safe-area-inset-bottom));right:calc(216px + env(safe-area-inset-right))}#tSlow{bottom:calc(24px + env(safe-area-inset-bottom));right:calc(286px + env(safe-area-inset-right))}}
 @media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+
+/* Flight mode is clearly visible without obscuring the game HUD. */
+#corner{flex-direction:column;align-items:flex-end;gap:6px}
+.flight-tools{display:flex;gap:6px}
+#corner button{padding:7px 10px;white-space:nowrap;cursor:pointer}
+#corner kbd{font:600 11px/1 system-ui;opacity:.8;background:rgba(255,255,255,.12);padding:2px 4px;border-radius:3px}
+#corner #bPrecision.on{border-color:var(--go);color:var(--go);background:rgba(5,20,29,.9)}
+#flightMode{font:700 12px/1.2 system-ui;letter-spacing:.055em;color:var(--cy);background:rgba(4,16,24,.78);border:1px solid rgba(143,243,255,.4);border-radius:6px;padding:6px 9px;white-space:nowrap}
+#tSlow{width:72px;height:66px;font-size:12px;right:calc(18px + env(safe-area-inset-right))}
+#tSlow[aria-pressed=true]{border-color:var(--go);background:rgba(255,181,46,.6);color:#101510}
+@media(pointer:coarse){#bPrecision{display:none}#corner kbd{display:none}}
+@media(max-width:640px){#corner button{padding:6px 9px;font-size:12px}#corner kbd{display:none}#flightMode{font-size:10px}#corner{gap:4px}}
+@media(max-height:520px){#tSlow{right:calc(286px + env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom))}}
+
+/* The resting touch stick stays in view after release and orientation changes. */
+#stick{margin:0;transform:translateX(-50%);left:calc(96px + env(safe-area-inset-left));bottom:calc(28px + env(safe-area-inset-bottom))}
+#stick.drag{transform:translate(-50%,-50%)}
