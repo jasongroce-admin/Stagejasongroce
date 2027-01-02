@@ -2,7 +2,7 @@
 
 Stage prototype. Plain files, no build step. Open `index.html` over HTTP.
 
-Pick a WWII Stuka, a modern A-10, or a future flying wing. Fly a 9.6 km valley of towns, fields, and a river. Line up from any heading, switch to the bombardier, and drop over several passes. Houses, shops, churches, factories, and the rail yard fracture and collapse into rubble, fire, and smoke. Damage stays on the map for the next pass.
+Pick a Ju 87 Stuka, a B-17 Flying Fortress, an A-10, or the Wraith Wing. Fly a 9.6 km valley of towns, fields, and a river. Each aircraft bombs the way the real one did. Houses, shops, churches, factories, and the rail yard fracture and collapse into rubble. Damage stays on the map for the next pass. Flight numbers are in `design/flight-and-bombing.md`.
 
 ## Towns
 Harwick, Redmill, Low Station, Chapel End, and Fordham sit on a 9.6 km map, with farms and crop fields between them. Buildings are procedural meshes: pitched and hip roofs, chimneys, windows, doors, porches, a church steeple, saw-tooth factories, warehouses, a water tower, a bridge, rail wagons, fences, trees, and parked cars. Intact buildings are instanced. Far houses drop to a cheaper silhouette.
@@ -11,8 +11,10 @@ Harwick, Redmill, Low Station, Chapel End, and Fordham sit on a 9.6 km map, with
 - Mouse or A/D: turn
 - W/S: pitch and speed
 - Shift / C: faster / slower
-- B: bombardier. Autopilot holds heading, altitude, and speed. The mouse moves the aim.
-- Space: drop one bomb
+- B: sight. The B-17 uses the Tanks: Broken Ground bombsight seat. [ ] set altitude, − = set airspeed, , . set drift. Mouse or A/D steers the run through the autopilot.
+- Space: drop. The Norden sight also releases the stick at the release point.
+- M: A-10 CCIP, CCRP, targeting pod, or gun. L: laser.
+- X: dive brakes. The Stuka pull-out is automatic after release.
 - R or right click: guided drop
 - G or left click: guns
 - V: chase, cockpit, side, or far camera
@@ -24,7 +26,7 @@ After a drop the target screen follows the bombs down. A short film then shows t
 
 ## Address options
 - `?q=light|balanced|high|ultra`
-- `?craft=stuka|a10|drone`
+- `?craft=stuka|b17|a10|drone`
 - `?fly` starts at once
 
 ## Simulation

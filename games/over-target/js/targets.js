@@ -363,13 +363,16 @@ export class Targets {
     }
   }
   // Far houses drop to a cheaper silhouette. Near streets keep the full model.
-  lod(camera) {
+  lod(camera, focus) {
     const far = camera.position.y > 220 ? 520 : this.q.buildings > 1800 ? 640 : 860;
+    const ox = focus ? focus.x : camera.position.x;
+    const oz = focus ? focus.z : camera.position.z;
+    const reach = focus ? Math.max(far, 780) : far;
     const dirty = new Set();
     let lodDirty = false;
     for (const t of this.list) {
       if (t.lodInst == null || t.lodInst < 0) continue;
-      const want = t.alive && !t.fractured && Math.hypot(t.x - camera.position.x, t.z - camera.position.z) > far;
+      const want = t.alive && !t.fractured && Math.hypot(t.x - ox, t.z - oz) > reach;
       if (!!t.farLod === want) continue;
       t.farLod = want;
       this.writeInstance(t);

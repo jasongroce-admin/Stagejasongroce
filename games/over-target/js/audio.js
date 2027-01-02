@@ -48,4 +48,5 @@ export class Sound {
   flak(dist) { this.play(pick(['mid1', 'far1', 'far2']), Math.max(0.05, 0.45 / (1 + dist / 400)), { r: 1.1 + Math.random() * 0.3 }); }
   drop() { this.play('whistle', 0.28, { r: 1.15 }); this.play('click', 0.4); }
   click() { this.play('click', 0.45); }
+  siren() { this.play('siren', 0.35, { r: 1 }); }
 }

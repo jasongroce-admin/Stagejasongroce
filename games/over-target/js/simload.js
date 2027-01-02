@@ -19,7 +19,7 @@ export const jsKernel = {
     let hits = 0;
     for (let i = 0; i < bombs.length / BOMB; i++) {
       const o = i * BOMB; if (bombs[o + 9] < 0.5) continue;
-      const drag = bombs[o + 7] > 0.5 ? 0.08 : 0.18;
+      const drag = bombs[o + 7] > 0.5 ? 0.04 : 0.028;
       bombs[o + 3] += (windx - bombs[o + 3]) * drag * dt;
       bombs[o + 5] += (windz - bombs[o + 5]) * drag * dt;
       bombs[o + 4] -= G * dt;
@@ -27,7 +27,7 @@ export const jsKernel = {
       bombs[o] += bombs[o + 3] * dt; bombs[o + 1] += bombs[o + 4] * dt; bombs[o + 2] += bombs[o + 5] * dt;
       bombs[o + 6] += dt;
       const ground = sampleH(heights, n, half, bombs[o], bombs[o + 2]);
-      if (bombs[o + 1] <= ground + 0.6 || bombs[o + 6] > 28) { bombs[o + 1] = ground + 0.4; bombs[o + 9] = 0; hits++; }
+      if (bombs[o + 1] <= ground + 0.6 || bombs[o + 6] > 48) { bombs[o + 1] = ground + 0.4; bombs[o + 9] = 0; hits++; }
     }
     return hits;
   },
@@ -60,9 +60,9 @@ export const jsKernel = {
   },
   predict(heights, n, half, x, y, z, vx, vy, vz, windx, windz) {
     let px = x, py = y, pz = z, pvx = vx, pvy = vy, pvz = vz, t = 0; const dt = 0.05;
-    for (let k = 0; k < 400; k++) {
+    for (let k = 0; k < 1200; k++) {
       if (py <= sampleH(heights, n, half, px, pz) + 0.6) break;
-      pvx += (windx - pvx) * 0.18 * dt; pvz += (windz - pvz) * 0.18 * dt; pvy -= G * dt;
+      pvx += (windx - pvx) * 0.028 * dt; pvz += (windz - pvz) * 0.028 * dt; pvy -= G * dt;
       px += pvx * dt; py += pvy * dt; pz += pvz * dt; t += dt;
     }
     return { x: px, y: py, z: pz, t };
