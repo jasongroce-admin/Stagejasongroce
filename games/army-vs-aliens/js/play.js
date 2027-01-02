@@ -6,7 +6,7 @@ import { goalText } from './quest.js';
 import { open, started, finished, record, clock, choices, survival, survived } from './progress.js';
 import { WAVES } from './perks.js';
 import * as mouse from './grab.js';
-import { look, sway } from './look.js';
+import { sway } from './look.js';
 import * as slides from './slides.js';
 
 const $ = id => document.getElementById(id), show = id => { for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id); };
@@ -32,7 +32,7 @@ async function start(wait = true) { const L = st.L; show('loading'); const pics 
   const ui = new UI(g, r, { pause: () => pause(true), edges: mouse.edges, held: mouse.kept });
   ui.snd.resume(); ui.warmUp(); // the voices load while the battle opens
   if (wait) { await warm(r, ui); await ready(); } pics?.stop(); show('hud');
-  r.eased = () => { gfxButtons(); const n = $('note'); n.textContent = 'High graphics is slow on this computer, so the game switched to Low. You can change it in the Menu.'; n.classList.remove('on'); let k = 4; const wait = () => k-- ? requestAnimationFrame(wait) : n.classList.add('on'); wait(); }; // the change itself holds the picture up for a moment, so the note comes after it
+  r.eased = (from, to) => { gfxButtons(); const n = $('note'); n.textContent = `${from} graphics is slow on this computer, so the game switched to ${to}. You can change it in the Menu.`; n.classList.remove('on'); let k = 4; const wait = () => k-- ? requestAnimationFrame(wait) : n.classList.add('on'); wait(); }; // the change itself holds the picture up for a moment, so the note comes after it
   battle = { g, r, ui, speed: 1, paused: false, last: performance.now() }; $('speed').textContent = '1x'; window.AVA = battle;
   onresize = () => r.resize(innerWidth, innerHeight); requestAnimationFrame(loop); }
 // The first pictures of a battle take longest, because the graphics card is still getting ready. They are drawn behind the stills.
@@ -77,7 +77,7 @@ vox.onpointerup = () => vox.blur(); vox.onkeydown = e => { if (e.key === 'Escape
 $('speed').onclick = () => { if (!battle) return; battle.speed = battle.speed === 1 ? 2 : 1; $('speed').textContent = battle.speed + 'x'; };
 $('fullBtn').onclick = e => { localStorage.setItem('ava.full', document.fullscreenElement ? '0' : '1'); mouse.fullscreen(e); };
 const paceText = () => { $('pace').textContent = `${Math.round(mouse.speed() * 100)}%`; }; paceText(); for (const [id, d] of [['paceDown', -0.25], ['paceUp', 0.25]]) $(id).onclick = () => { mouse.setSpeed(mouse.speed() + d); paceText(); };
-const gfxButtons = () => choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v)); gfxButtons(); choices('men', look(), v => battle?.r.setMen(v)); choices('sway', sway(), v => battle?.r.setSway(v));
+const gfxButtons = () => choices('gfx', localStorage.getItem('ava.gfx') || 'auto', v => battle?.r.setGfx(v)); gfxButtons(); choices('sway', sway(), v => battle?.r.setSway(v));
 // browsers keep the last page in memory for the Back button. Let go of the graphics memory anyway, and begin again if the player does come back.
 addEventListener('pagehide', () => { const gl = $('view').getContext('webgl2'); gl?.getExtension('WEBGL_lose_context')?.loseContext(); }); addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 

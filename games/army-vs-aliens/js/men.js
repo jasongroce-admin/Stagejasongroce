@@ -1,7 +1,6 @@
 // Lifelike soldiers: one body with bones, posed on the graphics card from recorded movement.
 // men/squad.vhc holds the bodies at four levels of detail and their moves; the .webp files are the faces. men/README.md says where they come from.
 import * as THREE from 'three';
-import { look } from './look.js';
 import { box, unzig } from './crate.js';
 import { guess, untri } from './guess.js';
 
@@ -32,8 +31,8 @@ async function read(k) {
   GOT[k] = { key: k, h, n: N, at: at4, col: mk(Uint8Array, 4, (v, c) => c < 3 ? Math.min(255, C[c * n + v] * 2 + 1) : C[n * 3 + v]), ix: [E.ix, ...lists].map(a => attr(a, 1)), face, vat: { tB: { value: tB }, uJ: { value: h.rest.map(j => new THREE.Vector3(...j)) } } };
 }
 /** Fetches the soldiers. Without them (an old browser, a lost connection) the drawn soldiers simply stay. */
-export const recruit = () => look() === 'new' ? asked ||= Promise.all(Object.values(KIND).filter(k => k !== 'flamer').map(read)).catch(e => { console.warn('soldiers:', e); asked = FILE = null; for (const k in GOT) delete GOT[k]; }) : Promise.resolve();
-export const hired = key => look() === 'new' && !!GOT[KIND[key]];
+export const recruit = () => asked ||= Promise.all(Object.values(KIND).filter(k => k !== 'flamer').map(read)).catch(e => { console.warn('soldiers:', e); asked = FILE = null; for (const k in GOT) delete GOT[k]; });
+export const hired = key => !!GOT[KIND[key]];
 
 // ---------- shader pieces ----------
 const HEAD = n => `attribute vec4 aF,aB,aS;uniform highp sampler2D tB;uniform vec3 uJ[${n}];
