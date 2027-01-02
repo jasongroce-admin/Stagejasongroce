@@ -5,7 +5,7 @@ import {Batch,hullTex,GEO} from './models.js';
 import {Hero} from './hero.js';
 import {Sky,Clouds,Water,Weather} from './sky.js';
 import {Trees} from './trees.js';
-import {FX} from './fx.js';
+import {FX} from './fx.js?v=tracers1';
 import {Springs,softGLSL,pinMask,calm} from './softbody.js';
 import {cl,sm,mix,BS} from './game.js';
 const M=new THREE.Matrix4(),M2=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(0,0,0,'YXZ'),V=new THREE.Vector3(),S=new THREE.Vector3(),R=Math.random;
@@ -36,7 +36,8 @@ export class World{
     else if(k==='blast'){if(d.wet)f.splash(d.x,d.y,d.z,26);else f.boom(d.x,d.y,d.z,22,{ground:1,dust:this.L.shore.map(v=>v*1.1)});}
     else if(k==='gkill'){const s={sphere:36,tank:30,reactor:90,pylon:44,rig:46,hangar:38,dome:42,cooler:36,bunker:32}[d.kind]||24;f.boom(d.x,d.y+6,d.z,s,{ground:1,dust:this.L.shore});if(s>34)for(let i=0;i<4;i++)f.add(0,d.x+(R()-.5)*s,d.y+8+R()*s*.6,d.z+(R()-.5)*s,s*.5,1.4,{vy:22,gr:16,dl:.12+R()*.35});}
     else if(k==='bosskill'){this.end=0;this.endN=0;}else if(k==='spark')f.sparks(d.x,d.y,d.z,2,[5,3.2,1.2],26);
-    else if(k==='ehit'){f.sparks(d.x,d.y,d.z,4,[6,4,1.6],40,p.fz*80);}else if(k==='efire'){f.add(4,d.x,d.y,d.z,d.c?9:6,.12,{c:c.map(v=>v*5),dr:0});}
+    else if(k==='ehit'){f.sparks(d.x,d.y,d.z,4,[6,4,1.6],40,p.fz*80);}else if(k==='efire'){f.add(4,d.x,d.y,d.z,d.c?9:6,.20,{c:[5,1.65,.26],dr:0});}
+    else if(k==='shot'){const s=g.shots[g.shots.length-1];if(s)f.add(4,s.x,s.y,s.z,3.4,.14,{c:[.55,2.5,4.4],dr:0});}
     else if(k==='bossfire')f.add(4,d.x,d.y+60,d.z,60,.3,{c:c.map(v=>v*4),dr:0});else if(k==='scrape'){const s=Math.cos(p.t)*-d.d*9,z=Math.sin(p.t)*-d.d*9;f.sparks(p.x+s,p.y,p.z+z,16,[8,4.5,1.4],60,p.fz*p.sp*.7);for(let i=0;i<4;i++)f.add(5,p.x+s,p.y,p.z+z,5,.8,{vx:p.fx*p.sp*.5,vz:p.fz*p.sp*.5,gr:12,c:this.L.rock,a:.6});}
     else if(k==='down'){f.boom(p.x,p.y,p.z,16,{vz:p.fz*120});}else if(k==='pick')f.add(4,p.x+p.fx*12,p.y,p.z+p.fz*12,9,.28,{c:[.25,1.3,1.7],dr:0});}
   draw(g,cam,dt,o){const B=this.B,L=this.L,p=g.p,T=airU.T.value,fx=this.fx;for(const k in B)B[k].start();const far=quality.key==='light'?2400:3400;
@@ -63,8 +64,8 @@ export class World{
     for(const e of g.enemies){if(!e.x)continue;const face=e.mode==='pass'?Math.PI-e.head:-e.head+(e.ds>0&&e.mode==='hold'?Math.PI:0),sc=({scout:1.5,swoop:1.7,interceptor:1.45,disc:1.5,lancer:1.75})[e.k];const back=e.mode!=='pass'&&!(e.mode==='hold'&&e.ds>0);B[e.k].put(mat(e.x,e.y,e.z,face+(e.k==='disc'?T*2.4:0),sc,0,back?e.bank:-e.bank),1,0,-9999,e.flash*.8);if(R()<dt*22&&e.d<900&&L.id!=='moon'){}}
     for(const d of g.drops){const q=g.R.pos(d.s,d.u);d.x=q.x;d.z=q.z;B.diamond.put(mat(q.x,d.y+Math.sin(T*2)*2,q.z,T*1.8,1.9),1.2);if(R()<dt*8)fx.sparks(q.x,d.y,q.z,1,[1,5,7],14);}
     // shots
-    for(const s of g.shots){const v=Math.hypot(s.vx,s.vy,s.vz);fx.bolt(s.x,s.y,s.z,s.vx/v,s.vy/v,s.vz/v,11,.62+.1*g.weapon,g.weapon===3?[.7,2.6,2.2]:[.35,1.9,2.9]);}
-    for(const s of g.foe){const v=Math.hypot(s.vx,s.vy,s.vz);fx.bolt(s.x,s.y,s.z,s.vx/v,s.vy/v,s.vz/v,s.c===1?6.5:5,s.c===2?2.1:1.5,L.glowC.map(q=>q*2.6));}
+    for(const s of g.shots){const v=Math.hypot(s.vx,s.vy,s.vz);if(v>0)fx.bolt(s.x,s.y,s.z,s.vx/v,s.vy/v,s.vz/v,15,.9,g.weapon===3?[.48,2.4,2.0]:[.22,1.7,3.4],1);}
+    for(const s of g.foe){const v=Math.hypot(s.vx,s.vy,s.vz);if(v>0)fx.bolt(s.x,s.y,s.z,s.vx/v,s.vy/v,s.vz/v,s.c===1?10:8,s.c===2?2.1:1.7,[3.8,1.05,.18],2);}
     for(const s of g.bombs){const dx=s.x-(s.px??s.x),dy=s.y-(s.py??s.y),dz=s.z-(s.pz??s.z),l=Math.hypot(dx,dy,dz)||1;fx.bolt(s.x,s.y,s.z,dx/l,dy/l,dz/l,2.8,1.1,[3,1.7,.5]);if(R()<dt*50)fx.add(1,s.x,s.y,s.z,1.6,.7,{gr:5,c:[.9,.9,.9],a:.5,dr:0});}
     // your ship
     const dead=g.state==='over',vis=this.heroOn&&!dead&&!(p.inv>0&&p.inv<3&&g.down<=0&&g.t>3&&Math.sin(T*26)>.3);const h=-(p.t+p.yaw);E.set(p.pitch,h,p.roll,'YXZ');Q.setFromEuler(E);M.compose(V.set(p.x,p.y,p.z),Q,S.setScalar(1));this.ship??=new THREE.Matrix4();this.ship.copy(M);

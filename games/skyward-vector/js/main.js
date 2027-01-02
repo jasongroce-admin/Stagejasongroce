@@ -4,7 +4,7 @@ import {LEVELS,DIFF} from './levels.js';
 import {setQuality,quality,setAir,airU,noiseTex} from './air.js';
 import {Terrain} from './terrain.js';
 import {loadModels,hullTex} from './models.js';
-import {World} from './world.js';
+import {World} from './world.js?v=tracers1';
 import {loadHero} from './hero.js';
 import {Cockpit} from './cockpit.js';
 import {Cam,VIEWS} from './camera.js?v=flight1';
