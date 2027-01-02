@@ -26,6 +26,3 @@ Only the packed maps used by the game are in the repository. The original downlo
 
 ## Sound
 Recorded clips come from Tanks: Broken Ground. Those clips were cut from Freesound recordings released as Creative Commons 0. See `games/tanks-broken-ground/sounds/SOURCES.md`. Engines and wind are made in the browser.
-
-## Soft motion
-The soft-body spring notes follow Miraqle, https://miraqle.dev/body-toy/. `js/softbody.js` is the project's own copy of that skill code.
