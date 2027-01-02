@@ -13,7 +13,7 @@ const anchors = new Map();
 const textureTiles = new Map();
 
 function rememberStudio() {
- try { localStorage.setItem(studioKey, JSON.stringify(studioSettings)); } catch {}
+ try { localStorage.setItem(studioKey, JSON.stringify(studioSettings)); return true; } catch { return false; }
 }
 function pageSettings(page) {
  return studioSettings.pages[page.id] ||= {};
@@ -268,7 +268,7 @@ function preparePage(page) {
 function refreshBookResume() {
  const page=pages.find(p=>p.id===studioSettings.resume);
  $('resume-page').hidden=!page;
- if(page)$('resume-page').textContent='Continue Coloring · '+page.title;
+ if(page)$('resume-page').textContent=(pageProgress(page)===page.shapes.length?'View artwork · ':'Continue Coloring · ')+page.title;
 }
 function changeFinish(finish) {
  pageSettings(current).finish=finish;
@@ -348,7 +348,7 @@ function setupStudio() {
  };
  $('resume-page').onclick=()=>{
   const page=pages.find(p=>p.id===studioSettings.resume);
-  if(page)openPage(page);
+  if(page){openPage(page);if((studioMode==='guided'?painted.length:Object.keys(pageSettings(current).freePaint||{}).length)===page.shapes.length)showCompletion()}
  };
  $('undo-paint').onclick=undoPaint;
  $('reset').onclick=()=>{$('studio-tools').close();$('reset-dialog').showModal()};

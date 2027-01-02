@@ -1,4 +1,4 @@
-/* Private local photo-to-coloring-page importer, v1. No dependencies, network calls, or original-image storage. */
+/* Private local photo-to-coloring-page importer, v2 (conservative shared-boundary chamfers). No dependencies, network calls, or original-image storage. */
 (function(root){
 'use strict';
 const KEY='jg-coloring-imports-v1',MAX_BYTES=20*1024*1024,MAX_PIXELS=24000000,MAX_DIM=8192,MAX_SAVED=12,MAX_JSON=1800000,MAX_REGIONS=240;
@@ -108,7 +108,27 @@ function trace(c,ids,s){
  const paths=[];
  for(let k=0;k<edges.length;k++){if(edges[k].used)continue;const first=edges[k].a;let index=k,seq=[],guard=0;
   while(true){if(guard++>edges.length)throw Error('Outline did not close. Try a simpler image.');const edge=edges[index];if(edge.used)throw Error('Outline was ambiguous. Try a simpler image.');edge.used=true;seq.push(edge.a);if(edge.b===first)break;let candidates=(outs.get(edge.b)||[]).filter(j=>!edges[j].used);if(!candidates.length)throw Error('Outline did not close. Try a simpler image.');const rank=j=>[1,0,3,2].indexOf((edges[j].dir-edge.dir+4)%4);index=candidates.sort((a,b)=>rank(a)-rank(b)||a-b)[0]}
-  const pts=seq.map(coord),simple=pts.filter((q,j)=>{const a=pts[(j+pts.length-1)%pts.length],b=pts[(j+1)%pts.length];return (q[0]-a[0])*(b[1]-q[1])!==(q[1]-a[1])*(b[0]-q[0])});if(simple.length<3)throw Error('Outline was too small. Try a simpler image.');
+  // Only chamfer interior 1:3 corners where exactly two connected components meet.
+  // Both components encounter this corner in opposite traversal directions and therefore
+  // emit the exact same bevel in reverse. Keep multi-way/diagonal junctions and the
+  // outer sheet boundary fixed. The radius is < 1/2 cell, so local bevel wedges are disjoint.
+  const pts=seq.map(coord),simple=[];
+  for(let j=0;j<pts.length;j++){
+   const q=pts[j],a=pts[(j+pts.length-1)%pts.length],b=pts[(j+1)%pts.length];
+   if((q[0]-a[0])*(b[1]-q[1])===(q[1]-a[1])*(b[0]-q[0]))continue;
+   const [x,y]=q,interior=x>0&&x<s&&y>0&&y<s;
+   let bevel=false;
+   if(interior){
+    const cells=[ids[(y-1)*s+x-1],ids[(y-1)*s+x],ids[y*s+x-1],ids[y*s+x]];
+    const n=cells.filter(id=>id===c.id).length;
+    bevel=new Set(cells).size===2&&(n===1||n===3);
+   }
+   if(bevel){
+    const r=.48;
+    simple.push([x+(a[0]-x)*r,y+(a[1]-y)*r],[x+(b[0]-x)*r,y+(b[1]-y)*r]);
+   }else simple.push(q);
+  }
+  if(simple.length<3)throw Error('Outline was too small. Try a simpler image.');
   paths.push(simple.map((p,j)=>(j?'L':'M')+nfmt(p[0])+' '+nfmt(p[1])).join(' ')+' Z')
  }
  return paths.join(' ')
@@ -120,7 +140,7 @@ function convertPixels(data,mode='simple',title='My picture'){
  const used=[...new Set(joined.comps.map(c=>c.color))].sort((a,b)=>a-b),palette=used.map(k=>hex(quant.centers[k]));
  const shapes=joined.comps.map(c=>{const a=clearance(c,joined.ids,s),x=(a.cell%s+.5)*400/s,y=(Math.floor(a.cell/s)+.5)*400/s;return {tag:'path',a:{d:trace(c,joined.ids,s)},n:used.indexOf(c.color)+1,x:Math.round(x*100)/100,y:Math.round(y*100)/100,labelSize:Math.round(clamp(a.depth*400/s*.9,3.5,9)*10)/10}});
  const key=stableHash(JSON.stringify({mode,palette,shapes}));
- return {id:'import-v1-'+key,title:safeTitle(title),category:'My Pictures',level:mode==='medium'?'Medium':'Easy',detail:true,imported:true,palette,shapes};
+ return {id:'import-v2-'+key,title:safeTitle(title),category:'My Pictures',level:mode==='medium'?'Medium':'Easy',detail:true,imported:true,palette,shapes};
 }
 function validPath(d){
  if(typeof d!=='string'||d.length>120000||!/^M[MLZ\d.\s]+Z$/.test(d))return false;
@@ -137,14 +157,14 @@ function validPath(d){
  return !active;
 }
 function validateRecord(raw){
- if(!raw||!/^import-v1-[0-9a-f]{16}$/.test(raw.id)||!Array.isArray(raw.palette)||raw.palette.length<1||raw.palette.length>12||!raw.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!Array.isArray(raw.shapes)||raw.shapes.length<1||raw.shapes.length>MAX_REGIONS)return null;
+ if(!raw||!/^import-v[12]-[0-9a-f]{16}$/.test(raw.id)||!Array.isArray(raw.palette)||raw.palette.length<1||raw.palette.length>12||!raw.palette.every(c=>/^#[0-9a-f]{6}$/i.test(c))||!Array.isArray(raw.shapes)||raw.shapes.length<1||raw.shapes.length>MAX_REGIONS)return null;
  let size=0;const shapes=[];
  for(const rawShape of raw.shapes){const d=rawShape?.a?.d,x=rawShape?.x,y=rawShape?.y,n=rawShape?.n,labelSize=rawShape?.labelSize;
   if(rawShape?.tag!=='path'||!validPath(d)||!Number.isFinite(x)||!Number.isFinite(y)||x<0||y<0||x>400||y>400||!Number.isInteger(n)||n<1||n>raw.palette.length||!Number.isFinite(labelSize)||labelSize<2||labelSize>14)return null;
   size+=d.length;if(size>350000)return null;shapes.push({tag:'path',a:{d},n,x,y,labelSize})
  }
  const level=raw.level==='Medium'?'Medium':'Easy',mode=level==='Medium'?'medium':'simple',palette=raw.palette.map(c=>c.toLowerCase());
- if('import-v1-'+stableHash(JSON.stringify({mode,palette,shapes}))!==raw.id)return null;
+ if(raw.id.slice(10)!==stableHash(JSON.stringify({mode,palette,shapes})))return null;
  return {id:raw.id,title:safeTitle(raw.title),category:'My Pictures',level,detail:true,imported:true,palette,shapes}
 }
 function loadRecords(){
@@ -205,7 +225,7 @@ function install({pages,openPage,gallery}){
   try{if(token!==gen||!image||!dialog.open)return;const converted=convertPixels(rasterize(image,chosen),chosen,title.value);if(token!==gen)return;candidate=converted;get('.import-numbered').replaceChildren(drawPreview(converted,false));get('.import-colored').replaceChildren(drawPreview(converted,true));examples.hidden=false;accept.disabled=false;status.textContent=converted.palette.length+' colors · '+converted.shapes.length+' regions. Review the preview before keeping it.'}
   catch(err){if(token===gen)status.textContent=err.message}finally{if(token===gen&&image)preview.disabled=false}
  };
- accept.onclick=()=>{if(!candidate)return;accept.disabled=true;const page={...candidate,title:safeTitle(title.value)},existing=records.find(p=>p.id===page.id);
+ accept.onclick=()=>{if(!candidate)return;accept.disabled=true;const page={...candidate,title:safeTitle(title.value)},existing=records.find(p=>p.id===page.id||p.id.slice(10)===page.id.slice(10));
   try{
    if(existing){if(JSON.stringify(existing.shapes)!==JSON.stringify(page.shapes)||JSON.stringify(existing.palette)!==JSON.stringify(page.palette))throw Error('This conversion identifier conflicts with another picture. Try a different detail setting.');dialog.close();openPage(pages.find(x=>x.id===existing.id)||existing);return}
    const next=[...records,page];saveRecords(next);records=next;pages.push(page);dialog.close();openPage(page)

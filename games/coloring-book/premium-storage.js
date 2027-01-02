@@ -247,7 +247,7 @@ function refreshPreview(){
 function createDialog(){
  dialog=make('dialog',null,'premium-storage-dialog');dialog.setAttribute('aria-labelledby','premium-storage-title');
  const h=make('div',null,'premium-storage-head'),title=make('h2','Your private collection');title.id='premium-storage-title';h.append(title,button('Done',()=>dialog.close()));dialog.append(h);
- dialog.append(make('p','Your pictures and progress stay in this browser. No account or uploads.'));
+ dialog.append(make('p','Your pictures and progress stay in this browser. No account or uploads.'));const install=make('p','On iPad, open Safari’s Share menu, choose Add to Home Screen, and enable Open as Web App.');const help=make('a',' Apple’s instructions ↗');help.href='https://support.apple.com/en-us/guide/ipad/ipad8f1f7a29/ipados';help.target='_blank';help.rel='noopener noreferrer';install.append(help);dialog.append(install);
  dialog.append(make('h3','Offline coloring'));
  const desc=make('p','Save the current artwork and app files for offline use. Download while online, then open from this same browser. The browser may remove saved files if storage is low.');dialog.append(desc);
  statusLabel=make('p','Checking offline storage…','premium-storage-status');statusLabel.setAttribute('role','status');dialog.append(statusLabel);
